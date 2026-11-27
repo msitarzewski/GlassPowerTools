@@ -207,6 +207,34 @@ public final class GlassTerminalRuntime {
     /// which the editor goes with on Vision Pro's orbs (D88). Set by the composition root; nil where
     /// no editor is wired in, and then not offered.
     public var openWorkingFolderInEditor: (@MainActor (_ serverID: UUID?, _ path: String, _ origin: String?) -> Void)?
+    /// The library machine a local terminal's `ssh` went to (2026-11-26), by the names its command line and this Mac's
+    /// ssh configuration give it (`alpha`, then the host name `ssh -G` resolves it to): the machine's name and its
+    /// Terminal service. Nil when none is the one, or no library is wired in.
+    public var machineForSSHDestination: (@MainActor (_ names: [String]) -> (name: String, serverID: UUID)?)?
+    /// The folder a local terminal's `ssh` shell is in on a library machine, in the editor (2026-11-27), by the
+    /// machine's Terminal service: the machine is asked which of its shells is the terminal's (`clue`) and where that
+    /// shell is. Set by the composition root.
+    public var openRemoteShellFolderInEditor: (@MainActor (_ serverID: UUID, _ clue: TerminalRemoteShellSession.Clue) -> Void)?
+
+    /// The library machine a local terminal's `ssh` went to: by the library's own names for it
+    /// (`machineForSSHDestination`), else by a Terminal service whose host is one of `names`. Never this Mac, nor a
+    /// server no library machine owns, since the Editor reaches a machine through the library.
+    func machine(forSSH names: [String]) -> (name: String, serverID: UUID)? {
+        if let found = machineForSSHDestination?(names) { return found }
+        let wanted = Set(names.map(Self.comparableHost))
+        for server in sessionManager.serverManager.servers where wanted.contains(Self.comparableHost(server.host)) {
+            guard isThisMacServer?(server.id) != true, let name = hostName?(server.id) else { continue }
+            return (name, server.id)
+        }
+        return nil
+    }
+
+    /// A host name as two spellings of it compare: case and a final dot aside.
+    public nonisolated static func comparableHost(_ host: String) -> String {
+        var host = host.lowercased()
+        while host.hasSuffix(".") { host.removeLast() }
+        return host
+    }
     /// Favorites, for Files' star and a workgroup's (2026-10-13). Supplied by the composition root.
     public var favorites: GlassFavoritesAccess?
 

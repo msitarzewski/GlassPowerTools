@@ -17,6 +17,9 @@
 //   vmtool drag x1 y1 x2 y2 / click x y  the left button pressed at one point and let go at the other (points)
 //   vmtool rightclick x y              the right button at a point: a context menu (points)
 //   vmtool move x y                   the pointer to a point, nothing pressed: what hovering shows (points)
+//   vmtool focus <app> <identifier>   the keyboard to the element with that accessibility identifier
+//   vmtool type <text>                the text typed into whatever has the keyboard
+//   vmtool key <code> [cmd|shift|option|control…]  one key by its virtual key code, modifiers held
 //   vmtool ax <bundle-id|name|pid> [depth]
 //                                     accessibility tree of the app's windows (role, title, description = the
 //                                     VoiceOver label, identifier, value) and controls with no label at all
@@ -306,6 +309,67 @@ func displayModes(set target: String?) {
     print("display: \(mode.width)x\(mode.height) pt, \(mode.pixelWidth)x\(mode.pixelHeight) px")
 }
 
+/// `focus <app> <identifier>`: gives the keyboard to the element with that accessibility identifier — a text field in
+/// a sheet, which a click at its row doesn't always reach — so `type` types into it.
+func focus(_ query: String, _ identifier: String) {
+    guard AXIsProcessTrusted() else { fail("not trusted for Accessibility", 3) }
+    guard let app = findApp(query) else { fail("not running: \(query)", 4) }
+    let root = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 3)
+    func search(_ element: AXUIElement, _ depth: Int) -> AXUIElement? {
+        if text(element, kAXIdentifierAttribute) == identifier { return element }
+        guard depth < 16, let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] else { return nil }
+        for child in children { if let hit = search(child, depth + 1) { return hit } }
+        return nil
+    }
+    let windows = attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    guard let element = windows.lazy.compactMap({ search($0, 0) }).first else { fail("no element \"\(identifier)\"", 4) }
+    let result = AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    print(result == .success ? "focused \"\(identifier)\"" : "focus failed: \(result.rawValue)")
+    if result != .success { exit(4) }
+}
+
+// MARK: keyboard
+
+/// `type <text>`: the text typed into whatever has the keyboard, a character at a time, as Unicode (2026-11-27: a
+/// machine's fields in the Add Machine sheet). The same Accessibility trust as `press`.
+func type(_ text: String) {
+    guard AXIsProcessTrusted() else { fail("not trusted for Accessibility", 3) }
+    for character in text {
+        let units = Array(String(character).utf16)
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            event?.post(tap: .cghidEventTap)
+            usleep(8_000)
+        }
+    }
+    print("typed \(text.count) characters")
+}
+
+/// `key <code> [modifiers…]`: one key by its virtual key code (36 Return, 48 Tab, 53 Escape, 9 V), with `cmd`,
+/// `shift`, `option` or `control` held.
+func key(_ code: UInt16, modifiers: [String]) {
+    guard AXIsProcessTrusted() else { fail("not trusted for Accessibility", 3) }
+    var flags = CGEventFlags()
+    for modifier in modifiers {
+        switch modifier {
+        case "cmd": flags.insert(.maskCommand)
+        case "shift": flags.insert(.maskShift)
+        case "option": flags.insert(.maskAlternate)
+        case "control": flags.insert(.maskControl)
+        default: fail("no modifier \(modifier)", 2)
+        }
+    }
+    for down in [true, false] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
+        usleep(20_000)
+    }
+    print("pressed key \(code)\(modifiers.isEmpty ? "" : " with " + modifiers.joined(separator: "+"))")
+}
+
 // MARK: main
 
 let args = Array(CommandLine.arguments.dropFirst())
@@ -338,8 +402,14 @@ case ("move", _) where args.count == 3 && args.dropFirst().allSatisfy({ Double($
 case ("scroll", _) where args.count == 5 && args.dropFirst().allSatisfy({ Double($0) != nil }):
     let v = args.dropFirst().compactMap(Double.init)
     scroll(at: CGPoint(x: v[0], y: v[1]), dx: Int32(v[2]), dy: Int32(v[3]))
+case ("focus", let query?) where args.count == 3:
+    focus(query, args[2])
+case ("type", let text?) where args.count == 2:
+    type(text)
+case ("key", let code?) where args.count >= 2 && UInt16(code) != nil:
+    key(UInt16(code)!, modifiers: Array(args.dropFirst(2)))
 default:
     fail("usage: vmtool windows [owner] | wallpaper get | wallpaper set <file> | ax <bundle-id|name|pid> [depth] | "
         + "press <bundle-id|name|pid> <button title> [window title] | place <app> x y w h [title] | display [set WIDTHxHEIGHT] | "
-        + "drag x1 y1 x2 y2 | click x y | move x y | scroll x y dx dy", 2)
+        + "drag x1 y1 x2 y2 | click x y | move x y | scroll x y dx dy | type <text> | key <code> [cmd|shift|option|control…]", 2)
 }

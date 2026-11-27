@@ -11,6 +11,7 @@
 //
 
 import SwiftUI
+import os
 import GlassConnectionKit
 #if canImport(UIKit)
 import UIKit
@@ -467,13 +468,19 @@ public final class GlassEditorRuntime {
         securityScope.withAccess(to: url) { scoped in
             let path = url.standardizedFileURL.path(percentEncoded: false)
             let place = ProjectPlace(path: path, hostID: nil)
-            let target = window(holding: place) ?? windowForNewProject(from: asking)
+            let holder = window(holding: place)
+            let target = holder ?? windowForNewProject(from: asking)
             let workspace = workspace(for: target)
-            if let opened = workspace.openProject(url, as: known ?? projects.project(at: path, on: nil)) {
+            let opened = workspace.openProject(url, as: known ?? projects.project(at: path, on: nil))
+            if let opened {
                 let kept = projects.remember(opened)
                 if scoped { projects.keepBookmark(of: url, forPath: opened.path) }
                 workspace.takeWindowSettings(projects.windowSettings(for: kept.id))
             }
+            Self.openLog.notice("""
+                folder on this device \(path, privacy: .private): \(holder == nil ? "window" : "already open in", privacy: .public) \
+                \(Self.short(target), privacy: .public)\(opened == nil ? ", not opened" : "", privacy: .public)
+                """)
             return target
         }
     }
@@ -605,27 +612,127 @@ public final class GlassEditorRuntime {
         if case .thisMachine = reach {
             return openFolder(localURL(for: project), from: nil, known: project)
         }
-        guard let hostID = project.hostID, let remoteAccess else { return nil }
+        guard let hostID = project.hostID, let remoteAccess else {
+            Self.openLog.error("project \(project.path, privacy: .private): no machine (\(project.hostID == nil ? "no host" : "no remote access", privacy: .public))")
+            return nil
+        }
         let place = ProjectPlace(path: project.path, hostID: hostID)
         // Already open, or still connecting: that window comes forward and nothing connects twice.
-        if let holder = window(holding: place) { return holder }
+        if let holder = window(holding: place) {
+            let pending = pendingProjects[holder] == place
+            Self.openLog.notice("project \(project.path, privacy: .private) on another machine: \(pending ? "still connecting in" : "already open in", privacy: .public) \(Self.short(holder), privacy: .public)")
+            return holder
+        }
         // The window comes first and fills in, because connecting is not instant and an editor
         // that appears only once the SSH handshake finishes looks like a click that did nothing.
         let windowID = windowForNewProject(from: nil)
         let workspace = workspace(for: windowID)
         pendingProjects[windowID] = place
+        let opening = GlassEditorOpening(folder: project.displayName, machine: reach.machineName ?? "another machine")
+        workspace.opening = opening
+        Self.openLog.notice("project \(project.path, privacy: .private) on another machine: connecting in \(Self.short(windowID), privacy: .public)")
         Task { @MainActor in
-            defer { if self.pendingProjects[windowID] == place { self.pendingProjects[windowID] = nil } }
+            defer {
+                if self.pendingProjects[windowID] == place { self.pendingProjects[windowID] = nil }
+                if workspace.opening == opening { workspace.opening = nil }
+            }
             do {
                 let access = try await remoteAccess(hostID)
                 let opened = workspace.openProject(project, access: access, reach: reach)
                 workspace.takeWindowSettings(self.projects.windowSettings(for: opened.id))
+                Self.openLog.notice("project on another machine opened in \(Self.short(windowID), privacy: .public)")
             } catch {
                 workspace.message = error.localizedDescription
+                Self.openLog.error("project on another machine, \(Self.short(windowID), privacy: .public): \(String(describing: error), privacy: .private)")
             }
         }
         return windowID
     }
+
+    /// The account's home folder on a machine, as a project (2026-11-26). `openFolder(on:reach:lookup:)` with `.home`.
+    @discardableResult
+    public func openHomeFolder(on hostID: HostID, reach: GlassEditorProjectReach) -> UUID? {
+        openFolder(on: hostID, reach: reach, lookup: .home)
+    }
+
+    /// A folder on a machine whose path the machine has to say, as a project: its home folder, or the folder a local
+    /// tab's `ssh` shell is in there (2026-11-27; until then that tab offered only the home folder, the owner's choice
+    /// of 2026-11-26, and he found it opened the home rather than where the shell was). The window comes first and
+    /// says what it is opening; the path is the machine's to say. Asked again while it looks, the same window; once
+    /// the machine has said, the folder is opened as any project is, so a window that has it comes forward. A window
+    /// that turns out to have it already, found only once the machine answered, is shown instead, and this one goes.
+    /// A folder other than home that can't be found opens the home folder instead, saying why. Nil when this build
+    /// cannot reach other machines.
+    @discardableResult
+    public func openFolder(on hostID: HostID, reach: GlassEditorProjectReach, lookup: GlassEditorFolderLookup) -> UUID? {
+        if lookup.isHome, let home = homeFolders[hostID] {
+            return openProject(GlassEditorProject(hostID: hostID, path: home), reach: reach)
+        }
+        let pending = PendingLookup(hostID: hostID, key: lookup.key)
+        if let waiting = pendingLookups[pending] {
+            Self.openLog.notice("folder on another machine: still looking in \(Self.short(waiting), privacy: .public)")
+            return waiting
+        }
+        guard let remoteAccess else { return nil }
+        let windowID = windowForNewProject(from: nil)
+        let workspace = workspace(for: windowID)
+        let machine = reach.machineName ?? "another machine"
+        let opening = GlassEditorOpening(lookup.place, machine: machine)
+        workspace.opening = opening
+        pendingLookups[pending] = windowID
+        beginPending(windowID)
+        Self.openLog.notice("folder on another machine (\(lookup.key, privacy: .public)): connecting in \(Self.short(windowID), privacy: .public)")
+        Task { @MainActor in
+            defer {
+                self.pendingLookups[pending] = nil
+                self.endPending(windowID)
+                if workspace.opening == opening { workspace.opening = nil }
+            }
+            do {
+                let access = try await remoteAccess(hostID)
+                var instead: String?
+                var path: String
+                do {
+                    path = try await lookup.find(access)
+                } catch where !lookup.isHome {
+                    Self.openLog.notice("folder on another machine (\(lookup.key, privacy: .public)) not found: \(String(describing: error), privacy: .private)")
+                    guard let home = try await access.homeFolder() else { throw error }
+                    instead = "\(error.localizedDescription) Your home folder on \(machine) is open instead."
+                    path = home
+                }
+                guard path.hasPrefix("/") else { throw GlassEditorHomeFolderError.notSaid }
+                path = GlassEditorProject.normalized(path)
+                if lookup.isHome || instead != nil { self.homeFolders[hostID] = path }
+                if let holder = self.window(holding: ProjectPlace(path: path, hostID: hostID)), holder != windowID {
+                    await access.close()
+                    Self.openLog.notice("folder on another machine: already open in \(Self.short(holder), privacy: .public)")
+                    if let instead { self.workspaces[holder]?.message = instead }
+                    workspace.supersededBy = holder
+                    self.present(holder)
+                    return
+                }
+                let project = self.projects.remember(GlassEditorProject(hostID: hostID, path: path))
+                let opened = workspace.openProject(project, access: access, reach: reach)
+                workspace.takeWindowSettings(self.projects.windowSettings(for: opened.id))
+                if let instead { workspace.message = instead }
+                Self.openLog.notice("folder on another machine opened in \(Self.short(windowID), privacy: .public)\(instead == nil ? "" : ", its home instead", privacy: .public)")
+            } catch {
+                workspace.message = error.localizedDescription
+                Self.openLog.error("folder on another machine, \(Self.short(windowID), privacy: .public): \(String(describing: error), privacy: .private)")
+            }
+        }
+        return windowID
+    }
+
+    /// Each machine's home folder once it has said it, for this run of the app.
+    @ObservationIgnored private var homeFolders: [HostID: String] = [:]
+    /// A lookup on a machine, while it runs.
+    private struct PendingLookup: Hashable {
+        let hostID: HostID
+        let key: String
+    }
+    /// The window waiting for each lookup.
+    @ObservationIgnored private var pendingLookups: [PendingLookup: UUID] = [:]
 
     /// A window something has asked to be shown, and the count that makes a repeat request
     /// visible even when it names the same window.
@@ -653,12 +760,23 @@ public final class GlassEditorRuntime {
         requestedWindowID = id
         requestedReturnTitle = returnTitle
         presentationSerial += 1
+        Self.openLog.notice("asked to show \(Self.short(id), privacy: .public) (request \(self.presentationSerial, privacy: .public); \(self.liveWindows.count, privacy: .public) editor windows up)")
+    }
+
+    /// Where things open, for finding out why one didn't (2026-11-25: an SSH terminal's Open Folder in Editor
+    /// brought another Editor window forward and opened nothing). Windows by their id's first eight characters;
+    /// paths private.
+    public nonisolated static let openLog = Logger(subsystem: "com.glasspowertools", category: "editor-open")
+
+    public nonisolated static func short(_ id: UUID?) -> String {
+        id.map { String($0.uuidString.prefix(8)) } ?? "none"
     }
 
     /// Shows the windows an open named: each as a window where windows exist; on a phone, the last
     /// of them in place, since only one is on screen. One rule for an editor window's own Open…
     /// and for the library's.
     public func show(_ windows: [UUID], with openWindow: OpenWindowAction) {
+        Self.openLog.notice("showing \(windows.map { Self.short($0) }.joined(separator: ", "), privacy: .public)")
         if GlassWindowPresentation.canOpenWindows {
             for id in windows { openWindow(id: Self.windowID, value: id) }
         } else if let last = windows.last {
@@ -722,9 +840,10 @@ public struct GlassEditorBootstrap<Content: View>: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { runtime.keepUnsavedTextNow() }
             }
-            .onChange(of: runtime.presentationSerial) { _, _ in
+            .onChange(of: runtime.presentationSerial) { _, serial in
                 guard pageIsFocused, let id = runtime.requestedWindowID else { return }
                 if Self.canOpenWindows {
+                    GlassEditorRuntime.openLog.notice("request \(serial, privacy: .public): the library opens \(GlassEditorRuntime.short(id), privacy: .public)")
                     openWindow(id: GlassEditorRuntime.windowID, value: id)
                     runtime.clearPresentation()
                 } else {
@@ -791,10 +910,11 @@ struct GlassEditorWindowPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: runtime.presentationSerial) { _, _ in
+            .onChange(of: runtime.presentationSerial) { _, serial in
                 // Where there are no windows the bootstrap presents in place; this has nothing to add.
                 guard GlassWindowPresentation.canOpenWindows,
                       let id = runtime.requestedWindowID else { return }
+                GlassEditorRuntime.openLog.notice("request \(serial, privacy: .public): a window opens \(GlassEditorRuntime.short(id), privacy: .public)")
                 openWindow(id: GlassEditorRuntime.windowID, value: id)
                 runtime.clearPresentation()
             }
@@ -806,6 +926,21 @@ public extension View {
     /// in Editor, the Projects list — while the Connections window is closed.
     func glassEditorWindowPresenter(_ runtime: GlassEditorRuntime) -> some View {
         modifier(GlassEditorWindowPresenter(runtime: runtime))
+    }
+}
+
+/// Closes an editor window that turned out to be opening what another window already has
+/// (`GlassEditorWorkspace.supersededBy`): that one is shown, and this one has nothing in it.
+struct GlassEditorSupersededWindowCloser: ViewModifier {
+    let workspace: GlassEditorWorkspace
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: workspace.supersededBy) { _, holder in
+                guard holder != nil else { return }
+                dismissWindow()
+            }
     }
 }
 
@@ -858,6 +993,7 @@ public struct GlassEditorScenes: Scene {
                 .glassEditorWindowPresenter(runtime)
                 .glassRegistersWindowOpener()
                 .modifier(GlassEditorRestoredWindowGuard(runtime: runtime, windowID: windowID))
+                .modifier(GlassEditorSupersededWindowCloser(workspace: runtime.windowWorkspace(for: windowID)))
         } defaultValue: {
             runtime.newWindowID()
         }
@@ -877,11 +1013,12 @@ public struct GlassEditorScenes: Scene {
         .restorationBehavior(.disabled)
         #endif
         #if os(macOS)
-        // The size the last editor window was left at, the whole window's (`GlassEditorWindowSize`). No position: the
-        // system places it.
+        // The size the last editor window was left at, the whole window's (`GlassEditorWindowSize`), and down and to
+        // the right of the Editor window in front when there is one; else where the system puts it.
         .defaultWindowPlacement { _, context in
-            WindowPlacement(size: GlassEditorWindowSize.opening(remembered: runtime.preferences.windowSize,
-                                                                screen: context.defaultDisplay.visibleRect.size))
+            let size = GlassEditorWindowSize.opening(remembered: runtime.preferences.windowSize,
+                                                     screen: context.defaultDisplay.visibleRect.size)
+            return WindowPlacement(GlassEditorWindowSize.openingOrigin(size: size), size: size)
         }
         .commands { GlassEditorCommands(runtime: runtime) }
         #endif
@@ -1315,6 +1452,53 @@ enum GlassEditorWindowSize {
         }
         return size
     }
+
+    /// How far down and to the right of the Editor window in front a new one opens.
+    static let offset: CGFloat = 28
+
+    /// Where a new window's top-left corner goes, as SwiftUI's placement takes it (from the top left of the main
+    /// display, y downward): down and to the right of the Editor window in front, so a new window is plainly a new one
+    /// (2026-11-26, the owner's choice: it had opened where the system put it, which could be exactly over another).
+    /// Back at the top left of the screen when that would run off it; on a screen with no room for either, as near as
+    /// fits, which can be where the one in front is. Frames are AppKit's, from the bottom left.
+    static func origin(after front: CGRect, size: CGSize, visible: CGRect, mainTop: CGFloat) -> CGPoint {
+        let fits = { (left: CGFloat, top: CGFloat) in
+            left + size.width <= visible.maxX && top - size.height >= visible.minY
+        }
+        var left = front.minX + offset
+        var top = front.maxY - offset
+        if !fits(left, top) {
+            if fits(visible.minX + offset, visible.maxY - offset) {
+                left = visible.minX + offset
+                top = visible.maxY - offset
+            } else {
+                left = max(visible.minX, min(left, visible.maxX - size.width))
+                top = min(visible.maxY, max(top, visible.minY + size.height))
+            }
+        }
+        return CGPoint(x: left, y: mainTop - top)
+    }
+
+    #if os(macOS)
+    /// `origin(after:…)` for the Editor window in front, or nil (the system's place) when none is on screen. SwiftUI
+    /// names an editor window `editor-AppWindow-<n>`.
+    @MainActor static func openingOrigin(size: CGSize) -> CGPoint? {
+        let isEditor: (NSWindow) -> Bool = {
+            ($0.identifier?.rawValue ?? $0.frameAutosaveName).hasPrefix(GlassEditorRuntime.windowID + "-AppWindow")
+        }
+        guard let front = NSApp.orderedWindows.first(where: { $0.isVisible && !$0.isMiniaturized && isEditor($0) }),
+              let main = NSScreen.screens.first, let screen = front.screen ?? NSScreen.main else {
+            GlassEditorRuntime.openLog.notice("new window: no Editor window in front; the system places it")
+            return nil
+        }
+        let placed = origin(after: front.frame, size: size, visible: screen.visibleFrame, mainTop: main.frame.maxY)
+        GlassEditorRuntime.openLog.notice("""
+            new window: after \(NSStringFromRect(front.frame), privacy: .public) on \(NSStringFromRect(screen.visibleFrame), privacy: .public), \
+            at \(placed.x, privacy: .public),\(placed.y, privacy: .public)
+            """)
+        return placed
+    }
+    #endif
 
     private static let demo: CGSize? = {
         #if DEBUG

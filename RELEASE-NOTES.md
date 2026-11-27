@@ -125,6 +125,27 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.653 (27 November 2026)
+- **Open Folder in Editor in a tab running ssh opens the folder the shell is in on the server**, not its home
+  folder. The Mac can't see that folder, so the Editor asks the server over its own connection which of its shells is
+  this tab's (by the connection's port on the Mac, or else by when it started) and which folder that shell, or tmux
+  running in it, is in. If it can't tell (a server other than Linux, a tab signed in as another account, a shell
+  started with mosh), it opens the home folder there and says why. Open Folder Here in such a tab offers the same.
+
+### 0.4.652 (26 November 2026)
+- **Open Folder in Editor in a tab running ssh says where the folder is.** In a local terminal where you'd typed
+  `ssh` (or `mosh`), the shell is on the other machine, but the folder the Mac had for the tab was the one `ssh` was
+  started in, on the Mac. Open Folder in Editor opened that, so an Editor window already showing it just came
+  forward. Now Open Folder in Editor and Open Folder Here say the tab is connected to that machine, and when it's in
+  your library they offer to open its home folder in the Editor.
+- **An Editor window connecting to a server says so.** Until the connection is made it shows **Opening “app” on
+  alpha…** (or **the home folder**), and says why if it can't connect; it used to show nothing.
+- **On Mac, a new Editor window opens below and to the right of the one in front**, even when a terminal window is
+  the one in front, where it could open exactly over another Editor window.
+
+### 0.4.651 (25 November 2026)
+- The Editor's opening of folders and projects is logged, step by step, for finding out why one didn't open.
+
 ### 0.4.650 (24 November 2026)
 - **Mac release, 24 November 2026.** Includes everything since 0.4.632: Claude Code's conversation kept once through
   a resize (0.4.633), the Editor's indenting, comments, line commands and recovery (0.4.639–0.4.642), local terminals

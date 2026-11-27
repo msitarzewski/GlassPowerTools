@@ -171,10 +171,24 @@ use the disposable test VM only).
   GitHub Latest, downloads byte-identical); feed `321f19ff` pushed; TestFlight 650 iOS and visionOS in Testers, both
   approved in beta review; the site live and checked 111/111 with the feed's zip and signature verified. An
   independent agent check agreed. Record: `tasks/2026-11/2026-11-23_tmux-host-after-update.md` (Shipping 0.4.650).
-- **His report (2026-11-25), right after:** with a local folder open in the Editor, the folder button's Open Folder in
-  Editor in an SSH terminal only brought that Editor forward; the server's folder never opened. A defect; being
-  traced.
-- **Next:** that defect. His terminals move to the helper when they next all end. His look at 0.4.639–0.4.643; his
+- **His report (2026-11-25), right after:** with a local folder open in the Editor, Open Folder in Editor "from an SSH
+  session" only brought that Editor (the window with his files) forward. 0.4.651 logged each step (at the info level
+  by mistake, so nothing was kept); on it his second try worked. Cause from the code: a local tab where `ssh` runs
+  reports tmux's folder, the Mac one ssh started in, held by the open project. His choices: the window says it is
+  connecting and opens offset; a tab running ssh says so and offers the machine's home folder. **0.4.652** built,
+  unit-tested with bites, checked in the VM (which caught the joined command line reading `600` as the machine).
+  Task note `tasks/2026-11/2026-11-26_editor-from-ssh.md`. Installed on his Mac (08:27, 2026-11-26) and the iPhone;
+  headset unreachable. Not committed.
+- **His look at 0.4.652 (2026-11-27):** the offer opened the server's home, "not the cwd on the remote". **0.4.653:**
+  the server says where the tab's shell is (`TerminalRemoteShellSession`): over the Editor's connection a script lists
+  the account's interactive SSH sessions from /proc, the tab's is picked by its connection's port on the Mac, else by
+  start time (clocks compared); tmux on the server is asked for its pane. Open Folder in Editor in such a tab goes
+  straight there; anything not found opens the home folder, saying why. Unit tests with bites, a live test on the test
+  VM (two real sessions, tmux), and the VM app up to the connection (its machine has no SSH record). Installed on his
+  Mac (01:21, 2026-11-27), the iPhone later that day; the headset unreachable. Committed on main at his word
+  (2026-11-27), not pushed.
+- **His look at 0.4.653 (2026-11-27): "It works!"** The shell's folder on his server opened in the Editor.
+- **Next:** the headset on 0.4.653 when reachable (the iPhone has it). His terminals move to the helper when they next all end. His look at 0.4.639–0.4.643; his
   look at ⇧⌘E on 0.4.638; his look at `agy` on 0.4.637; his CloudKit Console deploy, then the layout
   seen on two devices, then phase 2; his Dock-stack SVG check on macOS 27; batching releases and quiet Sparkle
   installs, asked; the headset on 0.4.650 when reachable (it has 0.4.649); the app's 30–36% CPU, offered.

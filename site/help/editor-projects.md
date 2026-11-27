@@ -23,7 +23,9 @@ If a project is open but no longer in **Projects** (you removed it while its win
 1. Connect to the machine's Terminal service and open its Files browser.
 2. Open the context menu on a folder and choose **Open in Editor**.
 
-The folder opens as a project in an editor window, over an SSH connection of its own made with the Terminal service's sign-in and host-key trust, and saves go back to the server. If that connection is lost, the project makes a new one the next time it reads a folder or a file, or saves. If it can't, it says so, for example **The connection to alpha was lost and could not be made again. Check that alpha is on and reachable, then try again.** The project is added to **Projects**, tied to that machine, so you can open it again from the list on any of your devices that has the machine in its library.
+The folder opens as a project in an editor window, over an SSH connection of its own made with the Terminal service's sign-in and host-key trust, and saves go back to the server. Until the connection is made, the window says so, for example **Opening “app” on alpha…**; on Mac a new editor window opens a little below and to the right of the one in front. If that connection is lost, the project makes a new one the next time it reads a folder or a file, or saves. If it can't, it says so, for example **The connection to alpha was lost and could not be made again. Check that alpha is on and reachable, then try again.** The project is added to **Projects**, tied to that machine, so you can open it again from the list on any of your devices that has the machine in its library.
+
+On Mac, a local terminal where you've typed `ssh` to a machine in your library opens the folder its shell is in there: choose **Open Folder in Editor** in its tools menu. While the Editor asks the machine where that is, the window says **Opening the terminal’s folder on alpha…** (see [Terminal sessions](terminal-sessions.md)).
 
 To edit one file without opening its folder, choose **Edit** on the file instead.
 

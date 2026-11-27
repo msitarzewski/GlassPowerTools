@@ -351,7 +351,14 @@ struct MacLocalTerminalPaneView: View {
         } message: {
             Text(recordingError ?? "The local terminal recording could not be changed.")
         }
-        .alert(folderProblem?.title ?? "", isPresented: folderProblemPresented, presenting: folderProblem) { _ in
+        .alert(folderProblem?.title ?? "", isPresented: folderProblemPresented, presenting: folderProblem) { problem in
+            if let offer = problem.offer, let open = terminalRuntime?.openRemoteShellFolderInEditor {
+                Button(offer.title) {
+                    folderProblem = nil
+                    open(offer.serverID, offer.clue)
+                }
+                .keyboardShortcut(.defaultAction)
+            }
             Button("OK", role: .cancel) { folderProblem = nil }
         } message: { problem in
             Text(problem.message)
@@ -669,9 +676,30 @@ struct MacLocalTerminalPaneView: View {
     /// The shell's folder in Finder, or a message saying why not — never Home in its place.
     private func openFolderHere() {
         Task {
+            if let remote = await remoteShell() {
+                folderProblem = MacLocalShellFolder.problem(for: remote, machine: libraryMachine(for: remote))
+                return
+            }
             let folder = await resolveShellFolder()
             folderProblem = MacLocalShellFolder.open(folder) { NSWorkspace.shared.open($0) }
         }
+    }
+
+    /// `ssh` or `mosh` running in this tab: its shell is on another machine, never in the folder on this Mac that ssh
+    /// was started in (2026-11-26).
+    private func remoteShell() async -> MacLocalShellFolder.RemoteShell? {
+        await MacLocalShellFolder.remoteShell(
+            tmuxSession: tmuxSession, shellIsRunning: processState.isRunning,
+            plainForeground: {
+                runtime.foregroundProcess.flatMap(MacLocalShellFolder.Foreground.init(process:))
+            }
+        )
+    }
+
+    /// The library machine a remote shell is on, when the Editor can be asked to open a folder there.
+    private func libraryMachine(for remote: MacLocalShellFolder.RemoteShell) -> (name: String, serverID: UUID)? {
+        guard terminalRuntime?.openRemoteShellFolderInEditor != nil else { return nil }
+        return terminalRuntime?.machine(forSSH: remote.names)
     }
 
     /// The editor's way in for this shell's folder; nil where no editor is wired in.
@@ -681,10 +709,18 @@ struct MacLocalTerminalPaneView: View {
     }
 
     /// The shell's folder in the editor, found as Open Folder Here finds it, its problems said the
-    /// same way.
+    /// same way. A shell on a library machine's folder there (2026-11-27): the machine says which.
     private func openShellFolderInEditor() {
         guard let openFolderInEditor else { return }
         Task {
+            if let remote = await remoteShell() {
+                if let machine = libraryMachine(for: remote), let open = terminalRuntime?.openRemoteShellFolderInEditor {
+                    open(machine.serverID, remote.clue)
+                } else {
+                    folderProblem = MacLocalShellFolder.problem(for: remote, machine: nil)
+                }
+                return
+            }
             let folder = await resolveShellFolder()
             folderProblem = MacLocalShellFolder.open(folder) { url in
                 openFolderInEditor(url.path(percentEncoded: false))

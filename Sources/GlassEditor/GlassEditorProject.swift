@@ -95,6 +95,100 @@ public enum GlassEditorProjectReach: Sendable, Hashable {
         case .unreachable: "exclamationmark.triangle"
         }
     }
+
+    /// The machine's name, for saying where something is; nil on this device.
+    public var machineName: String? {
+        switch self {
+        case .thisMachine: nil
+        case .overSSH(let host), .unreachable(let host): host
+        }
+    }
+}
+
+/// What a window is opening on another machine while it connects (`GlassEditorWorkspace.opening`).
+public struct GlassEditorOpening: Equatable, Sendable {
+    public let place: Place
+    public let machine: String
+
+    /// What is being opened.
+    public enum Place: Equatable, Sendable {
+        /// A folder, by its name.
+        case folder(String)
+        /// The account's home folder, whose path is not known until the machine says it.
+        case home
+        /// The folder a terminal's shell is in there, which the machine is asked for (2026-11-27).
+        case terminal
+    }
+
+    public init(_ place: Place, machine: String) {
+        self.place = place
+        self.machine = machine
+    }
+
+    /// A folder by its name, or nil for the home folder.
+    public init(folder: String?, machine: String) {
+        self.init(folder.map(Place.folder) ?? .home, machine: machine)
+    }
+
+    /// The folder's name, when it is known.
+    public var folder: String? {
+        if case .folder(let name) = place { return name }
+        return nil
+    }
+
+    /// "Opening “app” on bravo…", "Opening the home folder on bravo…", "Opening the terminal’s folder on bravo…".
+    public var title: String {
+        switch place {
+        case .folder(let name): "Opening “\(name)” on \(machine)…"
+        case .home: "Opening the home folder on \(machine)…"
+        case .terminal: "Opening the terminal’s folder on \(machine)…"
+        }
+    }
+
+    /// The window's title meanwhile.
+    public var windowTitle: String {
+        switch place {
+        case .folder(let name): name
+        case .home: "Home Folder"
+        case .terminal: machine
+        }
+    }
+}
+
+/// A folder on another machine whose path the machine has to say (2026-11-27): its home, or where a terminal's shell
+/// is. `GlassEditorRuntime.openFolder(on:reach:lookup:)` opens a window saying it is opening it at once, then asks.
+@MainActor
+public struct GlassEditorFolderLookup {
+    /// What the window says meanwhile.
+    public let place: GlassEditorOpening.Place
+    /// The same lookup asked for again while it runs: the window already waiting is the one shown.
+    public let key: String
+    /// Asks the machine, over the Editor's connection to it, for the folder's absolute path.
+    public let find: @MainActor (any GlassEditorFileAccess) async throws -> String
+
+    public init(place: GlassEditorOpening.Place, key: String,
+                find: @escaping @MainActor (any GlassEditorFileAccess) async throws -> String) {
+        self.place = place
+        self.key = key
+        self.find = find
+    }
+
+    /// The account's home folder.
+    public static let home = GlassEditorFolderLookup(place: .home, key: "home") { access in
+        guard let home = try await access.homeFolder() else { throw GlassEditorHomeFolderError.notSaid }
+        return home
+    }
+
+    var isHome: Bool { place == .home }
+}
+
+/// A machine that connected and would not say where its home folder is.
+public enum GlassEditorHomeFolderError: LocalizedError, Equatable {
+    case notSaid
+
+    public var errorDescription: String? {
+        "The machine didn’t say where its home folder is. Open the folder from the machine’s Files window instead."
+    }
 }
 
 // MARK: - The tree

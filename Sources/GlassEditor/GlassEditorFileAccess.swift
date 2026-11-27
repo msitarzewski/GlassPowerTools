@@ -58,11 +58,18 @@ public protocol GlassEditorFileAccess {
     /// How to run `git` on the machine the files are on (2026-10-23), or nil where there is none:
     /// a folder on an iPhone, an iPad or a Vision Pro.
     var gitRunner: (any GlassEditorGitRunner)? { get }
+    /// The account's home folder, as an absolute path, where the machine can say it (2026-11-26); nil where it can't.
+    func homeFolder() async throws -> String?
+    /// A command line run on the machine over the same connection, given at most `timeLimit` (2026-11-27: which folder
+    /// a terminal's shell there is in); nil where the connection can't run one.
+    func run(_ commandLine: String, timeLimit: Duration) async throws -> GlassEditorCommandOutput?
 }
 
 public extension GlassEditorFileAccess {
     func close() async {}
     var gitRunner: (any GlassEditorGitRunner)? { nil }
+    func homeFolder() async throws -> String? { nil }
+    func run(_ commandLine: String, timeLimit: Duration) async throws -> GlassEditorCommandOutput? { nil }
 
     /// SHA-256 of a file's bytes — tier 2 of the conflict check, and the tier that kills the
     /// false positives a coarse modification time produces.
@@ -242,23 +249,41 @@ public struct GlassEditorRemoteFileAccess: GlassEditorFileAccess {
     /// A command on the machine, over the same connection: what `git` runs through. Nil where the
     /// connection cannot run one.
     private let command: GlassEditorRemoteGit.Command?
+    /// The absolute path a relative one names there (`realpath`): "." is the account's home folder. Nil where the
+    /// connection cannot say.
+    public typealias RealPath = @MainActor (String) async throws -> String
+    private let resolver: RealPath?
 
     public init(listing: @escaping Listing,
                 read: @escaping Read,
                 write: @escaping Write,
                 stat: @escaping Stat,
                 command: GlassEditorRemoteGit.Command? = nil,
+                realPath: RealPath? = nil,
                 onClose: @escaping @MainActor () async -> Void = {}) {
         self.listing = listing
         self.reader = read
         self.writer = write
         self.stater = stat
         self.command = command
+        self.resolver = realPath
         self.onClose = onClose
+    }
+
+    /// The account's home folder on the machine, as an absolute path; nil where the connection cannot say.
+    public func homeFolder() async throws -> String? {
+        guard let resolver else { return nil }
+        let path = try await resolver(".")
+        return path.hasPrefix("/") ? GlassEditorProject.normalized(path) : nil
     }
 
     public var gitRunner: (any GlassEditorGitRunner)? {
         command.map { GlassEditorRemoteGit(command: $0) }
+    }
+
+    public func run(_ commandLine: String, timeLimit: Duration) async throws -> GlassEditorCommandOutput? {
+        guard let command else { return nil }
+        return try await command(commandLine, timeLimit)
     }
 
     public func contents(ofDirectory path: String) async throws -> [GlassEditorProjectNode] {

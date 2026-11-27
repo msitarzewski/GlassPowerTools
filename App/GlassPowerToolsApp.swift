@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import os
 import GlassShell
 import GlassLayers
 import GlassConnectionKit
@@ -308,6 +309,8 @@ struct GlassPowerToolsApp: App {
                 return GlassEditorCommandOutput(exitStatus: output.exitStatus,
                                                 standardOutput: output.standardOutput,
                                                 standardError: output.standardError)
+            } realPath: { path in
+                try await lister.realPath(path)
             } onClose: {
                 await lister.close()
             }
@@ -380,6 +383,10 @@ struct GlassPowerToolsApp: App {
             let project = GlassEditorProject(hostID: host?.id, path: path)
             // This Mac browsed over SSH opens from the disk too (B-X22).
             let reach: GlassEditorProjectReach = host.map { projectReach($0) } ?? .thisMachine
+            GlassEditorRuntime.openLog.notice("""
+                a machine's folder \(path, privacy: .private): machine \(host == nil ? "not in the library" : "in the library", privacy: .public), \
+                reach \(String(describing: reach), privacy: .private)
+                """)
             // The returned id is a window that has to be *shown*; dropping it left the project
             // opened into a workspace nothing was displaying.
             if let windowID = editorRuntime.openProject(project, reach: reach) {
@@ -399,7 +406,14 @@ struct GlassPowerToolsApp: App {
             let onThisMac = serverID == nil || host?.isLocal == true || host?.isThisMac == true
             var machines: [HostID?] = host.map { [$0.id] } ?? []
             if onThisMac { machines += [nil, GlassLocalHost.id] }
-            if let project = editorRuntime.projects.project(containing: path, on: machines) {
+            let containing = editorRuntime.projects.project(containing: path, on: machines)
+            GlassEditorRuntime.openLog.notice("""
+                terminal's folder \(path, privacy: .private): \(serverID == nil ? "a shell here" : "an SSH terminal", privacy: .public), \
+                machine \(host == nil ? "not in the library" : "in the library", privacy: .public), \
+                \(onThisMac ? "this Mac" : "another machine", privacy: .public), \
+                \(containing == nil ? "no project holds it" : "held by project \(containing!.path)", privacy: .private)
+                """)
+            if let project = containing {
                 let reach: GlassEditorProjectReach = project.hostID.flatMap { library.host($0) }.map { projectReach($0) }
                     ?? .thisMachine
                 let windowID = editorRuntime.openProject(project, reach: reach)
@@ -412,6 +426,43 @@ struct GlassPowerToolsApp: App {
                 let windows = editorRuntime.open(urls: [folder])
                 editorRuntime.note(windows, openedFrom: origin)
                 GlassWindowOpener.shared.perform { editorRuntime.show(windows, with: $0) }
+            }
+        }
+        // A local tab running ssh (2026-11-26): the library machine its command line names, by the machine's name, its
+        // other names or an address; never This Mac, and only one with a Terminal service, which the Editor reaches it
+        // by.
+        terminal.machineForSSHDestination = { [weak model] names in
+            guard let model else { return nil }
+            let wanted = Set(names.map(GlassTerminalRuntime.comparableHost))
+            for host in model.hosts where !host.isLocal && !host.isThisMac {
+                let known = ([host.displayName] + host.aliases + host.addresses).map(GlassTerminalRuntime.comparableHost)
+                guard known.contains(where: wanted.contains),
+                      let service = host.services.first(where: { $0.kind == .ssh && !host.isBuiltIn($0.endpointID) })
+                else { continue }
+                return (host.displayName, service.endpointID.rawValue)
+            }
+            return nil
+        }
+        // …and the folder that tab's shell is in there, in the editor (2026-11-27): the machine says which of its
+        // shells is the tab's and where it is, over the editor's own connection; its home folder, saying why, when it
+        // can't.
+        terminal.openRemoteShellFolderInEditor = { @MainActor serverID, clue in
+            guard let host = library.host(owningEndpoint: EndpointID(rawValue: serverID)) else {
+                GlassEditorRuntime.openLog.error("terminal's folder: the machine is not in the library")
+                return
+            }
+            let machine = host.displayName
+            GlassEditorRuntime.openLog.notice("terminal's folder on another machine: \(clue.program, privacy: .public) process \(clue.process ?? 0, privacy: .public), started \(clue.startedAt?.timeIntervalSince1970 ?? 0, privacy: .public), ports here \(clue.localPorts.map(String.init).joined(separator: ","), privacy: .public)")
+            let lookup = GlassEditorFolderLookup(place: .terminal, key: clue.key) { access in
+                try await TerminalRemoteShellSession.folder(for: clue, on: machine) { commandLine, timeLimit in
+                    guard let output = try await access.run(commandLine, timeLimit: timeLimit) else {
+                        throw TerminalRemoteShellSession.Failure(.noAnswer, on: machine)
+                    }
+                    return (output.exitStatus, output.standardOutput)
+                }
+            }
+            if let windowID = editorRuntime.openFolder(on: host.id, reach: projectReach(host), lookup: lookup) {
+                editorRuntime.present(windowID, returningTo: "Terminal")
             }
         }
         // Favorites beyond machines (2026-10-13): the editor's and the terminal's stars ask the

@@ -832,6 +832,21 @@ public struct GlassEditorWorkspaceView: View {
             #if os(macOS)
             .navigationSubtitle(abbreviated(project.path))
             #endif
+        } else if let opening = workspace.opening {
+            // Connecting to the folder's machine (2026-11-26): said in the window, which otherwise showed nothing and
+            // could pass for another Editor window come forward.
+            ContentUnavailableView {
+                Label {
+                    Text(opening.title)
+                } icon: {
+                    ProgressView()
+                }
+            } description: {
+                Text("Connecting to \(opening.machine). Its files appear here as soon as it answers.")
+            }
+            .accessibilityElement(children: .combine)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle(opening.windowTitle)
         } else {
             // An editor with nothing in it — what ⇧⌘E and File ▸ New Editor make. Here the ways
             // in are the only thing to offer, and they are the whole point of the window. One

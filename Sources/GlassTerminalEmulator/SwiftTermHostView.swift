@@ -6453,9 +6453,18 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
     }
 
     var foregroundCommandLine: String? {
+        foregroundArguments?.joined(separator: " ")
+    }
+
+    var foregroundArguments: [String]? {
+        foregroundProcess.flatMap(TerminalProcessTable.arguments(of:))
+    }
+
+    /// The terminal's foreground process group, by its leader.
+    var foregroundProcess: pid_t? {
         guard let process = terminalView.process, process.running, process.childfd >= 0 else { return nil }
         let group = tcgetpgrp(process.childfd)
-        return group > 0 ? TerminalProcessTable.commandLine(of: group) : nil
+        return group > 0 ? group : nil
     }
 
     var currentWorkingDirectory: String? {
@@ -6698,6 +6707,14 @@ public final class SwiftTermLocalProcessRuntime {
     /// The command line of the program in the terminal's foreground — the shell itself when it is
     /// idle; nil when it cannot be read. What tells which AI agent a terminal runs (2026-10-14).
     public var foregroundCommandLine: String? { engine?.foregroundCommandLine }
+
+    /// The same program's arguments, each as it was given: what tells which word is which where one holds a space
+    /// (`ssh -o ProxyCommand="sleep 600" alpha`, 2026-11-26).
+    public var foregroundArguments: [String]? { engine?.foregroundArguments }
+
+    /// The program in the terminal's foreground, by its process group's leader: the shell itself when it is idle; nil
+    /// when it cannot be read.
+    public var foregroundProcess: pid_t? { engine?.foregroundProcess }
 
     /// Read the owned shell's directory even when it has no OSC 7 integration.
     public var currentWorkingDirectory: String? {

@@ -82,4 +82,47 @@ struct GlassEditorWindowSizeTests {
         preferences.keepWindowSize(CGSize(width: CGFloat.nan, height: 600))
         #expect(preferences.windowSize == nil)
     }
+
+    // A new window opened where the system put it, which could be exactly over another Editor window, and one still
+    // connecting passed for that window come forward (2026-11-26). It opens down and to the right of the one in front.
+
+    /// A 1512 × 982 main display, its menu bar 37 points: AppKit's frames, from the bottom left.
+    private let mainTop: CGFloat = 982
+    private let visible = CGRect(x: 0, y: 0, width: 1512, height: 945)
+
+    @Test("a new window opens down and to the right of the Editor window in front, in SwiftUI's top-left terms")
+    func offsetFromTheWindowInFront() {
+        // A window 1100 × 720 whose top-left corner is 100 points in and 50 below the menu bar.
+        let front = CGRect(x: 100, y: 945 - 50 - 720, width: 1100, height: 720)
+        let origin = GlassEditorWindowSize.origin(after: front, size: CGSize(width: 1100, height: 720),
+                                                  visible: visible, mainTop: mainTop)
+        let step = GlassEditorWindowSize.offset
+        #expect(origin == CGPoint(x: 100 + step, y: (982 - 945) + 50 + step))
+    }
+
+    @Test("one that would run off the screen starts again at its top left")
+    func offsetWrapsOnTheScreen() {
+        let step = GlassEditorWindowSize.offset
+        // At the right edge: the next one would leave the screen to the right.
+        let right = CGRect(x: 1512 - 1100, y: 100, width: 1100, height: 720)
+        #expect(GlassEditorWindowSize.origin(after: right, size: CGSize(width: 1100, height: 720),
+                                             visible: visible, mainTop: mainTop)
+                == CGPoint(x: step, y: (982 - 945) + step))
+        // At the bottom: the next one would leave it below.
+        let low = CGRect(x: 100, y: 0, width: 1100, height: 720)
+        #expect(GlassEditorWindowSize.origin(after: low, size: CGSize(width: 1100, height: 720),
+                                             visible: visible, mainTop: mainTop)
+                == CGPoint(x: step, y: (982 - 945) + step))
+    }
+
+    @Test("on a screen with no room for either, it stays on the screen, as near as fits")
+    func noRoomOnTheScreen() {
+        // The VM's screen: an Editor window as wide as it, just below the menu bar (seen 2026-11-26).
+        let small = CGRect(x: 0, y: 0, width: 1024, height: 738)
+        let front = CGRect(x: 0, y: 738 - 680, width: 1024, height: 680)
+        let origin = GlassEditorWindowSize.origin(after: front, size: CGSize(width: 1024, height: 680),
+                                                  visible: small, mainTop: 768)
+        #expect(origin.x == 0, "it ran off the right of the screen")
+        #expect(768 - origin.y - 680 >= 0, "it ran off the bottom of the screen")
+    }
 }

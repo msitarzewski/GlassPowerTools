@@ -25,6 +25,13 @@ public enum TerminalProcessTable {
 
     /// A process's command line, its arguments joined by spaces; nil where it cannot be read.
     public static func commandLine(of process: pid_t) -> String? {
+        arguments(of: process)?.joined(separator: " ")
+    }
+
+    /// A process's arguments, each as it was given, its own name first: where one holds a space
+    /// (`ssh -o ProxyCommand="sleep 600" alpha`) the joined command line can't say which word is
+    /// which (2026-11-26). Nil where they cannot be read.
+    public static func arguments(of process: pid_t) -> [String]? {
         guard process > 0 else { return nil }
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, process]
         var size = 0
@@ -44,7 +51,60 @@ public enum TerminalProcessTable {
             arguments.append(String(decoding: buffer[start..<index], as: UTF8.self))
             index += 1
         }
-        return arguments.isEmpty ? nil : arguments.joined(separator: " ")
+        return arguments.isEmpty ? nil : arguments
+    }
+
+    /// When a process started, by this Mac's clock; nil where it cannot be read.
+    public static func startTime(of process: pid_t) -> Date? {
+        guard process > 0 else { return nil }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(process, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec)
+                    + TimeInterval(info.pbi_start_tvusec) / 1_000_000)
+    }
+
+    /// A TCP connection a process holds: its port here and the port it reaches.
+    public struct Connection: Equatable, Sendable {
+        public let localPort: UInt16
+        public let remotePort: UInt16
+
+        public init(localPort: UInt16, remotePort: UInt16) {
+            self.localPort = localPort
+            self.remotePort = remotePort
+        }
+    }
+
+    /// The TCP connections a process holds, established ones only: what tells which session on a server a local
+    /// terminal's `ssh` made, the server seeing this port as the session's client port (2026-11-27). Empty where there
+    /// are none or they cannot be read.
+    public static func connections(of process: pid_t) -> [Connection] {
+        guard process > 0 else { return [] }
+        let needed = proc_pidinfo(process, PROC_PIDLISTFDS, 0, nil, 0)
+        guard needed > 0 else { return [] }
+        let stride = MemoryLayout<proc_fdinfo>.stride
+        // Room for a few opened since it was asked.
+        var descriptors = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(needed) / stride + 8)
+        let filled = descriptors.withUnsafeMutableBytes { buffer in
+            proc_pidinfo(process, PROC_PIDLISTFDS, 0, buffer.baseAddress, Int32(buffer.count))
+        }
+        guard filled > 0 else { return [] }
+        var connections: [Connection] = []
+        for descriptor in descriptors.prefix(Int(filled) / stride)
+        where descriptor.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
+            var socket = socket_fdinfo()
+            let size = Int32(MemoryLayout<socket_fdinfo>.size)
+            guard proc_pidfdinfo(process, descriptor.proc_fd, PROC_PIDFDSOCKETINFO, &socket, size) == size,
+                  socket.psi.soi_kind == Int32(SOCKINFO_TCP) else { continue }
+            let tcp = socket.psi.soi_proto.pri_tcp
+            guard tcp.tcpsi_state == TSI_S_ESTABLISHED else { continue }
+            // The ports are kept in network byte order.
+            connections.append(Connection(
+                localPort: UInt16(bigEndian: UInt16(truncatingIfNeeded: tcp.tcpsi_ini.insi_lport)),
+                remotePort: UInt16(bigEndian: UInt16(truncatingIfNeeded: tcp.tcpsi_ini.insi_fport))
+            ))
+        }
+        return connections
     }
 }
 #endif

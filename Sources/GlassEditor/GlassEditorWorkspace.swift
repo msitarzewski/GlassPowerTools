@@ -70,6 +70,13 @@ public final class GlassEditorWorkspace {
     private var projectAccess: [GlassEditorProject.ID: any GlassEditorFileAccess] = [:]
     /// What went wrong, for the one alert this surface has.
     public var message: String?
+    /// A folder on another machine this window is waiting for while its connection is made; nil once it opens or
+    /// fails. A window connecting showed nothing to say so, and could look like another Editor window come forward
+    /// (2026-11-26, the owner's choice: "Say so").
+    public internal(set) var opening: GlassEditorOpening?
+    /// The window that turned out to have what this one was opening (`GlassEditorRuntime.openFolder`): it is shown,
+    /// and this window, which has nothing, closes.
+    public internal(set) var supersededBy: UUID?
     /// Whether the find bar is showing, and what it is looking for.
     public var findIsPresented = false
     public var findQuery = ""
