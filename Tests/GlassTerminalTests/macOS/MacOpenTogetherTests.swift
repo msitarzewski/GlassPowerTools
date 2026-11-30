@@ -39,7 +39,7 @@ struct MacOpenTogetherTests {
 
         _ = runtime.takeRequests()
         capability.openRunningSessions(chosen.compactMap(\.attachment))
-        guard case .openTmuxSessions(let targets)? = runtime.takeRequests().first else {
+        guard case .openTmuxSessions(let targets, _)? = runtime.takeRequests().first else {
             Issue.record("Open together asks for the sessions together")
             return
         }

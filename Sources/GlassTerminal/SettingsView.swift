@@ -29,14 +29,8 @@ struct GeneralSettingsView: View {
     private var serverManager: ServerManager { sessionManager.serverManager }
     @State private var sshConfigText: String = ""
     @State private var importResultMessage: String?
-    @State private var tailscaleAuthMethod: TailscaleAuthMethod = .apiKey
-    @State private var persistedTailscaleAuthMethod: TailscaleAuthMethod = .apiKey
-    @State private var tailscaleCredentialPresence: TailscaleCredentialPresence = .absent
-    @State private var tailscaleAPIKey: String = ""
-    @State private var tailscaleOAuthClientID: String = ""
-    @State private var tailscaleOAuthClientSecret: String = ""
-    @State private var tailscaleTestResult: String?
-    @State private var tailscaleTestInProgress = false
+    /// What the keychain holds for Tailscale; nil until asked.
+    @State private var tailscaleCredentialPresence: TailscaleCredentialPresence?
     #if os(macOS)
     #endif
     
@@ -94,6 +88,31 @@ struct GeneralSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section("Agents") {
+                // Beta and optional (the owner, 2026-11-29, shipping it: "labeled as beta and OPTIONAL"): off until
+                // turned on, and then only in tabs allowed one by one.
+                Toggle(isOn: $settings.agentTabs) {
+                    HStack(spacing: 6) {
+                        Text("Let agents open and drive tabs")
+                        GlassBetaTag()
+                    }
+                }
+                    .onChange(of: settings.agentTabs) { _, enabled in
+                        settings.saveSettings()
+                        MacAgentTabsServer.shared.follow(enabled: enabled)
+                    }
+                    .accessibilityLabel("Let agents open and drive tabs, beta")
+                    .accessibilityIdentifier("settings-agent-tabs")
+                Text("Optional, and off until you turn it on. An agent in a tab you allow (Allow Coordination, in the tab's menu or Get Info) can open tabs next to it with the glass command, start other agents in them and type into them, where you can watch. Typing in such a tab takes it over. Nothing is added to an agent's tools; it uses glass only when told to.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                // Where glass is for a tab that began before this was on, and putting it on every tab's PATH; shown
+                // while it's off too when it's installed, so it can be taken away.
+                if settings.agentTabs || MacGlassCommandInstall.state() != .absent {
+                    MacGlassCommandSettings()
+                }
+            }
             #endif
 
             Section("Session Recording") {
@@ -142,64 +161,20 @@ struct GeneralSettingsView: View {
 
             TrustedHostKeysSection()
 
-            Section("Tailscale") {
-                TextField("Tailnet name", text: $settings.tailscaleTailnet)
+            // **Set up in the library, under Network ▸ Tailscale** (2026-11-29), where its machines are listed and
+            // what goes wrong is said beside them. This stays for the tailnet, and says where the rest went, as SSH
+            // Keys does.
+            Section {
+                LabeledContent("Status", value: tailscaleStatus)
+                TextField("Tailnet", text: $settings.tailscaleTailnet, prompt: Text("The credential's own"))
                     .terminalTextInputDefaults()
                     .onChange(of: settings.tailscaleTailnet) { _, _ in
                         settings.saveSettings()
                     }
-
-                Picker("Auth method", selection: $tailscaleAuthMethod) {
-                    Text("API Key").tag(TailscaleAuthMethod.apiKey)
-                    Text("OAuth Client").tag(TailscaleAuthMethod.oauthClient)
-                }
-                .onChange(of: tailscaleAuthMethod) { _, _ in
-                    tailscaleTestResult = nil
-                    clearTailscaleCredentialInputs()
-                }
-
-                if tailscaleAuthMethod == .apiKey {
-                    SecureField("API Key", text: $tailscaleAPIKey)
-                        .textContentType(.init(rawValue: ""))
-                    Text("Generate at admin console → Settings → Keys")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    TextField("OAuth Client ID", text: $tailscaleOAuthClientID)
-                        .terminalTextInputDefaults()
-                    SecureField("OAuth Client Secret", text: $tailscaleOAuthClientSecret)
-                        .textContentType(.init(rawValue: ""))
-                    Text("Create at admin console → Settings → OAuth clients")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Label(tailscaleCredentialStatusText, systemImage: tailscaleCredentialStatusIcon)
-                    .font(.caption)
-                    .foregroundStyle(tailscaleCredentialStatusColor)
-
-                Button {
-                    saveTailscaleCredentialsAndTest()
-                } label: {
-                    HStack {
-                        if tailscaleTestInProgress {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text("Save & Test")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(tailscaleTestInProgress || !tailscaleCredentialsValid)
-
-                if let tailscaleTestResult {
-                    Text(tailscaleTestResult)
-                        .font(.caption)
-                        .foregroundStyle(tailscaleTestResult.hasPrefix("Connected") ? .green : .red)
-                }
-
-                Text("Earlier-build Tailscale credentials are not imported from unnamespaced entries in the shared Keychain service. If a field is empty after updating, re-enter it once to store it in the terminal's own namespace.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Tailscale")
+            } footer: {
+                Text("Tailscale is set up in the library, under Network ▸ Tailscale, which lists the machines on your tailnet. Leave the tailnet empty to use the one the credential was made in.")
             }
 
             // **Moved to the library, under Keys** (D26 stage 4). A key is workspace-level: it
@@ -247,80 +222,25 @@ struct GeneralSettingsView: View {
         // pages sit inset from the shell's in the Mac's Settings window (2026-09-25).
         .task {
             serverManager.loadServersIfNeeded()
-            await loadTailscaleCredentialState()
+            tailscaleCredentialPresence = await TailscaleClient.storedCredentialPresence()
         }
-        .onDisappear {
-            clearTailscaleCredentialInputs()
-        }
-    }
-
-    private func loadTailscaleCredentialState() async {
-        let storedMethod = TailscaleAuthMethod(rawValue:
-            GlassUITestRun.settingsDefaults.string(forKey: UserDefaultsKeys.tailscaleAuthMethod) ?? "apiKey"
-        ) ?? .apiKey
-        persistedTailscaleAuthMethod = storedMethod
-        tailscaleAuthMethod = storedMethod
-        tailscaleCredentialPresence = await TailscaleClient.storedCredentialPresence()
-        clearTailscaleCredentialInputs()
-    }
-
-    private var tailscaleCredentialsValid: Bool {
-        switch tailscaleAuthMethod {
-        case .apiKey:
-            let replacement = tailscaleAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !replacement.isEmpty || selectedTailscaleCredentialIsConfigured
-        case .oauthClient:
-            let clientID = tailscaleOAuthClientID.trimmingCharacters(in: .whitespacesAndNewlines)
-            let clientSecret = tailscaleOAuthClientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
-            if clientID.isEmpty, clientSecret.isEmpty {
-                return selectedTailscaleCredentialIsConfigured
-            }
-            return !clientID.isEmpty && !clientSecret.isEmpty
+        // Set up or removed in the library while this is open.
+        .onReceive(NotificationCenter.default.publisher(for: .tailscaleCredentialsDidChange)) { _ in
+            Task { tailscaleCredentialPresence = await TailscaleClient.storedCredentialPresence() }
         }
     }
 
-    private var selectedTailscaleCredentialIsConfigured: Bool {
-        tailscaleAuthMethod == persistedTailscaleAuthMethod
-            && tailscaleCredentialPresence == .configured
-    }
-
-    private var tailscaleCredentialStatusText: String {
-        guard tailscaleAuthMethod == persistedTailscaleAuthMethod else {
-            return "Enter replacement credentials to switch authentication methods."
-        }
+    /// What is saved for Tailscale here, in words.
+    private var tailscaleStatus: String {
         switch tailscaleCredentialPresence {
+        case nil: return "Checking…"
+        case .absent: return "Not set up"
+        case .unavailable: return "Saved, but can't be read right now"
         case .configured:
-            return "Credentials are configured. Leave the replacement fields empty to test them."
-        case .absent:
-            return "No credentials are configured."
-        case .unavailable:
-            return "Credential status is unavailable. Check Keychain access before replacing credentials."
+            let method = TailscaleAuthMethod(rawValue:
+                GlassUITestRun.settingsDefaults.string(forKey: UserDefaultsKeys.tailscaleAuthMethod) ?? "apiKey") ?? .apiKey
+            return method == .oauthClient ? "Set up with an OAuth client" : "Set up with an API key"
         }
-    }
-
-    private var tailscaleCredentialStatusIcon: String {
-        switch tailscaleAuthMethod == persistedTailscaleAuthMethod
-            ? tailscaleCredentialPresence
-            : .absent {
-        case .configured: return "checkmark.circle"
-        case .absent: return "key"
-        case .unavailable: return "exclamationmark.triangle"
-        }
-    }
-
-    private var tailscaleCredentialStatusColor: Color {
-        guard tailscaleAuthMethod == persistedTailscaleAuthMethod else { return .secondary }
-        switch tailscaleCredentialPresence {
-        case .configured: return .green
-        case .absent: return .secondary
-        case .unavailable: return .orange
-        }
-    }
-
-    private func clearTailscaleCredentialInputs() {
-        tailscaleAPIKey = ""
-        tailscaleOAuthClientID = ""
-        tailscaleOAuthClientSecret = ""
     }
 
     private static func recordingStorageSize() -> Int64 {
@@ -341,72 +261,6 @@ struct GeneralSettingsView: View {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         return formatter.string(fromByteCount: bytes)
-    }
-
-    private func saveTailscaleCredentialsAndTest() {
-        tailscaleTestInProgress = true
-        tailscaleTestResult = nil
-
-        do {
-            let wroteReplacement: Bool
-            switch tailscaleAuthMethod {
-            case .apiKey:
-                let apiKey = tailscaleAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                if apiKey.isEmpty {
-                    guard selectedTailscaleCredentialIsConfigured else {
-                        throw TailscaleError.notAuthenticated
-                    }
-                    wroteReplacement = false
-                } else {
-                    try KeychainManager.saveTailscaleAPIKey(apiKey)
-                    wroteReplacement = true
-                }
-            case .oauthClient:
-                let clientID = tailscaleOAuthClientID.trimmingCharacters(in: .whitespacesAndNewlines)
-                let clientSecret = tailscaleOAuthClientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
-                if clientID.isEmpty, clientSecret.isEmpty {
-                    guard selectedTailscaleCredentialIsConfigured else {
-                        throw TailscaleError.notAuthenticated
-                    }
-                    wroteReplacement = false
-                } else {
-                    guard !clientID.isEmpty, !clientSecret.isEmpty else {
-                        throw TailscaleError.notAuthenticated
-                    }
-                    try KeychainManager.saveTailscaleOAuthCredentials(
-                        clientID: clientID,
-                        clientSecret: clientSecret
-                    )
-                    wroteReplacement = true
-                }
-            }
-            if wroteReplacement {
-                // Switch the active method only after its credential write succeeds.
-                GlassUITestRun.settingsDefaults.set(tailscaleAuthMethod.rawValue, forKey: UserDefaultsKeys.tailscaleAuthMethod)
-                persistedTailscaleAuthMethod = tailscaleAuthMethod
-                NotificationCenter.default.post(name: .tailscaleCredentialsDidChange, object: nil)
-            }
-            clearTailscaleCredentialInputs()
-            tailscaleCredentialPresence = TailscaleClient.credentialPresence()
-        } catch {
-            tailscaleTestResult = "Failed to save: \(error.localizedDescription)"
-            clearTailscaleCredentialInputs()
-            tailscaleTestInProgress = false
-            return
-        }
-
-        Task {
-            let client = TailscaleClient()
-            do {
-                let success = try await client.testConnection()
-                tailscaleTestResult = success ? "Connected to Tailscale." : "Connection test failed."
-            } catch {
-                tailscaleTestResult = "Error: \(error.localizedDescription)"
-            }
-            tailscaleCredentialPresence = TailscaleClient.credentialPresence()
-            clearTailscaleCredentialInputs()
-            tailscaleTestInProgress = false
-        }
     }
 }
 
@@ -2001,3 +1855,17 @@ private struct TerminalOnScreenKeyboardSection: View {
     }
 }
 #endif
+
+/// "Beta" beside a setting for a feature still taking shape (agent tabs, 2026-11-29): small, quiet, read with the
+/// setting's name.
+struct GlassBetaTag: View {
+    var body: some View {
+        Text("Beta")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Capsule().strokeBorder(.secondary.opacity(0.6), lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+}

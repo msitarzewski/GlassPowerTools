@@ -36,8 +36,11 @@ private struct TailscaleAPIDevice: Decodable {
 
     // Optional fields used by the app. Other API fields, including machine and
     // node keys, are deliberately not decoded into retained model objects.
-    let lastSeen: String?     // ISO 8601
+    let lastSeen: String?     // ISO 8601; omitted while connectedToControl is true
     let tags: [String]?
+    /// "Indicates if the device recently maintained a TCP connection to the Tailscale control server" (the API's
+    /// OpenAPI document): online now, as near as the list can say. In the default fields.
+    let connectedToControl: Bool?
 
 }
 
@@ -62,6 +65,8 @@ struct TailscaleDevice: Identifiable, Hashable {
     let lastSeen: Date?
     let user: String
     let tags: [String]
+    /// Connected to Tailscale now (`connectedToControl`); otherwise `lastSeen` says when it last was.
+    let isOnline: Bool
 
     var sshAddress: String { ipAddress }
 
@@ -73,7 +78,8 @@ struct TailscaleDevice: Identifiable, Hashable {
         os: String,
         lastSeen: Date?,
         user: String,
-        rawTags: [String]
+        rawTags: [String],
+        isOnline: Bool = false
     ) {
         guard let id = Self.validatedField(id, maximumLength: Self.maximumIDLength),
               let hostname = Self.validatedField(
@@ -112,6 +118,7 @@ struct TailscaleDevice: Identifiable, Hashable {
         self.lastSeen = lastSeen
         self.user = user
         self.tags = tags
+        self.isOnline = isOnline
     }
 
     static func normalizedIPv4Address(from rawAddress: String) -> String? {
@@ -310,7 +317,10 @@ class TailscaleClient {
 
     var devices: [TailscaleDevice] = []
     var isLoading = false
-    var errorMessage: String?
+    /// Why the last load showed no list, in words with what to do (`TailscaleFailure`); nil after one that worked.
+    var failure: TailscaleFailure?
+    /// A load has finished since the credentials were last set: an empty list is then the tailnet's, not a wait.
+    var hasLoaded = false
 
     private var oauthTokenCache = TailscaleOAuthTokenCache()
     private var oauthInFlightExchange: TailscaleOAuthInFlightExchange?
@@ -405,8 +415,8 @@ class TailscaleClient {
                 let key = try KeychainManager.retrieveTailscaleAPIKey()
                 return key
             } catch {
-                Logger.tailscale.error("Tailscale API credential is unavailable")
-                throw TailscaleError.notAuthenticated
+                Logger.tailscale.error("Tailscale API credential is unavailable: \(String(describing: error), privacy: .public)")
+                throw Self.credentialReadError(error)
             }
 
         case .oauthClient:
@@ -414,8 +424,8 @@ class TailscaleClient {
             do {
                 creds = try KeychainManager.retrieveTailscaleOAuthCredentials()
             } catch {
-                Logger.tailscale.error("Tailscale OAuth credential is unavailable")
-                throw TailscaleError.notAuthenticated
+                Logger.tailscale.error("Tailscale OAuth credential is unavailable: \(String(describing: error), privacy: .public)")
+                throw Self.credentialReadError(error)
             }
 
             if let cached = oauthTokenCache.token(for: creds) {
@@ -474,6 +484,13 @@ class TailscaleClient {
             Logger.tailscale.info("OAuth token exchanged successfully")
             return result.accessToken
         }
+    }
+
+    /// None saved is not set up; one saved that the keychain wouldn't give up (a locked device) is another matter, said
+    /// as such, not as nothing set up.
+    nonisolated static func credentialReadError(_ error: Error) -> TailscaleError {
+        if case SecretStoreError.notFound = error { return .notAuthenticated }
+        return .credentialsUnreadable
     }
 
     private static func exchangeOAuthToken(
@@ -590,7 +607,6 @@ class TailscaleClient {
         requestGeneration: UInt64
     ) async throws {
         isLoading = true
-        errorMessage = nil
         defer {
             if inventoryGeneration == requestGeneration {
                 isLoading = false
@@ -617,6 +633,22 @@ class TailscaleClient {
             throw TailscaleError.fetchFailed(statusCode: httpResponse.statusCode)
         }
 
+        let (loadedDevices, total) = try Self.inventory(from: data)
+
+        try Task.checkCancellation()
+        guard inventoryGeneration == requestGeneration else {
+            throw CancellationError()
+        }
+        devices = loadedDevices
+        failure = nil
+        hasLoaded = true
+
+        Logger.tailscale.info("Loaded \(self.devices.count) devices with IPv4 (of \(total) total)")
+    }
+
+    /// The machines in a device list's body that can take SSH, by name (the API's own order is no order a person
+    /// reads), and how many the body listed in all.
+    static func inventory(from data: Data) throws -> (devices: [TailscaleDevice], total: Int) {
         let decoder = JSONDecoder()
         let apiResponse: TailscaleAPIResponse
         do {
@@ -625,7 +657,7 @@ class TailscaleClient {
             Logger.tailscale.error("Tailscale response decode failed: bytes=\(data.count)")
             throw error
         }
-        guard Self.inventoryDeviceCountIsAllowed(apiResponse.devices.count) else {
+        guard inventoryDeviceCountIsAllowed(apiResponse.devices.count) else {
             throw TailscaleError.invalidResponse
         }
 
@@ -658,7 +690,8 @@ class TailscaleClient {
                 os: d.os,
                 lastSeen: lastSeenDate,
                 user: d.user,
-                rawTags: d.tags ?? []
+                rawTags: d.tags ?? [],
+                isOnline: d.connectedToControl ?? false
             ) else {
                 Logger.tailscale.debug("Skipping invalid Tailscale device metadata")
                 return nil
@@ -669,25 +702,8 @@ class TailscaleClient {
             }
             return device
         }
-
-        try Task.checkCancellation()
-        guard inventoryGeneration == requestGeneration else {
-            throw CancellationError()
-        }
-        devices = loadedDevices
-
-        Logger.tailscale.info("Loaded \(self.devices.count) devices with IPv4 (of \(apiResponse.devices.count) total)")
-    }
-
-    // MARK: - Test Connection
-
-    func testConnection() async throws -> Bool {
-        let url = URL(string: "https://api.tailscale.com/api/v2/tailnet/-/devices?fields=default")!
-        let (_, httpResponse) = try await authorizedData(for: url)
-
-        let success = httpResponse.statusCode == 200
-        Logger.tailscale.info("Connection test: HTTP \(httpResponse.statusCode)")
-        return success
+        let sorted = loadedDevices.sorted { $0.hostname.localizedStandardCompare($1.hostname) == .orderedAscending }
+        return (sorted, apiResponse.devices.count)
     }
 
     // MARK: - Convenience
@@ -699,27 +715,13 @@ class TailscaleClient {
                 tailnet: tailnet,
                 requestGeneration: requestGeneration
             )
-        } catch is CancellationError {
-            return
-        } catch is DecodingError {
-            guard inventoryGeneration == requestGeneration else { return }
-            errorMessage = "Failed to decode API response."
-            Logger.tailscale.error("Tailscale response decoding failed")
-        } catch let error as TailscaleError {
-            guard inventoryGeneration == requestGeneration else { return }
-            errorMessage = error.localizedDescription
         } catch {
-            guard inventoryGeneration == requestGeneration else { return }
-            let authMethod = TailscaleAuthMethod(rawValue:
-                GlassUITestRun.settingsDefaults.string(forKey: UserDefaultsKeys.tailscaleAuthMethod) ?? "apiKey"
-            ) ?? .apiKey
-            switch authMethod {
-            case .apiKey:
-                errorMessage = "No API key found. Add one in Settings → Tailscale."
-            case .oauthClient:
-                errorMessage = "No OAuth credentials found. Add them in Settings → Tailscale."
-            }
-            Logger.tailscale.error("Tailscale device load failed")
+            // Whatever it was, said by what to do about it (`TailscaleFailure`); the error itself to the log. Every
+            // failure that wasn't the client's own said "No API key found" (2026-11-29): a dropped network among them.
+            guard inventoryGeneration == requestGeneration, let failure = TailscaleFailure(error) else { return }
+            Logger.tailscale.error("Tailscale device load failed: \(String(describing: error), privacy: .public)")
+            self.failure = failure
+            hasLoaded = true
         }
     }
 
@@ -727,7 +729,8 @@ class TailscaleClient {
         inventoryGeneration &+= 1
         clearCachedToken()
         devices.removeAll(keepingCapacity: false)
-        errorMessage = nil
+        failure = nil
+        hasLoaded = false
         isLoading = false
     }
 
@@ -752,10 +755,12 @@ class TailscaleClient {
 
 // MARK: - Errors
 
-enum TailscaleError: LocalizedError {
+enum TailscaleError: LocalizedError, Equatable {
     case invalidResponse
     case authenticationFailed
     case notAuthenticated
+    /// Saved, but the keychain wouldn't give them up.
+    case credentialsUnreadable
     case fetchFailed(statusCode: Int)
 
     var errorDescription: String? {
@@ -765,9 +770,74 @@ enum TailscaleError: LocalizedError {
         case .authenticationFailed:
             return "Authentication failed. Check your credentials."
         case .notAuthenticated:
-            return "No Tailscale credentials configured. Add them in Settings."
+            return "Tailscale isn't set up."
+        case .credentialsUnreadable:
+            return "The Tailscale credentials couldn't be read."
         case .fetchFailed(let code):
             return "Failed to fetch devices (HTTP \(code))."
         }
     }
+}
+
+/// Why Tailscale's machines aren't listed, said as what to do about it (the owner's rule: plain words and the action,
+/// never the raw error, which goes to the log). Nil for a load that was only cancelled.
+enum TailscaleFailure: Equatable, Sendable {
+    /// Nothing saved: the setup page, not an error.
+    case notSetUp
+    /// Saved, but the keychain wouldn't give them up (a device locked, as a headset taken off is).
+    case unreadable
+    /// Tailscale refused them: revoked, deleted, or not allowed to read devices.
+    case rejected
+    /// Tailscale couldn't be reached from here.
+    case unreachable
+    /// Tailscale answered with something this app couldn't use.
+    case unexpected
+
+    init?(_ error: Error) {
+        switch error {
+        case is CancellationError:
+            return nil
+        case let error as URLError:
+            if error.code == .cancelled { return nil }
+            self = .unreachable
+        case TailscaleError.notAuthenticated:
+            self = .notSetUp
+        case TailscaleError.credentialsUnreadable:
+            self = .unreadable
+        case TailscaleError.authenticationFailed:
+            self = .rejected
+        case TailscaleError.fetchFailed(let status) where status == 401 || status == 403:
+            self = .rejected
+        default:
+            self = .unexpected
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .notSetUp: "Tailscale Isn't Set Up"
+        case .unreadable: "Tailscale's Credentials Can't Be Read"
+        case .rejected: "Tailscale Didn't Accept the Credentials"
+        case .unreachable: "Can't Reach Tailscale"
+        case .unexpected: "Tailscale's Answer Couldn't Be Read"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .notSetUp:
+            "Set it up to list the machines on your tailnet and connect to them."
+        case .unreadable:
+            "They're saved on this device, but it wouldn't give them up. That happens while it's locked: unlock it and try again."
+        case .rejected:
+            "They may have been revoked or deleted, or they may not be allowed to read devices. Set up Tailscale again with a credential that can."
+        case .unreachable:
+            "Check that this device is online, then try again."
+        case .unexpected:
+            "Try again in a moment."
+        }
+    }
+
+    /// Fixed by setting Tailscale up (again), not by asking again.
+    var needsSetUp: Bool { self == .notSetUp || self == .rejected }
 }

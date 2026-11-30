@@ -68,6 +68,18 @@ struct TerminalBufferTextTests {
         expectSame(terminal, counts: [1, 5, 15, 50], "after lines were trimmed")
     }
 
+    /// Programs jump the cursor over their spaces, and SwiftTerm gives the cells passed over as NUL: they show as blanks
+    /// and must read as blanks (2026-11-28: Claude Code's footer read as `esc\0to\0interrupt`, its tab never pulsed).
+    @Test("cells nothing was written to read as blanks; by column, a wide character keeps its two cells")
+    func unwrittenCells() {
+        let terminal = terminal()
+        feed(terminal, "\u{1B}[3Gesc\u{1B}[7Gto\r\n日本\u{1B}[6Gx")
+        #expect(SwiftTermBufferText.lastLines(2, of: terminal) == ["  esc to", "日本 x"])
+        #expect(Array(SwiftTermBufferText.liveRows(of: terminal).prefix(2)) == ["  esc to", "日本 x"])
+        #expect(Array(SwiftTermBufferText.screenRows(of: terminal).prefix(2).map(\.text)) == ["  esc to", "日 本  x"],
+                "the diagram finder places its mark by column")
+    }
+
     @Test("the alternate screen: its own lines")
     func alternate() {
         let terminal = terminal()

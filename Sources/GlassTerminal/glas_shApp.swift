@@ -44,6 +44,18 @@ public final class MacTerminalAppDelegate: NSObject, NSApplicationDelegate {
         // (Settings ▸ Connections, under Notifications; 2026-11-10).
         MacBellBadge.start()
         MacBellNotifications.start()
+        // Agent tabs (phase 2): `glass` is answered while they are on in Settings.
+        MacAgentTabsServer.shared.follow(enabled: GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs))
+        // Codex's sub-agents at work, counted on its tab's mark as Claude Code's background agents are (2026-11-28).
+        MacCodexSubagents.start()
+        // Agent tabs: each worker's driver written on its tmux session, for every device, once the windows are back
+        // (their tabs attach over the first seconds).
+        Task { @MainActor in
+            for wait in [15, 60] {
+                try? await Task.sleep(for: .seconds(wait))
+                MacAgentTabs.shared.recordLinks()
+            }
+        }
         // macOS draws neither without its permission, asked here, at launch (the owner's choice): its prompt shows
         // once; after that this only reads the answer. Not in UI-test runs, whose prompt nobody answers, unless
         // asked for (`--ask-notifications`).
@@ -241,7 +253,6 @@ struct PlatformTerminalCommands: Commands {
 final class IOSAppRouter {
     var terminalWorkgroupID: UUID?
     private(set) var mostRecentTerminalWorkgroupID: UUID?
-    var showsTailscale = false
     var sftpContext: SFTPBrowserContext?
 
     func showTerminal(workgroupID: UUID) {

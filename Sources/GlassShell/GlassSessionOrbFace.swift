@@ -117,17 +117,19 @@ public struct GlassSessionOrbFace {
     /// terminal's is its text alone, which its window draws over its theme (D95). Nil where the
     /// picture stands on its own.
     public var backdrop: Color?
-    /// A terminal in the window rang its bell out of sight (`GlassBell`, 2026-11-03). Each tab's icon on the ring
-    /// shows its own; a window alone on its orb, with no ring of tabs, takes an orange rim. Read as the orb draws, so
-    /// the dock follows a window it holds, which draws nothing while it waits there.
-    public var rang: @MainActor () -> Bool
+    /// The most urgent of what the window's terminals want (`GlassAttention`): a bell rung out of sight, an agent
+    /// waiting or finished. Each tab's icon on the ring shows its own, glowing behind; a window alone on its orb, with
+    /// no ring of tabs, takes a rim in its colour. Read as the orb draws, so the dock follows a window it holds, which
+    /// draws nothing while it waits there.
+    public var attention: @MainActor () -> GlassAttention?
 
     public init(title: String, symbolName: String, pulses: Bool = false, tabs: [GlassSessionOrbTab] = [],
                 showsButton: Bool = true, showsSingleTab: Bool = false, dockID: String? = nil,
                 endpointIDs: [EndpointID] = [], kind: HostServiceKind? = nil, backdrop: Color? = nil,
-                rang: @escaping @MainActor () -> Bool = { false }, picture: @escaping @MainActor () -> Image?) {
+                attention: @escaping @MainActor () -> GlassAttention? = { nil },
+                picture: @escaping @MainActor () -> Image?) {
         self.backdrop = backdrop
-        self.rang = rang
+        self.attention = attention
         self.title = title
         self.symbolName = symbolName
         self.pulses = pulses
@@ -145,8 +147,8 @@ public struct GlassSessionOrbFace {
         tabs.count >= (showsSingleTab ? 1 : 2) ? Array(tabs.prefix(GlassOrbMetrics.maximumTabs)) : []
     }
 
-    /// The orange rim: a bell unseen with no tab on the ring to show it.
-    @MainActor var rimsBell: Bool { ringTabs.isEmpty && rang() }
+    /// The rim's colour: what the window wants, with no tab on the ring to show it.
+    @MainActor var rim: GlassAttention? { ringTabs.isEmpty ? attention() : nil }
 
     /// The ring with the machine's services after the tabs, as many as fit. Asked only while the
     /// orb is drawn: it reads every open session, and a window's own body must not (every window
@@ -241,12 +243,14 @@ struct GlassOrbSphereShading: View {
 
 
 /// A ring going out from the orb's rim, again and again, while its session is busy.
-/// A window alone on its orb whose terminal rang its bell out of sight: an orange rim, glowing (`GlassBell`).
-struct GlassSessionOrbBellRim: View {
+/// A window alone on its orb whose terminal wants something (`GlassAttention`): a rim in its colour, glowing.
+struct GlassSessionOrbAttentionRim: View {
+    let attention: GlassAttention
+
     var body: some View {
         Circle()
-            .strokeBorder(GlassBell.color, lineWidth: 3)
-            .shadow(color: GlassBell.color.opacity(0.9), radius: 6)
+            .strokeBorder(attention.color, lineWidth: 3)
+            .shadow(color: attention.color.opacity(0.9), radius: 6)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

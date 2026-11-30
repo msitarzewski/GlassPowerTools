@@ -244,15 +244,16 @@ struct GlassAllWindowsCard: View {
             .contentShape(.rect(cornerRadius: 10))
         }
         .buttonStyle(.plain)
-        // Its terminal rang its bell out of sight: an orange glow beneath it, as beneath its tab (`GlassBell`).
-        .glassBellGlow(rang, cornerRadius: 10, spread: 14, outside: true)
+        // What its terminal wants — its bell rang out of sight, its agent waits or finished: the bar inside its
+        // leading edge, as at its tab's row (`GlassAttention`).
+        .glassAttentionBar(wants, .card)
         #if os(visionOS)
         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10, style: .continuous))
         .hoverEffect()
         #endif
         .accessibilityIdentifier("all-windows-card-\(session.id)")
         .accessibilityLabel(session.title)
-        .accessibilityValue([rang ? GlassBell.accessibilityWord : nil, session.subtitle].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([wants?.word, session.subtitle].compactMap { $0 }.joined(separator: ", "))
         .overlay(alignment: .topTrailing) {
             Button(role: .destructive, action: close) {
                 Image(systemName: "xmark.circle.fill")
@@ -270,7 +271,7 @@ struct GlassAllWindowsCard: View {
         .environment(\.colorScheme, backdrop?.colorScheme ?? colorScheme)
     }
 
-    private var rang: Bool { session.hasUnseenBell }
+    private var wants: GlassAttention? { session.wants }
 
     /// Whether the picture is being taken again each second: on screen, in a window in front.
     private var refreshes: Bool {

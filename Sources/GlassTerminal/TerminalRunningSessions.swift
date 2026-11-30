@@ -187,13 +187,16 @@ extension GlassTerminalCapability {
                 shownOverSSH.formUnion(shownHere)
                 continue
             }
-            report.sessions += sessions.filter { !shownHere.contains($0.name) }
-                .sorted(by: Self.listingOrder)
+            // Workers under their drivers (agent tabs, 2026-11-28); those shown here aren't rows.
+            report.sessions += Self.arranged(sessions, shown: shownHere, shownAreRows: false)
                 .map { runningSession($0, on: server) }
         }
         #if os(macOS)
-        let localRows = MacLocalTmux.listable(local ?? [])
+        // This Mac's: the ones a tab here shows are rows too, Open going to the tab.
+        let listable = MacLocalTmux.listable(local ?? [])
             .filter { MacLocalTmux.shownCount($0.name) > 0 || !shownOverSSH.contains($0.name) }
+        let localRows = Self.arranged(listable, shown: Set(listable.filter { MacLocalTmux.shownCount($0.name) > 0 }.map(\.name)),
+                                      shownAreRows: true)
             .map(localRunningSession)
         report.sessions = localRows + report.sessions
         #else
@@ -229,10 +232,53 @@ extension GlassTerminalCapability {
         (TerminalTmux.glassNumber(a.name) ?? .max, a.name) < (TerminalTmux.glassNumber(b.name) ?? .max, b.name)
     }
 
+    /// A listed session's place in Active (agent tabs, 2026-11-28).
+    nonisolated struct ListingRow {
+        var session: TerminalTmux.Session
+        /// The driver it is listed under; nil for a row of its own.
+        var lead: TerminalTmux.Session?
+        /// What opening it opens, in order: its driver, then the driver's workers not shown here; itself alone when it
+        /// has no workers and no driver.
+        var group: [TerminalTmux.Session]
+    }
+
+    /// Active's rows from one machine's listing: Glass's own sessions first, by number, each driver followed by its
+    /// workers (`TerminalTmux.driverOption`). A worker whose driver is shown here isn't a row — the window showing its
+    /// driver takes it — and one whose driver has ended is a row of its own, so nothing running is out of reach (the
+    /// owner, 2026-11-28: "The workers shouldn't show up in the active list by themselves … Just once a lead is opened
+    /// and attached").
+    /// - Parameters:
+    ///   - shown: the sessions this device shows.
+    ///   - shownAreRows: whether those are rows too, as this Mac's own are (Open goes to the tab); else, as a host's
+    ///     are, they aren't.
+    nonisolated static func arranged(_ listed: [TerminalTmux.Session], shown: Set<String>,
+                                     shownAreRows: Bool) -> [ListingRow] {
+        func lead(of session: TerminalTmux.Session) -> TerminalTmux.Session? {
+            guard let driver = session.driver else { return nil }
+            return listed.first { $0.name != session.name && driver.names($0) && $0.driver == nil }
+        }
+        var workers: [String: [TerminalTmux.Session]] = [:]
+        for session in listed.sorted(by: listingOrder) {
+            if let lead = lead(of: session) { workers[lead.name, default: []].append(session) }
+        }
+        var rows: [ListingRow] = []
+        for session in listed.sorted(by: listingOrder) where shownAreRows || !shown.contains(session.name) {
+            // A worker whose driver runs: under its driver, or left to the window showing it.
+            guard lead(of: session).map({ _ in true }) != true else { continue }
+            let own = workers[session.name] ?? []
+            let group = [session] + own.filter { !shown.contains($0.name) }
+            rows.append(ListingRow(session: session, lead: nil, group: group))
+            for worker in own where shownAreRows || !shown.contains(worker.name) {
+                rows.append(ListingRow(session: worker, lead: session, group: group))
+            }
+        }
+        return rows
+    }
+
     #if os(macOS)
     /// D47: this Mac's own tmux sessions, or nil when it has no tmux or its answer did not read.
     /// Each with the repository its folder is in, read here (W11).
-    private func localTmuxListing() async -> [TerminalTmux.Session]? {
+    func localTmuxListing() async -> [TerminalTmux.Session]? {
         let server = MacLocalTmux.server
         guard let tmux = server.executablePath() else { return nil }
         let output = await Task.detached(priority: .userInitiated) { server.listSessions(tmux) }.value
@@ -250,14 +296,17 @@ extension GlassTerminalCapability {
 
     /// One of this Mac's sessions, under This Mac: the local tabs someone closed, sessions started
     /// anywhere else, and those a tab here shows, which Open brings forward (W6).
-    private func localRunningSession(_ listed: TerminalTmux.Session) -> GlassRunningSession {
-        var session = listed
+    private func localRunningSession(_ row: ListingRow) -> GlassRunningSession {
+        var session = row.session
         // Named as the tabs name it, from this Mac's own home.
         session.home = NSHomeDirectory()
         let server = MacLocalTmux.server
         let runtime = self.runtime
         let shown = MacLocalTmux.shownCount(session.name)
         let name = session.name
+        // Its driver and the driver's workers, none shown here: opened together, on this one (2026-11-28).
+        let group = row.group.count > 1 && row.group.allSatisfy({ MacLocalTmux.shownCount($0.name) == 0 })
+            ? row.group.map { TerminalTmuxTarget(serverID: nil, name: $0.name) } : []
         return GlassRunningSession(
             id: "terminal-tmux:local:\(name)",
             title: TerminalSessionNaming.steady(session.displayName),
@@ -272,6 +321,8 @@ extension GlassTerminalCapability {
                     if !Self.revealLocalTmuxSession(name) {
                         Logger.ssh.notice("No window here shows tmux session \(name, privacy: .public)")
                     }
+                } else if !group.isEmpty {
+                    runtime.enqueue(.openTmuxSessions(group, select: TerminalTmuxTarget(serverID: nil, name: name)))
                 } else {
                     runtime.enqueue(.localTerminal(tmux: name))
                 }
@@ -289,7 +340,8 @@ extension GlassTerminalCapability {
             },
             attachment: Self.attachment(serverID: nil, name: name),
             bellRang: session.bell,
-            icon: { TerminalTabMark.placed($0, listed: session) })
+            icon: { TerminalTabMark.placed($0, listed: session) },
+            lead: row.lead.map { "terminal-tmux:local:\($0.name)" })
     }
     #endif
 
@@ -315,9 +367,11 @@ extension GlassTerminalCapability {
         return details.joined(separator: " · ")
     }
 
-    private func runningSession(_ tmux: TerminalTmux.Session, on server: ServerConfiguration) -> GlassRunningSession {
+    private func runningSession(_ row: ListingRow, on server: ServerConfiguration) -> GlassRunningSession {
         let runtime = self.runtime
         let manager = runtime.sessionManager
+        let tmux = row.session
+        let group = row.group.map { TerminalTmuxTarget(serverID: server.id, name: $0.name) }
         return GlassRunningSession(
             id: "terminal-tmux:\(server.id.uuidString):\(tmux.name)",
             title: TerminalSessionNaming.steady(tmux.displayName),
@@ -325,8 +379,15 @@ extension GlassTerminalCapability {
             symbolName: "terminal",
             endpointID: EndpointID(rawValue: server.id),
             isAttachedElsewhere: tmux.attachedClients > 0,
-            open: { runtime.enqueue(.connect(serverID: server.id, purpose: .terminal, report: nil,
-                                             tmux: TerminalTmuxAttachment(name: tmux.name, created: tmux.created))) },
+            open: {
+                // A driver opens with its workers, a worker with its driver and the others, on this one (2026-11-28).
+                if group.count > 1 {
+                    runtime.enqueue(.openTmuxSessions(group, select: TerminalTmuxTarget(serverID: server.id, name: tmux.name)))
+                } else {
+                    runtime.enqueue(.connect(serverID: server.id, purpose: .terminal, report: nil,
+                                             tmux: TerminalTmuxAttachment(name: tmux.name, created: tmux.created)))
+                }
+            },
             takeOver: { runtime.enqueue(.connect(serverID: server.id, purpose: .terminal, report: nil,
                                                  tmux: TerminalTmuxAttachment(name: tmux.name, takeOver: true,
                                                                               created: tmux.created))) },
@@ -343,12 +404,13 @@ extension GlassTerminalCapability {
                 }
             },
             bellRang: tmux.bell,
-            icon: { TerminalTabMark.placed($0, listed: tmux) })
+            icon: { TerminalTabMark.placed($0, listed: tmux) },
+            lead: row.lead.map { "terminal-tmux:\(server.id.uuidString):\($0.name)" })
     }
 
     /// The host's tmux sessions, or why they were not listed: it could not be asked without a
     /// prompt, or its answer did not read.
-    private func tmuxListing(on server: ServerConfiguration) async -> TerminalHostListing {
+    func tmuxListing(on server: ServerConfiguration) async -> TerminalHostListing {
         do {
             let output = try await withTmuxSession(on: server) { try await $0.runTmuxCommand(TerminalTmux.listCommand) }
             switch TerminalTmux.parse(output, requireComplete: Self.closesEndedTerminals) {

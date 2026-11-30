@@ -31,6 +31,103 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
+## 2026-11-27–28 — Agent tabs, on branch `feat/agent-tabs` (phase 1 built and installed as 0.4.654; phase 2 built, VM-checked)
+
+- **His idea:** an agent in a tab opens tabs, starts other agents and types their instructions into the real terminal
+  (never piped), so he can watch the coordination; and each agent tab shows the plan's limits left. His view: study
+  what others built and build the best version. 0.4.651–0.4.653 were committed on main first (`a17d0aa1`, his "commit
+  them and branch"); the branch starts there.
+- **State:** design written for his review (`tasks/2026-11/2026-11-27_agent-tabs.md`), with five open decisions.
+  Nothing built. The study of other tools is kept outside the repository.
+- **Decided:** off until enabled; the sender line; a tree, one level, workers get no tools; Claude Code's messaging
+  socket as an option beside typing; an Agents window (mockup shown, his look pending).
+- **Phase 0 (no sign-in) done:** Claude Code in tmux sends no 7501 (tmux answers DA1 first); everything else reaches
+  the control client; the paste via tmux works and `#{bracket_paste_flag}` gives readiness; agents' sandboxes block
+  tmux and Unix sockets. Details in the task note.
+- **Phase 0 signed-in runs done** (Codex and Claude Code; he signed in from his browser; both signed out, VM copy
+  wiped, all VMs stopped): delivery works with both, long pastes too; the bracketed-paste flag stays on in dialogs, so
+  `send` also needs the agent's state or its composer row and no dialog, and `#{pane_in_mode}` off; Codex's 7501 is
+  exact (including `blocked … kind=permission`) and its commands descend from the tab; Claude Code signals nothing in
+  tmux but its hooks are exact and carry `TMUX_PANE`; limits are whatever windows each plan reports; agent teams in
+  tmux mode split the tab's window and leave `pane-border-status` on. Antigravity run afterwards (Google's
+  installer at his word, signed out, copy wiped): delivery the same; silent in tmux; its status-line data carries
+  `agent_state` and 5-hour and weekly quota; hooks exist but have no permission event.
+- **OpenCode 2.4.2 and Pi 1.7.0 run too** (his "approved"; a local model on his Mac's Ollama, no sign-in; copy wiped,
+  model unloaded), with one script for any agent (`agentprobe.sh`, self-tested): both take the paste; OpenCode sends
+  7501 in tmux unasked (no `done`: working then idle), Pi with `PI_PROGRAM_STATUS=1` in the tab's environment (incl.
+  `blocked`); OpenCode tabs share one background server, so its commands don't descend from their tab (they carry
+  `TMUX_PANE` and `OPENCODE_SESSION_ID`) and one tab's reports include another tab's session; tmux `extended-keys on`
+  lets Shift-Enter reach Pi as a new line. A blind Enter of mine approved Pi's `rm -rf` dialog (empty test folder) —
+  more evidence that `send` must refuse at any dialog. The general pattern (per-agent profile) is in the task note.
+- **His answers, late evening:** the mockup is "a great start"; coordination is **per tab** (a switch in Get Info plus
+  a checked item in the tab's menu; phase 2) — my earlier "Claude's socket as an option" was a misreading, corrected
+  in the task note; "start phase 1".
+- **Phase 1 in BUILD** (uncommitted on `feat/agent-tabs`): 1a OSC 7501 records (`TerminalProgramStatus.swift`, wired in
+  all three engines), 1b the Mac sidebar's state (needs you orange, Done/Error at the row's end, pulse from the agent's
+  word, Get Info State row), 1c `PI_PROGRAM_STATUS=1` in new local tabs, 1d the support query answered (dropped in
+  tmux tabs). 89 tests in the 8 affected suites pass; the new ones bite (4 mutations). Xcode's Metal toolchain had to
+  be re-downloaded (27B52) before anything built. Then (his "keep building", 2026-11-28): 1e screen rules (Claude
+  Code, Antigravity), Dock count and notification for a wait begun out of sight, 1f Codex limits in Get Info
+  ("Plan"), the state on every device's lists. 119 tests in 11 suites pass; bite checks for each step; three VM runs
+  of the built app (Pi and OpenCode on the host's model; stand-ins for Claude Code and Codex). Installed on his Mac
+  and iPhone as 0.4.654 (not released; the headset was unreachable). His screenshot showed a real Claude Code "Done".
+- **2026-11-28, his "move these stati to colored bars under the agent's icon":** done — a 3-point bar under the mark
+  (needs you orange, done green, error red, taken over grey; working keeps the pulse, no bar — my reading, his to
+  change); the words stay in the spoken value and help. **Superseded the same day** ("really busy": a waiting tab said
+  so three ways): his pick from six mockups, **a bar at the row's left edge, full colours**, on every platform, and a
+  tree of lines from a driver's mark to its workers'. Built (`GlassAttention`, `glassAttentionBar`,
+  `MacAgentTreeBranch`): every row and card that glowed for the bell now has the bar; the mark is never recoloured.
+  1,449 terminal and 448 shell tests pass (new ones shown to fail when broken); iOS and visionOS compile; VM pictures
+  (every state, dark and light, the overview's cards) sent. **0.4.656** installed on his Mac (running, no crash
+  reports) and iPhone; the headset unreachable (owed 0.4.653–0.4.656). Not committed.
+- **2026-11-28 evening, his first live run** (a driver agent with Claude Code and Codex workers): worked, but an agent
+  in a tab older than the setting found no `glass`, and `wait --until done` on Claude Code never returned. His word on
+  my two fixes: "Both, A first." Built: Get Info's note with the command's full path for a tab that began before
+  agent tabs were on (opened by Allow Coordination from the menu), and Settings' "glass in /usr/local/bin"
+  Install…/Remove… (password through osascript; the dialog's heading says "osascript"). `wait` now keeps a tab's
+  mark until a wait on it is answered. 1,455 terminal tests; VM-checked end to end (task note, "His first live
+  run"). His question on restarts, VM-checked: app quit/reopen keeps workers and their driver working; a Mac restart
+  ends every local tab and its agent. 0.4.657 installed on Mac, iPhone and headset. Then his "how many background
+  agents … Maybe a badge?": Claude Code's background agents read from its screen (count badge on the mark, the mark
+  pulsing, `glass list` and `wait` aware of them), and `glass wait` survives an app restart. 1,460 terminal tests;
+  VM pictures sent. 0.4.658 installed. Then "do Codex's background agents too": counted from Codex's own files
+  (title → `session_index.jsonl` → sub-agents' session files), VM-checked with a stand-in; 1,465 terminal tests. His
+  Vision Pro notes: the dock's lone Connections orb now centred (simulator-checked); workers not opened with their
+  driver on other devices — `@glass-driver` proposal awaiting his word. 0.4.659 installed everywhere. Then his "yes,
+  build it" (with his design: workers never alone in Active, shown under the lead dimmed and unselectable, linked as the
+  tab view): built and VM/simulator-checked (task note, "Workers on every device"); 1,473 terminal and 448 shell tests.
+  0.4.660 installed everywhere. Then his "the no subagent claude is broken (not pulsating while working)": Claude
+  Code's classic renderer leaves unwritten cells between words, which read as NUL, so its screen never read as working
+  (task note, "Claude Code that never pulsed"); fixed in `SwiftTermBufferText`, 1,475 terminal tests. 0.4.661
+  installed on Mac, iPhone and headset; on his Mac both Claude Code tabs then read "Working" mid-turn. Then his "the
+  window title should take the name of the orchestrating tab or the name assigned": a window holding one lead and its
+  workers goes by the lead's name unless the window was named (`GlassTerminalCapability.windowName`; task note, "A
+  lead's window takes the lead's name"); 1,476 terminal tests; 0.4.662 installed on Mac, iPhone and headset (no
+  crash reports). Then Tailscale (his "This whole system needs attention"; "Just step 1"): no public sign-in exists
+  for outside apps; the Tailscale window became the library's Network ▸ Tailscale panel, which sets up (read-only
+  OAuth client, or API key) and says each failure with its fix (`tasks/2026-11/2026-11-29_tailscale-panel.md`).
+  1,484 terminal, 448 shell tests. 0.4.663 installed on Mac, iPhone and headset (no crash reports). On his Mac the
+  old OAuth client was refused, a new one went in through the panel and his tailnet listed (log, 13:14–13:15).
+  Not committed. Then iPhone touch-to-copy ("super finicky … shows paste, not copy"): the headset's hold-to-select
+  shared with iOS, the keyboard left down, a hold on empty space offers Paste
+  (`tasks/2026-11/2026-11-29_iphone-touch-to-copy.md`). iPhone 13/13, iPad 11/11, headset selection 8/8 in
+  simulators; each new check shown to fail without its fix. 0.4.664 installed on Mac, iPhone and headset (no crash
+  reports). On his iPhone he copied a line of Claude Code's output and pasted it (proven). Not committed.
+- **2026-11-29, his "commit it, let's ship this with the new agent tooling labeled as beta and OPTIONAL", "merge into
+  main", and the site and help:** release 0.4.665 under way (`tasks/2026-11/2026-11-29_ship-0.4.665.md`). Agent tabs
+  labelled beta and optional (Settings, `glass help`, help page, site, notes). His rule that tools show only with both
+  switches on: drawn for him (per-tab PATH folders); his decision, leave it as built ("I had assumed that it was an
+  MCP/skill"). 1,484 terminal and 448 shell tests pass; the site builds. Then: 0.4.665 builds and installs, the scan,
+  the commit, the merge into main, the push, the Mac release, TestFlight and the site.
+- **Phase 2, the `glass` command (his "phase 2, the glass command"), built, uncommitted:** Settings ▸ Agents switch
+  (off), per-tab Allow Coordination, the socket and the helper answering to `glass`, the six verbs, workers indented
+  under their driver, takeover and Hand Back. Seven VM runs found and fixed: PATH, unstarted worker terminals, **a
+  message run as shell commands** (send now refuses a shell), a missed fast turn in `wait`, a takeover by focus
+  reports, the folder `open` uses. Pi on the host's model drove OpenCode end to end through `glass` unaided. Limit:
+  OpenCode's background service outlives `glass close`. Details: the task note, "Phase 2 VM runs". 0.4.655 with all
+  of it installed on his Mac and iPhone (headset unreachable); 1,444 terminal tests pass. Next: his try with his own
+  agents, his word on the bars, then Codex/Claude Code as workers through `glass`. Nothing committed.
+
 ## 2026-11-19–23 — RESUME HERE: after a restart, tmux tabs came back empty (D111, released in 0.4.622–0.4.623); then Get Info, the Workgroup panel, the dock and drops from a Dock stack (released in 0.4.632)
 
 - **His report:** his Mac ran out of memory and he force-restarted it with ~29 local tabs in tmux (Workgroups' and ad

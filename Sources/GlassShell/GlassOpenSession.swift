@@ -96,9 +96,10 @@ public struct GlassOpenSession: Identifiable {
     /// dots (D88) and Active's rows (the owner, 2026-11-16: "That should be a constant when a terminal icon is
     /// shown"); `mark` is the plain picture where this is nil. A window's is the terminal it shows.
     public let icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)?
-    /// Its terminal rang its bell out of sight and has not been seen since (`GlassBell`, 2026-11-03): its card glows
-    /// beneath, its window's orb shows it. A window's own is any of its tabs'. Nil for a session with no bell.
-    public let bellRang: (@MainActor () -> Bool)?
+    /// What it wants of the person (`GlassAttention`): its terminal's bell rang out of sight, its agent waits or
+    /// finished, unseen since. Its row and its card show it as a bar at their leading edge; its window's orb shows it.
+    /// A window's own is the most urgent of its tabs'. Nil for a session that never wants anything.
+    public let attention: (@MainActor () -> GlassAttention?)?
     /// The window it is, as its capability's `tabGroups()` names it, where Active can gather it with others into one
     /// (the owner, 2026-11-15, on the iPhone: "i cant select multiple to add to a set"). Nil where it can't be chosen.
     public let tabGroupID: GlassTabGroup.ID?
@@ -115,7 +116,7 @@ public struct GlassOpenSession: Identifiable {
                 backdrop: (@MainActor () -> GlassSessionBackdrop?)? = nil,
                 lastActivity: (@MainActor () -> Date?)? = nil, openedFrom: String? = nil,
                 icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)? = nil,
-                bellRang: (@MainActor () -> Bool)? = nil, tabGroupID: GlassTabGroup.ID? = nil) {
+                attention: (@MainActor () -> GlassAttention?)? = nil, tabGroupID: GlassTabGroup.ID? = nil) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -136,13 +137,13 @@ public struct GlassOpenSession: Identifiable {
         self.lastActivity = lastActivity
         self.openedFrom = openedFrom
         self.icon = icon
-        self.bellRang = bellRang
+        self.attention = attention
         self.tabGroupID = tabGroupID
     }
 
-    /// Whether it, or any of its tabs, has a bell unseen.
-    @MainActor public var hasUnseenBell: Bool {
-        bellRang?() == true || tabs.contains { $0.bellRang?() == true }
+    /// The most urgent of what it and its tabs want of the person; nil when nothing does.
+    @MainActor public var wants: GlassAttention? {
+        GlassAttention.first([attention?()] + tabs.map { $0.attention?() })
     }
 
     /// Ends it, or hands it to `ask` when ending it would lose something (`unsavedChanges`).
@@ -152,18 +153,17 @@ public struct GlassOpenSession: Identifiable {
     }
 }
 
-/// Where a session's mark is drawn, which decides what shows its bell (`GlassBell`): the mark itself where it alone
-/// stands for its tab, the row beneath it in a list (the owner, 2026-11-16: every row glows beneath, as the Mac's
-/// sidebar does).
+/// Where a session's mark is drawn, which decides what shows what it wants (`GlassAttention`): a glow behind the mark
+/// where it alone stands for its tab, the bar at the row's edge in a list (the owner, 2026-11-28: on every platform).
 public enum GlassSessionMarkPlacement: Equatable, Sendable {
-    /// On an orb's ring, at a side: orange and glowing where its bell rang out of sight.
+    /// On an orb's ring, at a side: what it wants glowing behind it.
     case alone(side: CGFloat)
     /// At the head of a list's row, at the row's text size, in its own colour.
     case row
 }
 
 /// A session's icon at the head of a row: its capability's mark where it gives one — a terminal's coding agent in its
-/// colour, as its tab draws it — else its symbol. Its bell is the row's to show, beneath it (`glassBellGlow`).
+/// colour, as its tab draws it — else its symbol. What it wants is the row's to show, at its edge (`glassAttentionBar`).
 struct GlassSessionRowIcon: View {
     let symbolName: String
     let icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)?
@@ -248,11 +248,17 @@ public struct GlassRunningSession: Identifiable {
     /// tab was listed twice, as itself and as its session "Open elsewhere"). Asked as Active draws.
     public let isHeldHere: @MainActor () -> Bool
     /// A bell rang in it that no device has shown since, as the machine last said (the owner, 2026-11-15, on the
-    /// iPhone: Active "doesn't highlight which terminals need attention"): its row's symbol is orange (`GlassBell`).
+    /// iPhone: Active "doesn't highlight which terminals need attention"): its row's bar (`GlassAttention.bell`).
     public let bellRang: Bool
     /// Its mark as a tab showing it would draw it: a terminal's coding agent in its colour, as the machine last said
     /// (the owner, 2026-11-16: "That should be a constant when a terminal icon is shown"). Nil: its symbol.
     public let icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)?
+    /// Agent tabs: the row it is listed under — the session whose agent opened it — while that one runs (the owner,
+    /// 2026-11-28: "The workers shouldn't show up in the active list by themselves … Just once a lead is opened",
+    /// then "show the workers under the lead, faded and unselectable … Linked like the tab view"). Drawn under it,
+    /// dimmed, never chosen on its own; its `open` opens its lead and the lead's other workers with it. Nil: a row of
+    /// its own.
+    public let lead: String?
 
     public init(id: String, title: String, subtitle: String? = nil, symbolName: String,
                 endpointID: EndpointID, isAttachedElsewhere: Bool, isOpenHere: Bool = false,
@@ -260,7 +266,7 @@ public struct GlassRunningSession: Identifiable {
                 end: @escaping @MainActor () async throws -> Void,
                 attachment: GlassRunningAttachment? = nil,
                 isHeldHere: @escaping @MainActor () -> Bool = { false }, bellRang: Bool = false,
-                icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)? = nil) {
+                icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)? = nil, lead: String? = nil) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.symbolName = symbolName
         self.endpointID = endpointID; self.isAttachedElsewhere = isAttachedElsewhere; self.isOpenHere = isOpenHere
         self.open = open; self.takeOver = takeOver; self.end = end
@@ -268,6 +274,7 @@ public struct GlassRunningSession: Identifiable {
         self.isHeldHere = isHeldHere
         self.bellRang = bellRang
         self.icon = icon
+        self.lead = lead
     }
 }
 

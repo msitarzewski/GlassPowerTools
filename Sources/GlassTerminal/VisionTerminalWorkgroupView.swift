@@ -203,12 +203,15 @@ private struct VisionTerminalSidebarLayout<Sidebar: View, Detail: View>: View {
 
 /// One terminal in the window's sidebar, as a Mac tab's row (`MacWorkspaceView.tabRow`): its name,
 /// and under it where it is — its repository and branch, its machine, in tmux — in its state's
-/// colour while not connected; its agent's mark in the agent's colour, pulsing while it prints; an
-/// orange glow beneath it while its bell, rung out of sight, is unseen (`GlassBell`, 2026-11-03).
+/// colour while not connected; its agent's mark in the agent's colour, pulsing while it prints; a bar at
+/// its leading edge while it wants something — its agent waits or finished, its bell rang (`GlassAttention`).
 private struct VisionTerminalSidebarRow: View {
     let session: TerminalSession
     /// The mark's colour with no agent's own: the window's tint, else its workgroup's.
     let color: Color
+    /// Its place in the window's tree of agents, and whether it is a worker, set in under its driver.
+    var branch: GlassAgentTreeBranch = .none
+    var isWorker = false
 
     var body: some View {
         let name = TerminalWorkgroupOpening.label(session, on: .tabBar)
@@ -223,16 +226,20 @@ private struct VisionTerminalSidebarRow: View {
             }
         } icon: {
             TerminalSessionMark(session: session, color: color)
+                .glassAgentTreeMark()
         }
-        // Beneath the whole row, as the chosen row's highlight is.
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassBellGlow(rang)
+        .padding(.leading, isWorker ? GlassAgentTreeBranch.indent : 0)
+        // Past each row by its padding and half the rows' spacing, so the parts meet.
+        .glassAgentTreeLines(branch, reach: 10)
+        .glassAttentionBar(wants)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(name)
-        .accessibilityValue(rang ? "\(GlassBell.accessibilityWord), \(whereItIs)" : whereItIs)
+        .accessibilityValue([wants?.word, TerminalTabMark.helpersWords(session.terminalHostModel.programStatus.helpersWorking),
+                             whereItIs].compactMap { $0 }.joined(separator: ", "))
     }
 
-    private var rang: Bool { session.terminalHostModel.bellNotice.isUnseen }
+    private var wants: GlassAttention? { session.terminalHostModel.attention }
 
     private var whereItIs: String {
         let machine = "\(session.server.username)@\(session.server.host)"
@@ -519,10 +526,10 @@ struct VisionTerminalWorkgroupView: View {
                     title: TerminalWorkgroupOpening.label(session, on: .tabOrnament),
                     symbolName: "terminal",
                     tint: VisionTerminalStatus.color(for: session.state),
-                    // Its agent, in its colour and pulsing while it works, as its sidebar row shows it.
-                    // Orange where its bell rang out of sight (`GlassBell`).
+                    // Its agent, in its colour and pulsing while it works, as its sidebar row shows it; what it
+                    // wants glowing behind it (`GlassAttention`).
                     icon: AnyView(TerminalSessionMark(session: session, color: markColor, size: GlassSessionOrbTab.iconSize,
-                                                      showsBell: true)),
+                                                      showsAttention: true)),
                     picture: { [weak session] in
                         session?.terminalHostModel.previewImage(maxPixelWidth: 400).map(Image.init(uiImage:))
                     },
@@ -534,7 +541,7 @@ struct VisionTerminalWorkgroupView: View {
             dockID: GlassTerminalCapability.sessionID(workgroupID: workgroupID),
             endpointIDs: tabs.map { EndpointID(rawValue: $0.server.id) },
             kind: .ssh,
-            rang: { tabs.contains { $0.terminalHostModel.bellNotice.isUnseen } }
+            attention: { GlassAttention.first(tabs.map(\.terminalHostModel.attention)) }
         ) {
             // The terminal in front, or the one printing where the window follows activity (the
             // owner: "front tab, or whichever is active"). Read as the orb draws, not as the window
@@ -904,7 +911,12 @@ struct VisionTerminalWorkgroupView: View {
                     Button {
                         selectedSessionID = session.id
                     } label: {
-                        VisionTerminalSidebarRow(session: session, color: windowLook.tintColor ?? workgroup.colorTag.color)
+                        // A worker under its driver, joined by the tree's line, as on a Mac's sidebar (agent tabs,
+                        // 2026-11-28: the owner's Vision Pro "main tab didn't spawn its kids").
+                        let drivers = sessions.map { (id: $0.id, driver: $0.driver(in: sessions)?.id) }
+                        VisionTerminalSidebarRow(session: session, color: windowLook.tintColor ?? workgroup.colorTag.color,
+                                                 branch: GlassAgentTreeBranch.of(index, in: drivers),
+                                                 isWorker: drivers[index].driver != nil)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
@@ -959,9 +971,9 @@ struct VisionTerminalWorkgroupView: View {
             acceptDroppedTabs(tabs, at: nil)
         }
         .accessibilityIdentifier("vision-terminal-sidebar")
-        // The window's name, its Workgroup's or its machine's, in the header every Glass window's
+        // The window's name, its Workgroup's, its lead's or its machine's, in the header every Glass window's
         // sidebar has.
-        .glassSpatialColumn(workgroup.displayName)
+        .glassSpatialColumn(GlassTerminalCapability.windowName(of: workgroup, live: sessions))
     }
 
     /// Every terminal in the window, the one shown in front, and the grid over them.
@@ -1049,7 +1061,7 @@ struct VisionTerminalWorkgroupView: View {
         sessions: [TerminalSession]
     ) -> some View {
         TabView(selection: $selectedSessionID) {
-            TabSection(workgroup.displayName) {
+            TabSection(GlassTerminalCapability.windowName(of: workgroup, live: sessions)) {
                 ForEach(sessions) { session in
                     terminalTab(session: session, workgroup: workgroup)
                 }
@@ -1125,12 +1137,12 @@ struct VisionTerminalWorkgroupView: View {
                         .lineLimit(1)
                 }
             } icon: {
-                // The system draws these tabs, so no glow beneath one: an orange bell while its bell is unseen
-                // (`GlassBell`, 2026-11-03).
-                let rang = session.terminalHostModel.bellNotice.isUnseen
-                Image(systemName: rang ? "bell.fill" : "circle.fill")
-                    .foregroundStyle(rang ? GlassBell.color : workgroup.colorTag.color)
-                    .accessibilityLabel(rang ? GlassBell.accessibilityWord : "")
+                // The system draws these tabs, so no bar at the edge of one: what it wants as a symbol in its colour
+                // (`GlassAttention.symbolName`), else the window's dot.
+                let wants = session.terminalHostModel.attention
+                Image(systemName: wants?.symbolName ?? "circle.fill")
+                    .foregroundStyle(wants?.color ?? workgroup.colorTag.color)
+                    .accessibilityLabel(wants?.word ?? "")
             }
         }
         .contextMenu { tabActions(for: session) }
@@ -1194,15 +1206,16 @@ struct VisionTerminalWorkgroupView: View {
         Menu {
             Picker("Session", selection: $selectedSessionID) {
                 ForEach(Array(sessions.enumerated()), id: \.element.id) { position, session in
-                    // A bell where its bell rang out of sight (`GlassBell`); else the coding agent running in it, as its
-                    // tab marks it, in the menu's one colour (the owner, 2026-11-16: "That should be a constant when a
-                    // terminal icon is shown"); else whether it is connected.
-                    let rang = session.terminalHostModel.bellNotice.isUnseen
-                    let icon = rang ? Image(systemName: "bell.fill")
-                        : GlassTerminalCapability.agent(of: session)?.menuImage
+                    // What it wants as its symbol, where a menu has no room for a bar (`GlassAttention.symbolName`);
+                    // else the coding agent running in it, as its tab marks it, in the menu's one colour (the owner,
+                    // 2026-11-16: "That should be a constant when a terminal icon is shown"); else whether it is
+                    // connected.
+                    let wants = session.terminalHostModel.attention
+                    let icon = wants.map { Image(systemName: $0.symbolName) }
+                        ?? GlassTerminalCapability.agent(of: session)?.menuImage
                         ?? Image(systemName: session.state == .connected ? "circle.fill" : "circle")
                     Label { Text(TerminalWorkgroupOpening.slotTitle(session, position: position)) } icon: { icon }
-                        .accessibilityValue([rang ? GlassBell.accessibilityWord : nil,
+                        .accessibilityValue([wants?.word,
                                              session.state == .connected ? "Connected" : "Not connected"]
                             .compactMap { $0 }.joined(separator: ", "))
                         .tag(Optional(session.id))
@@ -1225,8 +1238,10 @@ struct VisionTerminalWorkgroupView: View {
             // Centred between the bar's sides, and no wider than the room they leave: a coding agent's long name ran
             // under both (2026-11-03, the simulator), as the bar proposes the middle no width of its own.
             .frame(maxWidth: Self.switcherRoom(barWidth: barWidth))
-            // The iPhone's tabs are this menu: it glows beneath while another tab's bell is unseen (`GlassBell`).
-            .glassBellGlow(sessions.contains { $0.id != selectedSessionID && $0.terminalHostModel.bellNotice.isUnseen })
+            // The iPhone's tabs are this menu: the bar at its leading edge while another tab wants something, in the
+            // colour of the most urgent (`GlassAttention`).
+            .glassAttentionBar(GlassAttention.first(sessions.filter { $0.id != selectedSessionID }
+                .map(\.terminalHostModel.attention)))
         }
         // **In the terminal's own light or dark** (the owner, 2026-10-15: "theres no way to switch
         // tabs on iphone"). The title sits over the terminal, not over a bar, and in light mode its

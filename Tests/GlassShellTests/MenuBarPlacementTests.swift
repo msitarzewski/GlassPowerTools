@@ -443,7 +443,7 @@ struct MenuBarPlacementTests {
             .appendingPathComponent("Sources/GlassTerminal/GlassTerminalScenes.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let start = try #require(source.range(of: #"WindowGroup("Terminal", id: "workspace""#))
-        let end = try #require(source.range(of: ".commands { MacWorkspaceCommands", range: start.upperBound..<source.endIndex))
+        let end = try #require(source.range(of: "MacWorkspaceCommands(sessionManager", range: start.upperBound..<source.endIndex))
         #expect(source[start.lowerBound..<end.lowerBound].contains(".restorationBehavior(.disabled)"))
     }
 
@@ -458,7 +458,7 @@ struct MenuBarPlacementTests {
             .appendingPathComponent("Sources/GlassTerminal/GlassTerminalScenes.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let start = try #require(source.range(of: #"WindowGroup(id: "terminal", for: UUID.self)"#))
-        let end = try #require(source.range(of: ".commands { PlatformTerminalCommands", range: start.upperBound..<source.endIndex))
+        let end = try #require(source.range(of: "PlatformTerminalCommands()", range: start.upperBound..<source.endIndex))
         let scene = source[start.lowerBound..<end.lowerBound]
         #expect(scene.contains(".restorationBehavior(.disabled)"))
         #expect(scene.contains("TerminalWorkgroupWindowPresence(workgroupID: workgroupID)"),

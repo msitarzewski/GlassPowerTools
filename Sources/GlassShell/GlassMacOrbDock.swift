@@ -1548,7 +1548,7 @@ struct GlassMacSessionOrbView: View {
             // The sphere's light, the cut and the glass in the drop's shape, wobbling with it.
             .modifier(GlassOrbLiquidRim(diameter: diameter, inner: inner, glass: glass.glass.interactive()))
             .overlay { if busy { GlassSessionOrbPulse() } }
-            .overlay { if face.rimsBell { GlassSessionOrbBellRim() } }
+            .overlay { if let rim = face.rim { GlassSessionOrbAttentionRim(attention: rim) } }
             .scaleEffect(overOrb ? 1.06 : 1)
             .contentShape(.circle)
         }

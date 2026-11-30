@@ -4,6 +4,7 @@ import AppKit
 import Foundation
 import Observation
 import GlassLayers
+import GlassShell
 import GlassTerminalEmulator
 import os
 import GlassConnectionKit
@@ -62,6 +63,11 @@ final class MacWorkspaceController {
     let workgroupColor: ServerColorTag?
     /// The name someone gave this tab, or nil for the automatic one (`MacWorkspaceTabNaming`).
     private(set) var tabLabel: String?
+    /// Agent tabs (phase 2): whether an agent here may open and drive tabs, or which tab drives this one. Saved with
+    /// the window; changed through it (`MacWorkspaceWindowController.setAgentRole`).
+    var agentRole = MacAgentTabRole()
+    /// Told when this tab changes its own role (a person typed in a worker tab), so its window saves it.
+    @ObservationIgnored var agentRoleChanged: (() -> Void)?
     /// What each pane's terminal says about itself, for the automatic name.
     private(set) var paneContextByPaneID: [UUID: MacWorkspacePaneContext] = [:]
     /// The shortest time between two changes of the automatic name; zero applies every change.
@@ -142,6 +148,7 @@ final class MacWorkspaceController {
         self.workgroupName = request.workgroupName
         self.workgroupColor = request.workgroupColor
         self.tabLabel = request.tabLabel
+        self.agentRole = request.agentRole ?? MacAgentTabRole()
         let loaded = Self.load(
             workspaceID: request.workspaceID,
             startsEmptyIfUnrestored: request.startsEmpty,
@@ -217,15 +224,15 @@ final class MacWorkspaceController {
 
     var workspaceID: UUID { state.id }
     var restorationDescriptor: MacWorkspaceTabDescriptor {
-        MacWorkspaceTabDescriptor(
-            MacWorkspaceTabRequest(
-                workspaceID: workspaceID,
-                workgroupID: workgroupID,
-                workgroupName: workgroupName,
-                workgroupColor: workgroupColor,
-                tabLabel: tabLabel
-            )
+        var request = MacWorkspaceTabRequest(
+            workspaceID: workspaceID,
+            workgroupID: workgroupID,
+            workgroupName: workgroupName,
+            workgroupColor: workgroupColor,
+            tabLabel: tabLabel
         )
+        request.agentRole = agentRole == MacAgentTabRole() ? nil : agentRole
+        return MacWorkspaceTabDescriptor(request)
     }
     var focusedPaneID: UUID? { state.focusedPaneID }
 
@@ -592,31 +599,39 @@ final class MacWorkspaceController {
     func sessionInfo(servers: [ServerConfiguration], home: String? = NSHomeDirectory()) -> [TerminalSessionInfo] {
         guard let panes = state.root?.panes else { return [] }
         return panes.enumerated().map { index, pane in
-            let context = paneContextByPaneID[pane.id]
-            let title = MacWorkspaceTabNaming.automaticTitle(context, home: home) ?? pane.intent.label
-                ?? (panes.count == 1 ? tabLabel : nil) ?? "Terminal \(index + 1)"
-            let running = agent(for: pane.id)?.displayName ?? context?.program
-            let folder = TerminalSessionInfo.folder(context?.directory, home: home)
-            switch pane.intent.kind {
-            case .local:
-                return TerminalSessionInfo(
-                    id: pane.id, title: title, machine: "This Mac", tmuxSession: pane.intent.localTmuxSession,
-                    created: pane.intent.localTmuxSessionCreated.map { Date(timeIntervalSince1970: TimeInterval($0)) },
-                    folder: folder, running: running)
-            case .ssh:
-                if let terminal = session(for: pane.id) {
-                    var info = terminal.sessionInfo(title: title)
-                    info.id = pane.id
-                    info.folder = info.folder ?? folder
-                    info.running = info.running ?? running
-                    return info
-                }
-                let server = servers.first { $0.id == pane.intent.serverID }
-                return TerminalSessionInfo(
-                    id: pane.id, title: title, machine: server?.name ?? "Its machine", tmuxSession: pane.intent.sshTmuxSession,
-                    created: pane.intent.sshTmuxSessionCreated.map { Date(timeIntervalSince1970: TimeInterval($0)) },
-                    folder: folder, running: running)
+            var info = paneInfo(index: index, pane: pane, panes: panes, servers: servers, home: home)
+            let model = sessionsByPaneID[pane.id]?.terminalHostModel ?? localRuntimesByPaneID[pane.id]?.model
+            info.state = model.flatMap { TerminalTabActivity.of([$0.programStatus])?.description }
+            return info
+        }
+    }
+
+    private func paneInfo(index: Int, pane: MacWorkspacePane, panes: [MacWorkspacePane], servers: [ServerConfiguration],
+                          home: String?) -> TerminalSessionInfo {
+        let context = paneContextByPaneID[pane.id]
+        let title = MacWorkspaceTabNaming.automaticTitle(context, home: home) ?? pane.intent.label
+            ?? (panes.count == 1 ? tabLabel : nil) ?? "Terminal \(index + 1)"
+        let running = agent(for: pane.id)?.displayName ?? context?.program
+        let folder = TerminalSessionInfo.folder(context?.directory, home: home)
+        switch pane.intent.kind {
+        case .local:
+            return TerminalSessionInfo(
+                id: pane.id, title: title, machine: "This Mac", tmuxSession: pane.intent.localTmuxSession,
+                created: pane.intent.localTmuxSessionCreated.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+                folder: folder, running: running)
+        case .ssh:
+            if let terminal = session(for: pane.id) {
+                var info = terminal.sessionInfo(title: title)
+                info.id = pane.id
+                info.folder = info.folder ?? folder
+                info.running = info.running ?? running
+                return info
             }
+            let server = servers.first { $0.id == pane.intent.serverID }
+            return TerminalSessionInfo(
+                id: pane.id, title: title, machine: server?.name ?? "Its machine", tmuxSession: pane.intent.sshTmuxSession,
+                created: pane.intent.sshTmuxSessionCreated.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+                folder: folder, running: running)
         }
     }
 
@@ -632,6 +647,10 @@ final class MacWorkspaceController {
         for (index, pane) in panes.enumerated() where index < infos.count {
             switch pane.intent.kind {
             case .local:
+                // Codex's plan, from its own session files on this Mac (phase 1f): the account's, read off the main actor.
+                if agent(for: pane.id) == .codex {
+                    infos[index].limits = await Task.detached { CodexPlanLimits.newest()?.summary() }.value
+                }
                 guard let name = pane.intent.localTmuxSession, let localSessions else { continue }
                 let own = localSessions.first { $0.isSession(name, created: pane.intent.localTmuxSessionCreated) }
                 infos[index].otherClients = TerminalSessionInfo.otherClients(of: own, here: max(1, MacLocalTmux.shownCount(name)))
@@ -738,6 +757,8 @@ final class MacWorkspaceController {
 
     private func observeOutput(of model: SwiftTermHostModel) {
         model.onOutputActivity = { [weak self] in self?.noteOutput() }
+        // Agent tabs (phase 2): a person typing in a worker tab takes it over; the driver's sends wait.
+        model.onUserInput = { [weak self] in self?.personTyped() }
         // A pane made while its tab is in front is in sight from the start.
         model.bellNotice.isInSight = panesInSight
     }
@@ -749,13 +770,98 @@ final class MacWorkspaceController {
         (state.root?.paneIDs ?? []).compactMap { sessionsByPaneID[$0]?.terminalHostModel ?? localRuntimesByPaneID[$0]?.model }
     }
 
-    /// A terminal in this tab rang its bell out of sight, and has not been seen since (`TerminalBellNotice`): its row
-    /// glows beneath, its icon on the window's orb turns orange (`GlassBell`).
+    /// A terminal in this tab rang its bell out of sight, and has not been seen since (`TerminalBellNotice`): one of
+    /// the things it can want (`attention`).
     var bellUnseen: Bool { paneModels.contains { $0.bellNotice.isUnseen } }
 
     /// How many of this tab's terminals rang their bell out of sight and haven't been seen: the Dock icon's badge
     /// counts them (`MacBellBadge`).
     var unseenBellCount: Int { paneModels.filter { $0.bellNotice.isUnseen }.count }
+
+    // MARK: Agent tabs (phase 2)
+
+    /// The session whose agent opened this tab's, as its machine's listing says (`TerminalTmux.driverOption`,
+    /// `TerminalWorkerFollower`): drawn under the tab showing it, as a worker this app opened is by its role — for one
+    /// opened from Active, or from another machine (2026-11-28). Shown only; it drives nothing.
+    var sessionLead: TerminalTmux.Lead?
+
+    /// Whether a pane of this tab is on `lead`'s session.
+    func holds(_ lead: TerminalTmux.Lead) -> Bool {
+        (state.root?.paneIDs ?? []).contains { paneID in
+            if let name = localTmuxSession(for: paneID) { return lead.names(name: name, created: nil) }
+            guard let terminal = sessionsByPaneID[paneID], let name = terminal.tmuxSessionName else { return false }
+            return lead.names(name: name, created: terminal.tmuxSessionCreated)
+        }
+    }
+
+    /// A tab that may be allowed to coordinate: on this Mac, every pane local, and not itself opened by an agent.
+    var canCoordinate: Bool {
+        guard !agentRole.isWorker, let panes = state.root?.panes, !panes.isEmpty else { return false }
+        return panes.allSatisfy { $0.intent.kind == .local }
+    }
+
+    private func personTyped() {
+        guard agentRole.isWorker, !agentRole.takenOver else { return }
+        agentRole.takenOver = true
+        MacAgentTabs.logger.info("a person took over \(self.agentRole.handle ?? "?", privacy: .public)")
+        agentRoleChanged?()
+    }
+
+    // MARK: What the agents say (agent tabs, phase 1)
+
+    /// What this tab's agents report of themselves (OSC 7501, `TerminalTabActivity`); nil when none reports.
+    var programActivity: TerminalTabActivity? { TerminalTabActivity.of(paneModels.map(\.programStatus)) }
+
+    /// Turns begun and ended across the tab's terminals, whoever is looking (`TerminalProgramStatus.turnsBegun`):
+    /// what `glass wait` counts from.
+    var programTurns: MacAgentTabs.Turns {
+        paneModels.reduce(into: MacAgentTabs.Turns()) {
+            $0.begun += $1.programStatus.turnsBegun
+            $0.ended += $1.programStatus.turnsEnded
+        }
+    }
+
+    /// How many helpers the tab's agents have at work in the background (Claude Code's background agents): the count
+    /// on its mark.
+    var helpersWorking: Int { paneModels.reduce(0) { $0 + $1.programStatus.helpersWorking } }
+
+    /// Every agent in the tab is at rest itself, only its helpers at work: its prompt takes typing as at any rest.
+    var onlyHelpersWorking: Bool {
+        helpersWorking > 0 && paneModels.allSatisfy { model in
+            let status = model.programStatus
+            switch status.activity {
+            case .working?: return status.onlyHelpersWorking
+            case .needsYou?: return false
+            case .done?, .error?, .idle?, nil: return true
+            }
+        }
+    }
+
+    /// The sidebar mark's pulse: a reporting agent's own word for it; else output arriving, as before. An agent that
+    /// says it is idle doesn't pulse when its screen redraws.
+    var isWorking: Bool {
+        guard let programActivity else { return isProducingOutput }
+        return programActivity == .working
+    }
+
+    /// How many of this tab's terminals began waiting for the user out of sight and haven't been seen: the Dock
+    /// icon's badge counts them with unseen bells (`MacBellBadge`).
+    var unseenNeedsYouCount: Int { paneModels.filter { $0.programStatus.needsYouUnseen }.count }
+
+    /// The pane whose terminal holds `status`, for the notification of its wait (`MacBellNotifications`).
+    func paneID(holding status: TerminalProgramStatus) -> UUID? {
+        (state.root?.paneIDs ?? []).first { id in
+            (sessionsByPaneID[id]?.terminalHostModel ?? localRuntimesByPaneID[id]?.model)?.programStatus === status
+        }
+    }
+
+    /// What this tab wants of the person, the most urgent first (`GlassAttention`): an agent in it waits, stopped with
+    /// an error, a bell rang out of sight, an agent finished out of sight; else a person took it over from the agent
+    /// that drives it. The bar at its row's and its card's leading edge (the owner, 2026-11-28).
+    var attention: GlassAttention? {
+        GlassAttention.first([programActivity?.attention, bellUnseen ? .bell : nil,
+                              agentRole.takenOver ? .takenOver : nil])
+    }
 
     /// The pane whose terminal holds `notice`, for the notification of its bell (`MacBellNotifications`).
     func paneID(holding notice: TerminalBellNotice) -> UUID? {
@@ -919,6 +1025,15 @@ final class MacWorkspaceController {
         let folderChanged = paneContextByPaneID[paneID]?.directory != context.directory
         if paneContextByPaneID[paneID] != context { paneContextByPaneID[paneID] = context }
         if folderChanged { lookUpRepository(for: paneID, folderChanged: true) }
+        followScreen(of: paneID)
+    }
+
+    /// The agent in a pane, told to its terminal, which then reads that agent's screen when it reports nothing of
+    /// itself (agent tabs, phase 1e: Claude Code and Antigravity in tmux).
+    private func followScreen(of paneID: UUID) {
+        guard let model = sessionsByPaneID[paneID]?.terminalHostModel ?? localRuntimesByPaneID[paneID]?.model else { return }
+        let rules = agent(for: paneID)?.screenRules
+        if model.screenRules != rules { model.screenRules = rules }
     }
 
     // MARK: Repository and branch (W11, 2026-10-09)
@@ -2306,11 +2421,47 @@ final class MacWorkspaceWindowController {
         return controller
     }
 
+    // MARK: Agent tabs (phase 2)
+
+    /// A worker tab for `driver`'s agent (`glass open`): a local terminal in `directory`, placed after the driver and
+    /// the workers it already has, and not chosen — the person stays where they are. Its tmux session is made at once
+    /// (`assignLocalTmuxSessions`), so what is typed into it waits there until the tab is looked at.
+    func addWorkerTab(after driver: MacWorkspaceController, directory: String?, label: String?,
+                      role: MacAgentTabRole) -> MacWorkspaceController? {
+        guard canAddTab, let index = tabs.firstIndex(where: { $0 === driver }) else { return nil }
+        var request = MacWorkspaceTabRequest(initialPaneIntent: .local(shell: nil, directory: directory), tabLabel: label)
+        request.agentRole = role
+        let controller = MacWorkspaceController(
+            request: request,
+            startupCommandBroker: startupCommandBroker,
+            liveSessionBroker: liveSessionBroker,
+            defaults: defaults
+        )
+        var insertion = index + 1
+        while insertion < tabs.count, tabs[insertion].agentRole.driver == driver.workspaceID { insertion += 1 }
+        tabs.insert(controller, at: insertion)
+        controller.setInSight(false)
+        saveNamesTakenFromSessions()
+        persist()
+        return controller
+    }
+
+    /// A tab's part in agent tabs changed (Allow Coordination, taken over, handed back): saved with the window.
+    func setAgentRole(_ role: MacAgentTabRole, of workspaceID: UUID) {
+        guard let tab = tabs.first(where: { $0.workspaceID == workspaceID }), tab.agentRole != role else { return }
+        tab.agentRole = role
+        persist()
+    }
+
     /// A tab that takes the name its tmux session was given on another device, or loses it there,
     /// has its window save it (W19), as Rename does.
     private func saveNamesTakenFromSessions() {
         for tab in tabs {
             tab.nameTakenFromSession = { [weak self, weak tab] in
+                guard let self, let tab, tabs.contains(where: { $0 === tab }) else { return }
+                persist()
+            }
+            tab.agentRoleChanged = { [weak self, weak tab] in
                 guard let self, let tab, tabs.contains(where: { $0 === tab }) else { return }
                 persist()
             }

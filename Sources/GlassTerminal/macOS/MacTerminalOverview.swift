@@ -148,6 +148,15 @@ final class MacWorkspacePreviewRegistry {
         return entry.controller
     }
 
+    /// Every terminal window's controller still open, on screen or shrunk into the orb dock: where `glass` finds the
+    /// tab asking and the tabs it opened (agent tabs, phase 2).
+    var allControllers: [MacWorkspaceWindowController] {
+        entries.values.sorted { $0.order < $1.order }.compactMap { entry in
+            guard let controller = entry.controller, entry.window != nil, !controller.closesAfterLastTabLeft else { return nil }
+            return controller
+        }
+    }
+
     /// The controllers of the terminal windows on screen.
     var shownControllers: [MacWorkspaceWindowController] {
         entries.keys.sorted { $0.uuidString < $1.uuidString }.compactMap(shownController(windowID:))

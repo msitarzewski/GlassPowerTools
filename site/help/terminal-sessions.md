@@ -60,13 +60,24 @@ With two or more terminals, **Terminal View**, at the top left beside the back b
 
 Programs ring the terminal's bell to ask for you: a coding agent waiting for an answer, a long command finished. When that happens in a terminal you're not looking at, its tab stays marked in orange until you go to it:
 
-- **A tab in an open window** glows orange beneath its row in the sidebar (Vision Pro and Mac). On iPhone, the name at the top glows while another terminal in the set rang, and that terminal shows a bell in the menu; on iPad, the tab's symbol becomes an orange bell.
-- **Active**: the row of the window it is in glows orange beneath, as a tab's row does in the sidebar. A terminal kept in tmux also keeps its bell on its tmux session, so **Active** on your other devices marks it too, a terminal open on your Mac included, and so does a terminal that rang while your iPhone was put away. **Active** shows it as of its last check of the machine (**Check Machines**, or pull down on iPhone and iPad, checks again), and it goes once you look at that terminal on any of your devices.
-- **A window in the orb dock, or shrunk into its orb**: that tab's icon on the orb turns orange. A window with one terminal, whose orb has no tab icons around it, gets an orange rim.
-- **Show All Windows, Grid and Terminal Overview**: the terminal's picture glows orange beneath it. In **Carousel**, its picture's edge glows orange.
+- **A tab in an open window** has an orange bar at the left edge of its row in the sidebar (Vision Pro and Mac). On iPhone, the name at the top has the bar while another terminal in the set rang, and that terminal shows a bell in the menu; on iPad, the tab's symbol becomes an orange bell.
+- **Active**: the row of the window it is in has the bar, as a tab's row does in the sidebar. A terminal kept in tmux also keeps its bell on its tmux session, so **Active** on your other devices marks it too, a terminal open on your Mac included, and so does a terminal that rang while your iPhone was put away. **Active** shows it as of its last check of the machine (**Check Machines**, or pull down on iPhone and iPad, checks again), and it goes once you look at that terminal on any of your devices.
+- **A window in the orb dock, or shrunk into its orb**: that tab's icon on the orb glows orange behind it. A window with one terminal, whose orb has no tab icons around it, gets an orange rim.
+- **Show All Windows, Grid, Carousel and Terminal Overview**: the terminal's picture has the bar at its left edge.
 - **On Mac, wherever its window is**, on another desktop, covered by other windows or minimized: the app's icon in the Dock counts the terminals that rang, a notification says which ("*name* rang its bell"), or both. Choose which in Settings ▸ **Connections**, under **A bell rung out of sight**; the count is the default. The count and the notification go once you look at the terminal, and clicking the notification brings that terminal forward. macOS shows them only while Glass Power Tools is allowed notifications, with badges for the count: the app asks once, as it starts, and the choice is then in System Settings ▸ Notifications.
 
 Choosing the tab clears it. A bell in the terminal you're looking at leaves nothing behind, and the mark appears whether or not **Bell enabled** plays a sound (see [Terminal settings](terminal-settings.md)).
+
+## A coding agent's state
+
+A terminal running a coding agent shows what the agent is doing, everywhere a bell shows, with bars of other colours. Codex, OpenCode and Pi say so themselves. For Claude Code and Antigravity's CLI, the terminal reads it from their screens.
+
+- **Working**: the agent's mark pulses. A number on the mark counts the background agents it has at work: Claude Code's background agents, and Codex's sub-agents in the Mac's own terminals.
+- **Needs you** (a permission, a question, a login): an orange bar. On Mac, a wait that begins out of sight is counted on the Dock icon, or notified, as a bell is.
+- **Done**: a green bar, when it finished while you weren't looking.
+- **Error**: a red bar.
+
+Each bar stays until you look at that terminal. When a tab has more than one, the bar shows the most urgent: needs you, then an error, a bell, done. **Get Info** shows the agent's **State** too, and for Codex on a Mac, what its plan has left (**Plan**), read from Codex's own files on that Mac. Pi reports its state when `PI_PROGRAM_STATUS=1` is set, which the Mac's own terminals do for you.
 
 ## When a terminal loses its connection
 
@@ -268,6 +279,19 @@ A window can have its own **Show previews** in its settings, under **This Window
 Some programs print a Mermaid diagram as text when they can't draw it in a terminal; Claude Code, for example, says "This Mermaid diagram uses features the terminal renderer doesn't support" and prints its source. The terminal puts a diagram button just after the diagram's first line. Click it, or on Vision Pro pinch it, to see the diagram drawn, over the terminal, as the editor draws a Mermaid diagram in Markdown. **On iPhone** it opens as a sheet. A diagram Mermaid can't read says why there.
 
 The button appears once the program has finished printing, and moves with the diagram as the terminal scrolls. The program's text isn't changed. A diagram is recognised by its first line (`flowchart LR`, `sequenceDiagram` and Mermaid's other diagram types) or a ```` ```mermaid ```` block, and runs on while its lines are indented further or read as Mermaid; a long line the terminal wrapped is put back together first.
+
+## Select text on iPhone and iPad
+
+These work as selecting text does in Apple's own apps:
+
+- Touch and hold a word to select it. Keep holding and drag to select more, a word at a time. Letting go offers **Copy**.
+- Double-tap a word to select it, or triple-tap a line, with **Copy** offered.
+- Drag either end of a selection to make it longer or shorter.
+- Touch and hold where there's no text for **Paste** and **Select All**.
+- Touch and hold a link or a path for its actions (see [Links and paths](#links-and-paths)).
+- All of these work even when the program in the terminal takes the mouse, such as Claude Code in its full-screen mode, `vim`, or tmux drawing the screen itself. A selection stays while the program redraws around it.
+- Selecting doesn't bring up the keyboard, so the terminal keeps its size and the selection its place. A tap clears a selection. With nothing selected, a tap brings up the keyboard.
+- **On iPad with a trackpad**, double-click a word to select it, in a program that takes the mouse too. A click and a drag work as they did.
 
 ## Select text on Vision Pro
 

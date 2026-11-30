@@ -171,10 +171,12 @@ enum TerminalOpenTogether {
     /// (`localTmuxSession`), a server's as a workgroup's SSH tab does (`sshTmuxSession`, W4b) —
     /// each pane claims its session, joining it while it runs. A window holds 32 tabs; more
     /// carry on in another.
-    static func macLaunchRequests(for targets: [TerminalTmuxTarget]) -> [MacWorkspaceLaunchRequest] {
+    static func macLaunchRequests(for targets: [TerminalTmuxTarget],
+                                  select: TerminalTmuxTarget? = nil) -> [MacWorkspaceLaunchRequest] {
         let limit = MacWorkspaceWindowRestorationState.maximumTabCount
         return stride(from: 0, to: targets.count, by: limit).map { start in
-            MacWorkspaceLaunchRequest(tabs: targets[start..<min(start + limit, targets.count)].map { target in
+            let chosen = targets[start..<min(start + limit, targets.count)]
+            var request = MacWorkspaceLaunchRequest(tabs: chosen.map { target in
                 var intent: MacWorkspacePaneIntent
                 if let serverID = target.serverID {
                     intent = .ssh(serverID: serverID)
@@ -185,6 +187,11 @@ enum TerminalOpenTogether {
                 }
                 return MacWorkspaceTabRequest(initialPaneIntent: intent)
             })
+            // In front: the one chosen, when it is in this window (agent tabs: a worker's row in Active).
+            if let select, let index = chosen.firstIndex(of: select) {
+                request.initialSelectedTabID = request.tabs[index - start].workspaceID
+            }
+            return request
         }
     }
     #endif

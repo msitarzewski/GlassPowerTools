@@ -348,6 +348,8 @@ public struct GlassOrbDockView: View {
     /// in the dock").
     @State private var scroll = ScrollPosition()
     @State private var room = GlassOrbDockRoom()
+    /// What the dock shows of its line: the orbs sit in its middle when they take less (`body`).
+    @State private var viewport = CGSize.zero
     /// An orb just docked, scrolled into sight once it has its place.
     @State private var arrived: String?
     /// The pushes each orb has had as windows dock and leave: a wave of wobble along the line.
@@ -436,11 +438,17 @@ public struct GlassOrbDockView: View {
                 .accessibilityHidden(true)
             }
             .coordinateSpace(.named(Self.row))
+            // In the middle of the dock when they take less of it — Connections alone in a window visionOS keeps
+            // wider than it, or a dock made larger by hand — rather than in its top corner (the owner, 2026-11-28,
+            // with a picture of the empty dock: "the connections in the otherwise empty dock isn't centered").
+            // Outside the line's own space, so what measures the orbs and carries them is unchanged.
+            .frame(minWidth: viewport.width, minHeight: viewport.height)
         }
         .scrollPosition($scroll)
         .onScrollGeometryChange(for: GlassOrbDockRoom.self) { geometry in
             orientation.room(geometry)
         } action: { _, room in self.room = room }
+        .onScrollGeometryChange(for: CGSize.self) { $0.containerSize } action: { _, size in viewport = size }
         // An orb carried, not the dock.
         .scrollDisabled(held != nil)
         .scrollIndicators(.hidden)
@@ -827,8 +835,8 @@ public struct GlassOrbDockView: View {
                 dot(for: tab, select: pinched { reopen([session], by: tab.activate) })
             },
             showsButton: false, dockID: session.id, kind: Self.kind(of: session),
-            // A terminal's bell rung while the window waits here (`GlassBell`).
-            rang: { session.hasUnseenBell }
+            // What a terminal wants while the window waits here: its bell rang, its agent waits or finished.
+            attention: { session.wants }
         ) { session.snapshot?() ?? GlassOrbDockModel.shared.keptPicture(for: session.id) }
         let ringed = !face.ringTabs.isEmpty || open.contains { $0.openedFrom == session.id }
         return TerminalOrb(session: session, face: face, ringed: ringed)

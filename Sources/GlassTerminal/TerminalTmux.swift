@@ -58,6 +58,9 @@ enum TerminalTmux {
         /// back — after a restart every `glass-N` is free again, and the lowest free one is the next one made — and
         /// a terminal that met an earlier session by that name is not this one's (the owner, 2026-11-19).
         var created: Int? = nil
+        /// Agent tabs: the session whose agent opened this one's tab, by name and when it was made (`driverOption`).
+        /// Every device lists it under that one, and opens it with it (the owner, 2026-11-28).
+        var driver: Lead? = nil
         var id: String { name }
         var isGlass: Bool { TerminalTmux.glassNumber(name) != nil }
 
@@ -164,17 +167,54 @@ enum TerminalTmux {
     /// it, so a terminal open on the Mac, or rung while the phone was put away, says so everywhere.
     nonisolated static let bellOption = "@glass-bell"
 
+    /// Agent tabs: the user option on a worker's session naming its driver's — the session whose agent opened the
+    /// worker's tab (`glass open`) — as `name:created` (tmux allows no `:` in a name). Set by the Mac that opened it;
+    /// every device's Active lists the worker under its driver while the driver runs, and opening the driver opens it
+    /// too (the owner, 2026-11-28: the Vision Pro's "main tab didn't spawn its kids automatically").
+    nonisolated static let driverOption = "@glass-driver"
+
+    /// A session by name and when it was made: the driver a worker's session names.
+    nonisolated struct Lead: Equatable, Hashable, Sendable {
+        var name: String
+        var created: Int?
+
+        /// `driverOption`'s value: `name:created`, or the name alone.
+        nonisolated var optionValue: String { created.map { "\(name):\($0)" } ?? name }
+
+        nonisolated init(name: String, created: Int?) {
+            self.name = name
+            self.created = created
+        }
+
+        /// Reads `driverOption`'s value; nil for none, or a name tmux couldn't have made.
+        nonisolated init?(optionValue value: String) {
+            let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            let parts = text.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            guard let name = parts.first, TerminalTmux.isValidSessionName(name) else { return nil }
+            self.name = name
+            self.created = parts.count == 2 ? Int(parts[1]).flatMap { $0 > 0 ? $0 : nil } : nil
+        }
+
+        /// Whether `session` is this one.
+        nonisolated func names(_ session: Session) -> Bool { session.isSession(name, created: created) }
+
+        /// Whether a terminal on `name`, made at `created`, is on this one.
+        nonisolated func names(name: String, created: Int?) -> Bool {
+            self.name == name && (self.created == nil || created == nil || self.created == created)
+        }
+    }
+
     /// What `list-sessions` prints for each session, read by `parse`: name, attached clients,
     /// windows, last activity; then (W6) the server's pid, start time and socket, the active pane's
     /// program, the host's names (tmux's default pane title), the session's given name, the
-    /// pane's folder; (W11) its repository and branch; its bell; when it was made (2026-11-19); and last its title.
-    /// Pane variables in a session's line are its active pane's. The title is last so that it may hold anything:
-    /// `parse` splits a bounded number of times.
+    /// pane's folder; (W11) its repository and branch; its bell; when it was made (2026-11-19); its driver (agent tabs,
+    /// 2026-11-28); and last its title. Pane variables in a session's line are its active pane's. The title is last so
+    /// that it may hold anything: `parse` splits a bounded number of times.
     nonisolated static let listFormat = "#{session_name}\t#{session_attached}\t#{session_windows}\t#{session_activity}"
         + "\t#{pid}\t#{start_time}\t#{socket_path}\t#{pane_current_command}\t#{host}\t#{host_short}"
         + "\t#{\(givenNameOption)}\t#{pane_current_path}\t#{\(repositoryOption)}\t#{\(branchOption)}"
-        + "\t#{\(bellOption)}\t#{session_created}\t#{pane_title}"
-    private nonisolated static let listFieldCount = 17
+        + "\t#{\(bellOption)}\t#{session_created}\t#{\(driverOption)}\t#{pane_title}"
+    private nonisolated static let listFieldCount = 18
 
     /// A session name Glass will pass to tmux: tmux rejects `:` and `.` in names, a leading `-`
     /// would read as an option, and control characters have no business in a tab's record.
@@ -284,7 +324,8 @@ enum TerminalTmux {
         }
         session.bell = !fields[14].isEmpty
         session.created = Int(fields[15]).flatMap { $0 > 0 ? $0 : nil }
-        session.title = TerminalSessionNaming.programTitle(fields[16], hostNames: [fields[8], fields[9]])
+        session.driver = fields[16].isEmpty ? nil : Lead(optionValue: String(fields[16]))
+        session.title = TerminalSessionNaming.programTitle(fields[17], hostNames: [fields[8], fields[9]])
         session.home = home
         return session
     }

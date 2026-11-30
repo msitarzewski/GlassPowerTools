@@ -122,6 +122,11 @@ public final class GlassTerminalRuntime {
     /// The library's id for the Workgroups panel, and what its menu items ask the library to open.
     static let workgroupsPanelID = "workgroups"
 
+    /// Shared by the Tailscale panel's two columns (Network ▸ Tailscale, 2026-11-29).
+    let tailscaleModel = TerminalTailscaleModel()
+    /// The library's id for the Tailscale panel.
+    static let tailscalePanelID = "tailscale"
+
     /// Opens a panel in the library's sidebar. Supplied by the composition root, since the library
     /// is the shell's; nil means there is no library to show it in.
     public var showLibraryPanel: GlassShowLibraryPanel?
@@ -147,8 +152,9 @@ public final class GlassTerminalRuntime {
         /// `withoutTmux`: a plain shell, whatever Settings ▸ Terminal says.
         case localTerminal(tmux: String? = nil, withoutTmux: Bool = false)
         /// Running tmux sessions, on this Mac and on saved servers, opened together in one new
-        /// window in this order — Active's "Open N in New Window" (W13).
-        case openTmuxSessions([TerminalTmuxTarget])
+        /// window in this order — Active's "Open N in New Window" (W13); a driver with its workers (agent tabs). `select`:
+        /// the one shown first, when not the first (a worker's row chosen in Active).
+        case openTmuxSessions([TerminalTmuxTarget], select: TerminalTmuxTarget? = nil)
         /// The same, as more tabs of a window already open — a Mac window by its id, or a
         /// workgroup elsewhere — and that window brought forward: Active's Open as Tab In.
         case addTmuxSessions([TerminalTmuxTarget], toWindow: UUID)
@@ -361,6 +367,7 @@ public final class GlassTerminalRuntime {
         // key deletion left a key still referenced by a persisted server — and it has to reach the
         // catalog through its owner rather than reading storage behind its back (D26).
         settingsManager.serverManager = sessionManager.serverManager
+        tailscaleModel.tailnet = { [weak settingsManager] in settingsManager?.tailscaleTailnet ?? "" }
         windowRecoveryManager = windowRecovery ?? GlassWindowRecoveryManager()
         trustBroker = TerminalHostTrustBroker {
             settingsManager.hostKeyVerificationMode == HostKeyVerificationMode.ask.rawValue
@@ -656,13 +663,23 @@ public final class GlassTerminalRuntime {
     /// window, on its Workgroups panel. An open one comes forward; with none open, one is opened
     /// and picks the request up as it appears.
     func showWorkgroups(openWindow: OpenWindowAction) {
+        showInLibrary(openWindow: openWindow, panel: Self.workgroupsPanelID)
+    }
+
+    /// Network ▸ Tailscale, from the Library menu, the palette or a request (2026-11-29: a panel, not a window).
+    func showTailscale(openWindow: OpenWindowAction) {
+        showInLibrary(openWindow: openWindow, panel: Self.tailscalePanelID)
+    }
+
+    /// The Connections window forward, on `panel`.
+    private func showInLibrary(openWindow: OpenWindowAction, panel: String) {
         #if os(macOS)
         if !GlassLibraryWindows.bringForward() { openWindow(id: "main") }
         #elseif os(visionOS)
         // One Connections window on the headset: opening it brings that one forward.
         openWindow.openConnections()
         #endif
-        showWorkgroupsPanel()
+        showLibraryPanel?(panel)
     }
 
     /// The library half of `showWorkgroups`, which every platform shares.
@@ -855,11 +872,11 @@ public final class GlassTerminalRuntime {
     /// Saved servers the shell can surface (command palette, service actions).
     public var savedServerIDs: [UUID] { sessionManager.serverManager.servers.map(\.id) }
     public func savedServerName(id: UUID) -> String? { sessionManager.serverManager.server(for: id)?.name }
-    /// Whether the user has configured Tailscale credentials (decides whether the entry shows).
-    public var tailscaleIsConfigured: Bool { tailscaleConfigured }
-    var tailscaleConfigured = false
+    /// Whether Tailscale credentials are saved on this device, as the keychain last said.
+    public var tailscaleIsConfigured: Bool { tailscaleModel.presence == .configured }
+    /// Asks the keychain once at launch; the panel lists the machines when it is shown.
     public func refreshTailscaleConfiguration() async {
-        tailscaleConfigured = await TailscaleClient.storedCredentialPresence() == .configured
+        await tailscaleModel.refreshPresence()
     }
 
     /// True when a saved SSH server exists for this endpoint id.
@@ -1087,13 +1104,13 @@ public final class GlassTerminalCapability: GlassCapability {
             },
             lastActivity: { session.terminalHostModel.lastActivityAt },
             // Its agent in its colour, else a terminal in the window's, pulsing while it prints: as the
-            // window's own orb and its sidebar draw it. On an orb's ring, in the dock, orange where its bell rang
-            // out of sight (`GlassBell`).
+            // window's own orb and its sidebar draw it. On an orb's ring, in the dock, what it wants glowing behind it
+            // (`GlassAttention`).
             icon: { [runtime] placement in
                 TerminalSessionMark.placed(placement, session: session,
                                            color: Self.markColor(workgroupID: workgroupID, manager: manager, runtime: runtime))
             },
-            bellRang: { session.terminalHostModel.bellNotice.isUnseen }
+            attention: { session.terminalHostModel.attention }
         )
     }
 
@@ -1113,12 +1130,23 @@ public final class GlassTerminalCapability: GlassCapability {
     /// so its row is named as its window names the terminal (W11): the name it was given, its
     /// program's title, its repository. The owner, on the Vision Pro (2026-10-09): Active said
     /// "Terminal on …" while the window had the name. A workgroup with a name of its own, or with
-    /// several terminals, keeps its name. Without the spinner an agent turns at the start of its title, which the
-    /// iPhone drew as a green emoji, and which the row's mark already says (the owner, 2026-11-16).
+    /// several terminals, goes by the window's name (`windowName`). Without the spinner an agent turns at the start of its title,
+    /// which the iPhone drew as a green emoji, and which the row's mark already says (the owner, 2026-11-16).
     static func title(of workgroup: TerminalWorkgroup, live: [TerminalSession]) -> String {
-        if let given = workgroup.givenName { return given }
-        guard live.count == 1, let only = live.first, workgroup.name == only.server.name else { return workgroup.name }
+        guard workgroup.givenName == nil, live.count == 1, let only = live.first, workgroup.name == only.server.name else {
+            return windowName(of: workgroup, live: live)
+        }
         return TerminalSessionNaming.steady(TerminalWorkgroupOpening.label(only, on: .active))
+    }
+
+    /// A window's own name: the one given it; else, where Connect named it after its machine and it holds one lead
+    /// and that lead's workers (`lead(of:)`), the lead's, as its tab names it (agent tabs; the owner, 2026-11-29, on
+    /// the iPhone's Active saying "Terminal on …" over a lead and two workers: "the window title should take the name
+    /// of the orchestrating tab or the name assigned"); else what it was opened as.
+    static func windowName(of workgroup: TerminalWorkgroup, live: [TerminalSession]) -> String {
+        if let given = workgroup.givenName { return given }
+        guard let lead = lead(of: live), workgroup.name == lead.server.name else { return workgroup.name }
+        return TerminalSessionNaming.steady(TerminalWorkgroupOpening.label(lead, on: .active))
     }
 
     /// D44: a row says when its terminals are in tmux, and ending it is a detach when they all
@@ -1395,6 +1423,29 @@ public final class GlassTerminalCapability: GlassCapability {
                         .environment(runtime)
                         .environment(runtime.sessionManager)
                         .environment(runtime.settingsManager)
+                }),
+            // Network ▸ Tailscale, glas.sh's names for it, where it set up as well as listed (2026-11-29, the owner on
+            // its window with nothing set up: "This whole system needs attention"). Shown set up or not: not set up,
+            // it is where setting up is.
+            GlassLibraryPanel(
+                id: GlassTerminalRuntime.tailscalePanelID,
+                sectionTitle: "Network",
+                title: "Tailscale",
+                symbolName: "network",
+                count: runtime.tailscaleModel.deviceCount,
+                selection: { runtime.tailscaleModel.selection },
+                clearSelection: { runtime.tailscaleModel.selection = nil },
+                results: {
+                    TerminalTailscaleView(presentation: .results, model: runtime.tailscaleModel)
+                        .environment(runtime)
+                        .environment(runtime.sessionManager)
+                        .environment(runtime.settingsManager)
+                },
+                detail: {
+                    TerminalTailscaleView(presentation: .detail, model: runtime.tailscaleModel)
+                        .environment(runtime)
+                        .environment(runtime.sessionManager)
+                        .environment(runtime.settingsManager)
                 })
         ]
     }
@@ -1452,15 +1503,7 @@ public struct GlassTerminalBootstrap<Content: View>: View {
     public var body: some View {
         platformRoot
             .modifier(TerminalConnectFlow())
-            #if os(iOS)
-            .sheet(isPresented: Binding(get: { router.showsTailscale }, set: { router.showsTailscale = $0 })) {
-                TerminalTailscaleView()
-            }
-            #endif
             .task { await runtime.refreshTailscaleConfiguration() }
-            .onReceive(NotificationCenter.default.publisher(for: .tailscaleCredentialsDidChange)) { _ in
-                Task { await runtime.refreshTailscaleConfiguration() }
-            }
             .environment(runtime)
             .environment(runtime.sessionManager)
             .environment(runtime.settingsManager)

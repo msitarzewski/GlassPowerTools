@@ -14,6 +14,7 @@ struct GlassTerminalCommandCenterTests {
         var openedConnections = 0
         var workspaces: [MacWorkspaceLaunchRequest] = []
         var workgroups = 0
+        var tailscale = 0
     }
 
     private func entries(_ runtime: GlassTerminalRuntime, _ recorder: Recorder) -> [MacCommandCenterEntry] {
@@ -22,7 +23,16 @@ struct GlassTerminalCommandCenterTests {
             openConnections: { recorder.openedConnections += 1 },
             openWorkspace: { recorder.workspaces.append($0) },
             showWorkgroups: { recorder.workgroups += 1 },
-            openTailscale: {}))
+            openTailscale: { recorder.tailscale += 1 }))
+    }
+
+    @Test("Tailscale is offered set up or not: not set up, its panel is where setting up is")
+    func tailscale() throws {
+        let runtime = GlassTerminalRuntime(layers: GlassLayerStore.forTest())
+        #expect(!runtime.tailscaleIsConfigured)
+        let recorder = Recorder()
+        try #require(entries(runtime, recorder).first { $0.title == "Tailscale" }).action()
+        #expect(recorder.tailscale == 1)
     }
 
     @Test("a machine's terminal is the library's entry; the terminal adds its own windows and panels")

@@ -112,7 +112,7 @@ the owner's decision, device or server.
 | B-F11 | open | — | all |
 | B-F12 | partly | SwiftTerm 1.99 tested (11-05); D101 | libghostty never evaluated |
 | B-F13 | partly | Handoff, Open N as Tabs In, synced workgroups (D91, D94); D44 stage 2 never approved | "open the same set here" |
-| B-F14 | open | Tailscale still a toolbar window | a library panel |
+| B-F14 | done (uncommitted) | 2026-11-29: Network ▸ Tailscale, a library panel that sets up too (`2026-11-29_tailscale-panel.md`) | a real tailnet's check by the owner |
 | B-F15 | partly | Tabs, Grid, Carousel on iPhone and iPad (D99) | a workgroup switcher; Zellij |
 | B-F16 | partly | Auto-focus on activity; bell glow | last display and frame; idle policy |
 | B-F17–B-F26 | open | no database feature work since 10-12 | all |

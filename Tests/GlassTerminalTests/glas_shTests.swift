@@ -4362,12 +4362,14 @@ struct glas_shTests {
         ))
         let client = TailscaleClient()
         client.devices = [device]
-        client.errorMessage = "old account"
+        client.failure = .rejected
+        client.hasLoaded = true
 
         client.invalidateCredentialState()
 
         #expect(client.devices.isEmpty)
-        #expect(client.errorMessage == nil)
+        #expect(client.failure == nil)
+        #expect(client.hasLoaded == false)
         #expect(client.isLoading == false)
     }
 

@@ -252,6 +252,9 @@ enum GlassDemoMode {
                 : "/var/log/shop/" + String(repeating: "jobs-worker-", count: 6) + "out.log"
             let rows = Array(repeating: "", count: 14) + Array(repeating: link, count: 12)
             terminal.requestDemoReplay(name: "alpha", output: Data(rows.joined(separator: "\r\n").utf8))
+        case "terminal-empty":
+            // 2026-11-29: a prompt and nothing under it, for a hold on empty space on any screen.
+            terminal.requestDemoReplay(name: "alpha", output: Data("ann@alpha:~$ ".utf8))
         case "terminal-tmux", "terminal-tmux-short":
             // 2026-10-15: tmux as SwiftTerm sees it — the alternate screen, the mouse asked for, and
             // a status line redrawn every 0.4 s — over words to select (the owner: "selecting text is
@@ -324,6 +327,27 @@ enum GlassDemoMode {
             // The Connections window at its first size with a machine's details showing (W29).
             while !shell.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
             if let alpha = shell.hosts.first(where: { $0.displayName == "alpha" }) { shell.showHost(alpha.id) }
+        case "tailscale", "tailscale-list", "tailscale-setup", "tailscale-change", "tailscale-unreachable",
+             "tailscale-rejected", "tailscale-stale":
+            // Network ▸ Tailscale (2026-11-29, the owner on its old window: "This whole system needs attention"):
+            // made-up machines, or each state the panel can be in. Nothing is asked of Tailscale.
+            await fillLibrary(shell: shell, terminal: terminal, editor: editor)
+            terminal.demoTailscale(surface == "tailscale" ? "devices" : String(surface.dropFirst("tailscale-".count)))
+        case "agent-tree":
+            // A window's terminals as a driver and two workers, drawn as the tree (2026-11-28, the owner's Vision Pro:
+            // "main tab didn't spawn its kids"): the sidebar's lines from the driver's mark to each worker's.
+            terminal.requestDemoTabs(names: ["✳ Audit the relay", "Relay review", "✳ Path tests", "notes"],
+                                     output: Data(terminalTranscript.utf8), grid: false, windowSettings: demoLook)
+            try? await Task.sleep(for: .seconds(3))
+            terminal.demoAgentTree()
+        case "dock-alone":
+            // The dock with nothing else open (2026-11-28, the owner's picture of Connections alone in it, off its
+            // middle): the dock on, and Connections left in it, so the run's next launch puts Connections back in the
+            // dock as the person's does. Launch twice with the same `--ui-testing` run.
+            #if os(visionOS)
+            GlassUITestRun.settingsDefaults.set(true, forKey: GlassOrbDock.settingKey)
+            GlassUITestRun.settingsDefaults.set(true, forKey: GlassOrbDock.connectionsKey)
+            #endif
         case "dock":
             // The orb dock (D88; 2026-10-30, the owner: "we don't have screen shots of the amazing
             // dock on the website!"): coding agents at work, a monitor on the build machine, the

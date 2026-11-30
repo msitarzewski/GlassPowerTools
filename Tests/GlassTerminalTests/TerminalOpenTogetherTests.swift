@@ -52,7 +52,7 @@ struct TerminalOpenTogetherTests {
         capability.openRunningSessions([rows[2], rows[0], rows[1]].compactMap(\.attachment))
         let requests = runtime.takeRequests()
         #expect(requests.count == 1, "one request for all of them, never one per row")
-        guard case .openTmuxSessions(let targets)? = requests.first else {
+        guard case .openTmuxSessions(let targets, _)? = requests.first else {
             Issue.record("Open together asks for the sessions together")
             return
         }

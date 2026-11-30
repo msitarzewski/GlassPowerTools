@@ -60,7 +60,7 @@ struct TerminalWindowOverview<TileMenu: View>: View {
             identifier: "terminal-overview-tab-\(session.id.uuidString.lowercased())",
             picture: { [weak session] in session.flatMap(GlassTerminalCapability.preview(of:)) },
             mark: { [weak session] in session.flatMap(GlassTerminalCapability.agent(of:))?.markImage },
-            bellRang: { [weak session] in session?.terminalHostModel.bellNotice.isUnseen == true })
+            attention: { [weak session] in session?.terminalHostModel.attention })
     }
 
     /// Where a tab is, as its sidebar row says it: its repository and branch, its machine, in tmux, and its state
@@ -173,7 +173,7 @@ struct TerminalWindowOverview<TileMenu: View>: View {
             .contextMenu { if let session = session(item.id) { menu(session) } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.title)
-            .accessibilityValue([item.bellRang() ? GlassBell.accessibilityWord : nil, item.detail,
+            .accessibilityValue([item.attention()?.word, item.detail,
                                  selection == item.id ? "Selected" : nil].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open(item.id) }

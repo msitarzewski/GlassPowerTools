@@ -124,6 +124,13 @@ struct GlassPowerToolsApp: App {
             discard: { [weak model] id in await model?.detachService(EndpointID(rawValue: id)) })
         let terminalCapability = GlassTerminalCapability(runtime: terminal)
         model.registry.register(terminalCapability)
+        // Agent tabs on every device: each driver's workers drawn under it and brought to its window (2026-11-28).
+        // Not in a demo run, whose terminals are on no machine's sessions.
+        #if DEBUG
+        if GlassDemoMode.requestedSurface == nil { terminalCapability.followAgentWorkers() }
+        #else
+        terminalCapability.followAgentWorkers()
+        #endif
         // D26 stage 4: the key manager is a library panel, and the terminal is what holds SSH key
         // material. The shell presents; the capability keeps the lifecycle it already owns.
         model.attachKeyStore(terminal.keyStore())

@@ -179,6 +179,21 @@ struct MacLocalTmuxTests {
         #expect(choose(nil, enabled: false, running: ["glass-1"]) == nil)
     }
 
+    /// Agent tabs (phase 1): Pi reports its state (OSC 7501) only where the terminal answered its question first, and in
+    /// tmux tmux answers before the app can; `PI_PROGRAM_STATUS=1` is Pi's own switch to report anyway. Given to the tab's
+    /// session, never the tmux server, whose environment sessions made from other terminals would inherit.
+    @Test("Pi's switch to report its state: in a new tab's session environment, not the server's; a value set already is kept")
+    func agentEnvironment() {
+        #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["PATH=/bin"]) == ["PI_PROGRAM_STATUS=1"])
+        #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["PI_PROGRAM_STATUS=0"]).isEmpty,
+                "someone who turned it off on this Mac keeps that")
+        let launch = MacLocalTerminalConfiguration.tmuxLaunch(shell: nil, directory: "/tmp")
+        #expect(launch.sessionEnvironment.contains("PI_PROGRAM_STATUS=1"))
+        #expect(!launch.environment.contains { $0.hasPrefix("PI_PROGRAM_STATUS=") }, "not the server's")
+        let plain = MacLocalTerminalConfiguration.resolve(shell: "/bin/zsh", directory: "/tmp")
+        #expect(plain.environment?.contains("PI_PROGRAM_STATUS=1") == true, "a terminal without tmux: its shell's own")
+    }
+
     @Test("the launch: tmux attaches to the session or creates it where the pane opens")
     func launching() {
         let plain = MacLocalTerminalConfiguration.resolve(shell: "/bin/zsh", directory: "/tmp")
@@ -187,7 +202,9 @@ struct MacLocalTmuxTests {
         let tmux = MacLocalTerminalConfiguration.resolve(shell: nil, directory: "/tmp", tmuxSession: "glass-3",
                                                          tmux: "/opt/homebrew/bin/tmux")
         #expect(tmux.executable == "/opt/homebrew/bin/tmux")
-        #expect(tmux.arguments == ["-u", "-T", "sync,RGB", "new-session", "-A", "-s", "glass-3", "-c", "/tmp"],
+        // Agent tabs (phase 1): Pi's switch to report its state goes in the session's environment, where tmux takes one.
+        let agent = MacLocalTmux.takesSessionEnvironment("/opt/homebrew/bin/tmux") ? ["-e", "PI_PROGRAM_STATUS=1"] : []
+        #expect(tmux.arguments == ["-u", "-T", "sync,RGB", "new-session", "-A", "-s", "glass-3", "-c", "/tmp"] + agent,
                 "tmux is told this terminal draws synchronized frames and 24-bit colour")
         #expect(tmux.currentDirectory == "/tmp")
 
@@ -715,7 +732,7 @@ struct MacLocalTmuxTests {
                                          title: String = "alpha.example.com", given: String = "", command: String = "zsh",
                                          repository: String = "", branch: String = "") -> String {
         [name, String(attached), "1", "", String(server.pid), String(server.startTime), server.socketPath, command,
-         "alpha.example.com", "alpha", given, directory, repository, branch, "", "", title].joined(separator: "\t")
+         "alpha.example.com", "alpha", given, directory, repository, branch, "", "", "", title].joined(separator: "\t")
     }
 
     /// Waits up to two seconds for `condition`.

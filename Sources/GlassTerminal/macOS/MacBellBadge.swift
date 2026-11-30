@@ -86,9 +86,12 @@ enum MacBellBadge {
         }
     }
 
-    /// The terminals, across these windows' tabs, whose bell rang out of sight and hasn't been seen.
+    /// The terminals, across these windows' tabs, whose bell rang out of sight and hasn't been seen, and those whose
+    /// agent began waiting for the user out of sight (agent tabs, phase 1).
     static func unseen(in windows: [MacWorkspaceWindowController]) -> Int {
-        windows.reduce(0) { total, window in window.tabs.reduce(total) { $0 + $1.unseenBellCount } }
+        windows.reduce(0) { total, window in
+            window.tabs.reduce(total) { $0 + $1.unseenBellCount + $1.unseenNeedsYouCount }
+        }
     }
 
     /// The badge for `count` terminals: the number, or none.
@@ -128,6 +131,9 @@ enum MacBellNotifications {
     static func start(registry: MacWorkspacePreviewRegistry = .shared, setting: MacBellOutOfSightSetting = .shared) {
         TerminalBellNotice.onUnseen = { notice in rang(notice, registry: registry, setting: setting) }
         TerminalBellNotice.onSeen = { notice in seen(notice) }
+        // An agent that began waiting for the user out of sight (agent tabs, phase 1), said the same way.
+        TerminalProgramStatus.onNeedsYouUnseen = { status in waits(status, registry: registry, setting: setting) }
+        TerminalProgramStatus.onNeedsYouSeen = { status in seen(status) }
         GlassSystemNotifications.openHandlers[thread] = { info in open(info, registry: registry) }
     }
 
@@ -144,6 +150,36 @@ enum MacBellNotifications {
     static func seen(_ notice: TerminalBellNotice) {
         guard let identifier = posted.removeValue(forKey: ObjectIdentifier(notice)) else { return }
         remove([identifier])
+    }
+
+    /// An agent began waiting for the user out of sight: "build needs you", with what it waits for.
+    static func waits(_ status: TerminalProgramStatus, registry: MacWorkspacePreviewRegistry,
+                      setting: MacBellOutOfSightSetting) {
+        guard setting.choice.notifies, let found = locate(status, in: registry) else { return }
+        let servers = GlassTerminalRuntime.current?.sessionManager.serverManager.servers ?? []
+        let identity = found.tab.windowIdentity(servers: servers)
+        let identifier = "terminal-needs-you-\(found.paneID.uuidString)"
+        posted[ObjectIdentifier(status)] = identifier
+        var detail: String?
+        if case .needsYou(_, let said)? = status.activity { detail = said }
+        post("\(identity.title) needs you", detail ?? identity.subtitle ?? "", identifier,
+             ["workspaceID": found.tab.workspaceID.uuidString, "paneID": found.paneID.uuidString])
+    }
+
+    static func seen(_ status: TerminalProgramStatus) {
+        guard let identifier = posted.removeValue(forKey: ObjectIdentifier(status)) else { return }
+        remove([identifier])
+    }
+
+    /// The tab and pane whose terminal holds `status`.
+    static func locate(_ status: TerminalProgramStatus,
+                       in registry: MacWorkspacePreviewRegistry) -> (tab: MacWorkspaceController, paneID: UUID)? {
+        for window in registry.shownControllers {
+            for tab in window.tabs {
+                if let paneID = tab.paneID(holding: status) { return (tab, paneID) }
+            }
+        }
+        return nil
     }
 
     /// The tab holding the terminal comes forward, on that terminal.

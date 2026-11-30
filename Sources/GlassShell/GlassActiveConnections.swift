@@ -133,7 +133,9 @@ public extension GlassShellModel {
     /// open here only comes forward, and stays listed (W6).
     func open(_ session: GlassRunningSession, takingOver: Bool = false) {
         guard !session.isOpenHere else { return session.open() }
-        runningSessions.removeAll { $0.id == session.id }
+        // A driver and its workers open together (agent tabs): all of them leave the list.
+        let driver = session.lead ?? session.id
+        runningSessions.removeAll { $0.id == session.id || (!takingOver && ($0.id == driver || $0.lead == driver)) }
         if takingOver { session.takeOver() } else { session.open() }
         Task {
             try? await Task.sleep(for: .seconds(3))
@@ -259,7 +261,7 @@ extension GlassShellModel {
     /// already, and those that open only alone, are left as they are.
     @discardableResult
     func open(_ sessions: [GlassRunningSession], inTabGroup group: GlassTabGroup) -> GlassOpenTogetherPlan {
-        let plan = GlassOpenTogetherPlan(sessions)
+        let plan = GlassOpenTogetherPlan(withWorkers(sessions))
         guard !plan.opening.isEmpty else { return plan }
         let opened = Set(plan.opening.map(\.id))
         runningSessions.removeAll { opened.contains($0.id) }
@@ -281,13 +283,22 @@ extension GlassShellModel {
         plan.opening.isEmpty ? registry.tabGroups(holding: sets.compactMap(\.tabGroupID)) : tabGroups(for: plan)
     }
 
+    /// Each chosen driver followed by its workers, which open with it (agent tabs, 2026-11-28); a worker is never chosen
+    /// on its own, and none is listed twice.
+    func withWorkers(_ sessions: [GlassRunningSession]) -> [GlassRunningSession] {
+        var seen = Set<String>()
+        return sessions.flatMap { session in
+            [session] + (session.lead == nil ? runningSessions.filter { $0.lead == session.id } : [])
+        }.filter { seen.insert($0.id).inserted }
+    }
+
     /// Opens running sessions together: one new window holding them, a tab each, in the order
     /// given (W13). Each capability is asked once, with all of its own — never each row's `open`,
     /// which makes a window apiece. Those opened leave the list at once, as one opened alone does;
     /// those open here already, and those that open only alone, are left as they are.
     @discardableResult
     func openTogether(_ sessions: [GlassRunningSession]) -> GlassOpenTogetherPlan {
-        let plan = GlassOpenTogetherPlan(sessions)
+        let plan = GlassOpenTogetherPlan(withWorkers(sessions))
         guard !plan.opening.isEmpty else { return plan }
         let opened = Set(plan.opening.map(\.id))
         runningSessions.removeAll { opened.contains($0.id) }
@@ -585,15 +596,32 @@ struct GlassActiveConnectionsList: View {
                 .selectionDisabled(!gatherable)
                 .disabled(!gatherable && selection.isSelecting)
             }
-            ForEach(machine.running) { session in
-                GlassRunningSessionRow(session: session,
-                                       opensOnTap: opensOnTap,
-                                       batch: batchActions(for: session, chosen: chosen),
-                                       tabGroups: session.attachment.map { model.registry.tabGroups(for: $0.kind) } ?? [],
-                                       open: { model.open(session, takingOver: $0) },
-                                       openInTabGroup: { model.open(session, inTabGroup: $0) },
-                                       didEnd: { await model.refreshRunningSessions() })
-                    .tag(GlassActiveRowTag(sessionID: session.id))
+            // Each driver followed by its workers, drawn under it as the tab sidebar draws them (agent tabs, the owner,
+            // 2026-11-28: "show the workers under the lead, faded and unselectable … Linked like the tab view").
+            let running = machine.running
+            ForEach(Array(running.enumerated()), id: \.element.id) { index, session in
+                let branch = GlassAgentTreeBranch.of(index, in: running.map { ($0.id, $0.lead) })
+                if session.lead == nil {
+                    GlassRunningSessionRow(session: session,
+                                           opensOnTap: opensOnTap,
+                                           batch: batchActions(for: session, chosen: chosen),
+                                           tabGroups: session.attachment.map { model.registry.tabGroups(for: $0.kind) } ?? [],
+                                           open: { model.open(session, takingOver: $0) },
+                                           openInTabGroup: { model.open(session, inTabGroup: $0) },
+                                           didEnd: { await model.refreshRunningSessions() },
+                                           branch: branch,
+                                           workers: running.filter { $0.lead == session.id }.map(\.title))
+                        .tag(GlassActiveRowTag(sessionID: session.id))
+                } else {
+                    // Not chosen on its own, on any device: a tap opens its driver with it, on it.
+                    GlassRunningSessionRow(session: session,
+                                           opensOnTap: !selection.isSelecting,
+                                           open: { model.open(session, takingOver: $0) },
+                                           didEnd: { await model.refreshRunningSessions() },
+                                           branch: branch)
+                        .selectionDisabled()
+                        .disabled(selection.isSelecting)
+                }
             }
             if let reason = machine.notChecked {
                 Label(reason, systemImage: "info.circle")
@@ -861,16 +889,33 @@ struct GlassRunningSessionRow: View {
     /// Opens it as one more tab of a window here.
     var openInTabGroup: @MainActor (GlassTabGroup) -> Void = { _ in }
     let didEnd: @MainActor () async -> Void
+    /// Its place in the machine's tree of agents: a driver with workers under it, or a worker (`session.lead`).
+    var branch: GlassAgentTreeBranch = .none
+    /// A driver's workers, by name, for VoiceOver, which hears them as part of this row.
+    var workers: [String] = []
     @State private var confirmingEnd = false
     @State private var endFailure: String?
 
     /// Open here already: the row goes to it, as an open session's row does.
     private var openSymbol: String { session.isOpenHere ? "arrow.right.circle" : "arrow.down.right.circle" }
 
+    /// A worker, listed under its driver: dimmed, its bar as bright as any.
+    private var isWorker: Bool { session.lead != nil }
+
+    /// How far a row's tree line reaches past its content: to the list's row edge.
+    private static var treeReach: CGFloat {
+        #if os(macOS)
+        6
+        #else
+        14
+        #endif
+    }
+
     private var content: some View {
         HStack(spacing: 10) {
             GlassSessionRowIcon(symbolName: session.symbolName, icon: session.icon,
                                 symbolStyle: AnyShapeStyle(.secondary))
+                .glassAgentTreeMark()
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title)
                 Text(session.subtitle ?? (session.isAttachedElsewhere ? "Open elsewhere" : "Running on the machine"))
@@ -879,10 +924,25 @@ struct GlassRunningSessionRow: View {
             Spacer(minLength: 0)
             Image(systemName: openSymbol)
                 .foregroundStyle(.tertiary)
+                .opacity(isWorker ? 0 : 1)
         }
+        .opacity(isWorker ? 0.5 : 1)
+        .padding(.leading, isWorker ? GlassAgentTreeBranch.indent : 0)
+        .glassAgentTreeLines(branch, reach: Self.treeReach)
         .contentShape(.rect)
-        // A bell kept on the session, shown on no device since: the row glows beneath, as an open window's does.
-        .glassBellGlow(session.bellRang)
+        // A bell kept on the session, shown on no device since: the bar at the row's edge, as an open window's
+        // (`GlassAttention`). Never dimmed with a worker's row: what it wants is as plain as any.
+        .glassAttentionBar(session.bellRang ? .bell : nil)
+    }
+
+    /// What VoiceOver says after its name: its bell, and a driver's workers.
+    private var spokenValue: String {
+        var words: [String] = []
+        if session.bellRang { words.append(GlassAttention.bell.word) }
+        if !workers.isEmpty {
+            words.append((workers.count == 1 ? "1 worker: " : "\(workers.count) workers: ") + workers.joined(separator: ", "))
+        }
+        return words.joined(separator: ", ")
     }
 
     var body: some View {
@@ -955,8 +1015,11 @@ struct GlassRunningSessionRow: View {
             Text(endFailure ?? "")
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(session.bellRang ? GlassBell.accessibilityWord : "")
-        .accessibilityHint(session.isOpenHere ? "Switches to this session" : "Opens this session here")
+        .accessibilityValue(spokenValue)
+        .accessibilityHint(session.isOpenHere ? "Switches to this session"
+                           : workers.isEmpty ? "Opens this session here" : "Opens this session here, with its workers")
+        // A worker is heard with its driver's row, which opens it.
+        .accessibilityHidden(isWorker)
         .accessibilityIdentifier("active-running-\(session.id)")
     }
 }
@@ -976,7 +1039,7 @@ struct GlassActiveSessionRow: View {
         if !asked { Task { await didClose() } }
     }
 
-    private func content(rang: Bool) -> some View {
+    private func content(wants: GlassAttention?) -> some View {
         HStack(spacing: 10) {
             GlassSessionRowIcon(symbolName: session.symbolName, icon: session.icon, symbolStyle: AnyShapeStyle(.tint))
             VStack(alignment: .leading, spacing: 1) {
@@ -990,26 +1053,26 @@ struct GlassActiveSessionRow: View {
                 .foregroundStyle(.tertiary)
         }
         .contentShape(.rect)
-        // A terminal in it rang its bell out of sight: the row glows beneath, as a Mac sidebar's tab does (`GlassBell`;
-        // the owner, 2026-11-15, on the iPhone: Active "doesn't highlight which terminals need attention"; 2026-11-16:
-        // beneath, as on the Mac, rather than the icon turned orange, which Claude Code's own mark already is).
-        .glassBellGlow(rang)
+        // What a terminal in it wants — its bell rang out of sight, its agent waits or finished: the bar at the row's
+        // edge, as a Mac sidebar's tab has it (`GlassAttention`; the owner, 2026-11-15, on the iPhone: Active "doesn't
+        // highlight which terminals need attention"; 2026-11-28: a bar, on every platform).
+        .glassAttentionBar(wants)
     }
 
     var body: some View {
-        // Read in the body, so the row follows the bell as it rings and as its terminal is seen.
-        let rang = session.hasUnseenBell
+        // Read in the body, so the row follows its terminals as they ring, wait, finish and are seen.
+        let wants = session.wants
         Group {
             if opensOnTap {
                 Button {
                     session.activate()
                 } label: {
-                    content(rang: rang)
+                    content(wants: wants)
                 }
                 .buttonStyle(.plain)
             } else {
                 // The list's selection takes the tap; VoiceOver's activate still switches to it.
-                content(rang: rang)
+                content(wants: wants)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { session.activate() }
             }
@@ -1028,7 +1091,7 @@ struct GlassActiveSessionRow: View {
         .glassAskingBeforeClosing($asking) { Task { await didClose() } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(session.title), \(session.subtitle ?? "")")
-        .accessibilityValue(rang ? GlassBell.accessibilityWord : "")
+        .accessibilityValue(wants?.word ?? "")
         .accessibilityHint("Switches to this session")
         .accessibilityIdentifier("active-session-\(session.id)")
     }

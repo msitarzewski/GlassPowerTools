@@ -12,6 +12,7 @@ The terminal adds four pages to Settings: **Connections**, **Terminal**, **Snipp
 - **Session Recording**: how many recordings you have and the space they use.
 - **Bell enabled** plays a sound when a program rings the bell. It is off by default. **Visual bell** also flashes the terminal, and works only while **Bell enabled** is on.
 - **A bell rung out of sight** (Mac): **Dock Count**, **Notification** or **Both**, for a terminal whose bell rings while you can't see it (see [When a terminal rings its bell](terminal-sessions.md#when-a-terminal-rings-its-bell)).
+- **On Mac**, **Agents** (beta, optional): **Let agents open and drive tabs**, off until you turn it on, and **glass in /usr/local/bin**. See [Let agents work in tabs](terminal-agent-tabs.md).
 - **Host key verification**: **Ask** or **Strict**. See [Sign in with keys and trust host keys](terminal-keys-and-trust.md).
 
 ## Terminal
@@ -116,10 +117,15 @@ Each explicit `Host` entry becomes a saved connection, using `HostName`, `User`,
 
 ## Tailscale
 
-1. On the **Connections** page, under **Tailscale**, enter your **Tailnet name**.
-2. Choose an **Auth method**, **API Key** or **OAuth Client**, and enter the credentials.
-3. Choose **Save & Test**. **Connected to Tailscale.** confirms it works.
+Tailscale is set up, and its machines listed, in the library: choose **Tailscale** under **Network** in the library's sidebar (on iPhone, in its list of categories), or **Library** ▸ **Tailscale** on the Mac. Tailscale has no sign-in for other apps, so the app reads your tailnet's list of machines with a credential you make in Tailscale's admin console:
 
-The library toolbar then has **Tailscale**, which lists your tailnet's devices. Select a device and choose **Import** to save it as a connection, finishing the form that opens, or **Connect** to enter a username, password and port and sign in once without saving.
+1. In **Tailscale**, with nothing set up yet, the setup page explains what's needed. Choose **OAuth Client** or **API Key**.
+2. **OAuth Client:** choose **Open Trust Credentials in Tailscale**. There, choose **Credential**, then **OAuth**, allow **Read** on **devices:core** and nothing else, and choose **Generate credential**. Paste the **Client ID** and **Client Secret** back in the app. Tailscale shows the secret once; it stays on this device, in the keychain. Such a client can only read the list of devices, and doesn't expire.
+3. **API Key:** choose **Open Keys in Tailscale** and generate an API access token. It can do everything you can in the admin console, and expires after 90 days at most.
+4. Choose **Connect to Tailscale**. The list shows your tailnet's computers and servers (phones and tablets aren't listed, since they don't take SSH), each marked online if it is connected to Tailscale now, or with when it was last seen.
+
+Select a machine and choose **Connect** to sign in once without saving it, or **Save to Library** to add it as a host. If something goes wrong, the panel says what, with the fix: **Change Credentials…** for ones Tailscale refused, **Try Again** when it couldn't be reached. **Refresh**, **Change Credentials…** and **Remove From This Device…** are in the panel's menu; removing deletes the credentials from this device only, and machines you saved stay in the library.
+
+On the **Connections** page, under **Tailscale**, the **Tailnet** field is for a tailnet other than the one the credential was made in; leave it empty otherwise.
 
 Without any of this set up, the app still knows a Tailscale address when it sees one, and says when Tailscale needs turning on before it can connect (see [When a terminal loses its connection](terminal-sessions.md#when-a-terminal-loses-its-connection)).

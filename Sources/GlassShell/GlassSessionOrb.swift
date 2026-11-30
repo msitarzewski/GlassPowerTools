@@ -329,7 +329,7 @@ struct GlassSessionOrbView: View {
             // The sphere's light, the cut and the glass in the drop's shape, wobbling with it.
             .modifier(GlassOrbLiquidRim(diameter: GlassConnectionsOrb.diameter))
             .overlay { if busy { GlassSessionOrbPulse() } }
-            .overlay { if face.rimsBell { GlassSessionOrbBellRim() } }
+            .overlay { if let rim = face.rim { GlassSessionOrbAttentionRim(attention: rim) } }
             .contentShape(.hoverEffect, .circle)
             .hoverEffect(.highlight)
             .hoverEffect(GlassOrbGrowEffect())

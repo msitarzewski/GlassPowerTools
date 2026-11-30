@@ -31,25 +31,10 @@ public struct GlassTerminalScenes: Scene {
     }
 
     public var body: some Scene {
-        #if os(macOS) || os(visionOS)
         // **No Workgroups window** (owner, 2026-10-08: "It's weird that we have a separate window
-        // for that anyway"). Workgroups is a panel in the Connections window's sidebar; its menu
-        // items open that panel (`TerminalLibraryCommands`). The window was a second copy of the
-        // panel with a split view and toolbar of its own, and resizing it crashed the app.
-        Window("Tailscale", id: "terminal-tailscale") {
-            GlassLayeredWindow {
-                TerminalTailscaleView()
-                    .environment(runtime)
-                    .environment(sessionManager)
-                    .environment(settingsManager)
-                .glassLayers(runtime.layers)
-            }
-            .glassLayers(runtime.layers)
-        }
-        .defaultSize(width: 900, height: 600)
-        // The Library menu (and Window ▸ Workgroups) rode on the Workgroups window's scene.
-        .commands { TerminalLibraryCommands(runtime: runtime) }
-        #endif
+        // for that anyway"), and no Tailscale window (2026-11-29): both are panels in the
+        // Connections window's sidebar, which their menu items open (`TerminalLibraryCommands`,
+        // carried by the terminal windows' scenes below).
         #if os(macOS)
         WindowGroup("Terminal", id: "workspace", for: MacWorkspaceLaunchRequest.self) { $request in
             MacWorkspaceSceneRoot(request: request)
@@ -71,7 +56,11 @@ public struct GlassTerminalScenes: Scene {
         // restoration brought them back as empty "New Terminal" windows instead, and stood in for
         // the windows the app would have opened (2026-10-09).
         .restorationBehavior(.disabled)
-        .commands { MacWorkspaceCommands(sessionManager: sessionManager) }
+        .commands {
+            MacWorkspaceCommands(sessionManager: sessionManager)
+            // The Library menu and Window ▸ Workgroups, carried by the Tailscale window's scene until it went.
+            TerminalLibraryCommands(runtime: runtime)
+        }
         // **Glass, like every other window.** The browser was the one window painting an opaque
         // surface of its own: `.glassLayers` gave it the *state* and nothing painted it, because
         // painting is `GlassLayeredWindow`'s job and this scene never wrapped its content in one
@@ -146,7 +135,11 @@ public struct GlassTerminalScenes: Scene {
         .restorationBehavior(.disabled)
         // Asked for from the orb dock, it comes back above the dock (D88).
         .glassComesBackByOrbDock()
-        .commands { PlatformTerminalCommands() }
+        .commands {
+            PlatformTerminalCommands()
+            // The Library menu, for hardware keyboards, carried by the Tailscale window's scene until it went.
+            TerminalLibraryCommands(runtime: runtime)
+        }
         // No orb scene here: Connections becomes its own orb, in its own window (the shell's
         // `glassConnectionsIdleShrink`, W29 and W39), showing the library's Active count, which
         // only the shell can read.

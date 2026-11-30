@@ -482,8 +482,8 @@ struct TerminalConnectFlow: ViewModifier {
                 openWindow(id: "workspace", value: MacWorkspaceLaunchRequest())
             }
             #endif
-        case .openTmuxSessions(let targets):
-            openTmuxSessionsTogether(targets)
+        case .openTmuxSessions(let targets, let select):
+            openTmuxSessionsTogether(targets, select: select)
         case .addTmuxSessions(let targets, let windowID):
             addTmuxSessions(targets, toWindow: windowID)
         case .showWorkgroups:
@@ -496,10 +496,12 @@ struct TerminalConnectFlow: ViewModifier {
             runtime.showWorkgroups(openWindow: openWindow)
             #endif
         case .showTailscale:
+            // The library's Network ▸ Tailscale panel: there is no Tailscale window or sheet (2026-11-29).
             #if os(iOS)
-            iOSRouter.showsTailscale = true
+            iOSRouter.showConnections()
+            runtime.showLibraryPanel?(GlassTerminalRuntime.tailscalePanelID)
             #else
-            openWindow(id: "terminal-tailscale")
+            runtime.showTailscale(openWindow: openWindow)
             #endif
         case .showWorkgroup(let workgroupID):
             #if os(iOS)
@@ -870,10 +872,11 @@ struct TerminalConnectFlow: ViewModifier {
     /// its own tmux session, in Active's order (`TerminalOpenTogether`). On iPhone, iPad and
     /// Vision Pro it is a workgroup opened as any other is, so a phone connects only the terminal
     /// it shows; what could not open is said with whatever else failed, once it has opened.
-    private func openTmuxSessionsTogether(_ targets: [TerminalTmuxTarget]) {
+    /// `select`: the one shown first, when not the first (a worker's row chosen in Active, agent tabs 2026-11-28).
+    private func openTmuxSessionsTogether(_ targets: [TerminalTmuxTarget], select: TerminalTmuxTarget? = nil) {
         let plan = TerminalOpenTogether.plan(targets, servers: serverManager.servers)
         #if os(macOS)
-        for request in TerminalOpenTogether.macLaunchRequests(for: plan.opening) {
+        for request in TerminalOpenTogether.macLaunchRequests(for: plan.opening, select: select) {
             openWindow(id: "workspace", value: request)
         }
         if !plan.notOpened.isEmpty {
@@ -885,6 +888,22 @@ struct TerminalConnectFlow: ViewModifier {
             return
         }
         openVisionWorkgroup(preset, notOpened: plan.notOpened)
+        if let select, select != plan.opening.first, let serverID = select.serverID {
+            // Its terminal is made as the workgroup opens: shown once it is there.
+            let manager = sessionManager
+            Task { @MainActor in
+                for _ in 0..<50 {
+                    let members = manager.workgroup(for: preset.id)?.sessionIDs ?? []
+                    if let terminal = members.lazy.compactMap({ manager.session(for: $0) }).first(where: {
+                        $0.server.id == serverID && $0.tmuxSessionName == select.name
+                    }) {
+                        _ = manager.selectSession(terminal.id, inWorkgroup: preset.id)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+        }
         #endif
     }
 

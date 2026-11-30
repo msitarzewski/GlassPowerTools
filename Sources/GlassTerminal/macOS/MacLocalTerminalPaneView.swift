@@ -6,6 +6,7 @@ import SwiftUI
 import GlassEditorCore
 import GlassLayers
 import GlassShell
+import GlassTerminalHost
 
 struct MacLocalTerminalPaneView: View {
     let runtime: SwiftTermLocalProcessRuntime
@@ -895,7 +896,7 @@ enum MacLocalTerminalConfiguration {
         return SwiftTermLocalProcessConfiguration(
             executable: requestedShell ?? fallbackShell,
             arguments: ["-l"],
-            environment: processEnvironment,
+            environment: processEnvironment + agentEnvironment(besides: processEnvironment),
             currentDirectory: currentDirectory,
             fallbackDirectory: home
         )
@@ -910,12 +911,38 @@ enum MacLocalTerminalConfiguration {
         // Its integration goes to the session, not the server (`TerminalLocalShellIntegration.tmuxEnvironment`).
         let split = TerminalLocalShellIntegration.tmuxEnvironment(
             environment(from: ProcessInfo.processInfo.environment, shell: expandedPath(shell) ?? loginShell))
+        let agentTabs = agentTabsEnvironment(split.rest)
         return MacLocalTmux.Launch(
             directory: expandedPath(directory) ?? FileManager.default.homeDirectoryForCurrentUser.path,
             command: expandedPath(shell).map { [$0, "-l"] } ?? [],
-            environment: split.rest,
-            sessionEnvironment: split.session
+            environment: agentTabs.environment,
+            // The session's, as the integration's: never the server's, which sessions made elsewhere would inherit.
+            sessionEnvironment: split.session + agentEnvironment(besides: split.rest + split.session) + agentTabs.session
         )
+    }
+
+    /// Agent tabs (phase 2): while they are on in Settings, a new tab knows where the app listens (its session's
+    /// `GLASS_AGENT_SOCKET`) and has the `glass` command first on its PATH. tmux gives a new session's first pane the
+    /// PATH of the client that made it, not a PATH in the session's environment (seen in the VM, 2026-11-28; tmux's
+    /// `spawn.c`), so the folder goes on the PATH of the client that claims the session. Off, nothing changes.
+    static func agentTabsEnvironment(_ environment: [String],
+                                     enabled: Bool = GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs))
+        -> (environment: [String], session: [String]) {
+        guard enabled else { return (environment, []) }
+        let folder = AgentTabs.folder()
+        let bin = folder.appendingPathComponent("bin").path
+        var updated = environment.filter { !$0.hasPrefix("PATH=") }
+        let path = environment.first { $0.hasPrefix("PATH=") }.map { String($0.dropFirst(5)) }
+        updated.append("PATH=" + ([bin] + (path.map { [$0] } ?? [])).joined(separator: ":"))
+        return (updated, ["GLASS_AGENT_SOCKET=" + folder.appendingPathComponent("control.sock").path])
+    }
+
+    /// Agent tabs (phase 1): what makes an agent report its state (OSC 7501) without asking the terminal first. Pi asks,
+    /// and in tmux its question goes unanswered (tmux answers the DA1 sent after it before the app can), so it would
+    /// stay silent; `PI_PROGRAM_STATUS=1` is its documented switch to report anyway. A value the Mac's own environment
+    /// sets is left alone.
+    static func agentEnvironment(besides environment: [String]) -> [String] {
+        environment.contains { $0.hasPrefix("PI_PROGRAM_STATUS=") } ? [] : ["PI_PROGRAM_STATUS=1"]
     }
 
     /// The environment a local terminal starts with: the Mac's own, as Terminal.app passes it —

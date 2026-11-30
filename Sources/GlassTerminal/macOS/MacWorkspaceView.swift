@@ -142,8 +142,8 @@ struct MacWorkspaceView: View {
                     title: tab.windowIdentity(servers: servers).title,
                     symbolName: "apple.terminal",
                     tint: .primary,
-                    // Read as the dock draws it: orange where its bell rang out of sight, the window in the dock
-                    // (`GlassBell`), where the window itself draws nothing.
+                    // Read as the dock draws it: what it wants glowing behind it, the window in the dock
+                    // (`GlassAttention`), where the window itself draws nothing.
                     icon: AnyView(MacTabOrbMark(tab: tab, color: tint ?? tab.workgroupColor?.color ?? .secondary)),
                     picture: { [weak tab] in tab?.orbPicture() },
                     select: { [weak controller] in controller?.select(tab.workspaceID) })
@@ -153,7 +153,7 @@ struct MacWorkspaceView: View {
             // The picture is the terminal's text alone; behind it, the theme the window paints.
             backdrop: TerminalWindowProfile.resolved(controller.windowSettings, settings: settingsManager)
                 .theme.canvasBackgroundColor.color,
-            rang: { [weak controller] in controller?.tabs.contains { $0.bellUnseen } == true }
+            attention: { [weak controller] in GlassAttention.first(controller?.tabs.map(\.attention) ?? []) }
         ) { [weak controller] in controller?.selectedTab.orbPicture() }
     }
 
@@ -184,6 +184,7 @@ struct MacWorkspaceView: View {
                 }
                 .labelStyle(.titleAndIcon)
             }
+            agentTabItems(for: controller)
             Divider()
             Button("Rename Tab…", systemImage: "pencil") { beginRename(controller) }
                 .labelStyle(.titleAndIcon)
@@ -210,6 +211,59 @@ struct MacWorkspaceView: View {
                 .labelStyle(.titleAndIcon)
                 .disabled(!windowController.canAddTab)
         }
+    }
+
+    /// Agent tabs (phase 2): with them on in Settings, a local tab can be allowed to coordinate (the owner's pick: here
+    /// and in Get Info); a tab an agent opened, which a person took over by typing in it, is handed back here.
+    @ViewBuilder
+    private func agentTabItems(for controller: MacWorkspaceController) -> some View {
+        if settingsManager.agentTabs, controller.canCoordinate {
+            Toggle(isOn: coordinationBinding(controller)) {
+                Label("Allow Coordination", systemImage: "person.2.wave.2")
+            }
+        }
+        if controller.agentRole.isWorker, controller.agentRole.takenOver {
+            Button("Hand Back to \(driverTitle(of: controller))", systemImage: "arrowshape.turn.up.left") {
+                var role = controller.agentRole
+                role.takenOver = false
+                windowController.setAgentRole(role, of: controller.workspaceID)
+            }
+            .labelStyle(.titleAndIcon)
+        }
+    }
+
+    /// Allowed from the menu in a tab that began before agent tabs were on, Get Info opens beside it with the command's
+    /// full path for its agent, which won't find glass by name (the owner's pick, 2026-11-28).
+    private func coordinationBinding(_ controller: MacWorkspaceController) -> Binding<Bool> {
+        Binding(get: { controller.agentRole.allowsCoordination }, set: { allowed in
+            var role = controller.agentRole
+            role.allowsCoordination = allowed
+            windowController.setAgentRole(role, of: controller.workspaceID)
+            if allowed, infoTabID != controller.workspaceID, MacAgentTabs.shared.beganWithoutCommand(controller) {
+                infoTabID = controller.workspaceID
+            }
+        })
+    }
+
+    /// Where `controller` sits in the window's tree of agents, as the sidebar orders its tabs.
+    private func treeBranch(of controller: MacWorkspaceController) -> GlassAgentTreeBranch {
+        let tabs = windowController.tabs
+        guard let index = tabs.firstIndex(where: { $0 === controller }) else { return .none }
+        return GlassAgentTreeBranch.of(index, in: tabs.map { ($0.workspaceID, driverTab(of: $0)) })
+    }
+
+    /// The tab whose agent opened `controller`'s: by its role, for one this app's agent opened; else by its session's,
+    /// for one opened from Active or another machine (`MacWorkspaceController.sessionLead`).
+    private func driverTab(of controller: MacWorkspaceController) -> UUID? {
+        if let driver = controller.agentRole.driver { return driver }
+        guard let lead = controller.sessionLead else { return nil }
+        return windowController.tabs.first { $0 !== controller && $0.holds(lead) }?.workspaceID
+    }
+
+    /// The name of the tab whose agent drives `controller`.
+    private func driverTitle(of controller: MacWorkspaceController) -> String {
+        windowController.tabs.first { $0.workspaceID == controller.agentRole.driver }?
+            .windowIdentity(servers: sessionManager.serverManager.servers).title ?? "Its Tab"
     }
 
     /// What the toolbar's + offers, and the sidebar's empty space: a terminal, a basic one, the
@@ -281,7 +335,10 @@ struct MacWorkspaceView: View {
                         Text(tabIdentity.title)
                             .lineLimit(1)
                     }
-                    if let subtitle = tabIdentity.subtitle {
+                    // A tab an agent opened says whose it is (agent tabs, phase 2; the mockup's "driven by build").
+                    let driven = controller.agentRole.isWorker ? "driven by \(driverTitle(of: controller))" : nil
+                    let subtitle = [driven, tabIdentity.subtitle].compactMap { $0 }.joined(separator: " · ")
+                    if !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.caption.monospaced())
                             .foregroundStyle(
@@ -295,14 +352,19 @@ struct MacWorkspaceView: View {
             } icon: {
                 // The agent running in the tab, in its colour, pulsing while the tab prints — the
                 // wave that moved under the row before (2026-10-21, as Vision Pro's sidebar).
+                // An agent's own word for its state where it reports one (OSC 7501, agent tabs phase 1): pulsing
+                // while it works. What the tab wants is the bar at the row's edge, never the mark's colour.
                 TerminalTabMark(agent: controller.tabAgent,
                                 color: windowTint ?? controller.workgroupColor?.color ?? .secondary,
-                                working: controller.isProducingOutput)
+                                working: controller.isWorking, helpers: controller.helpersWorking)
+                    .glassAgentTreeMark()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Its tmux session, machine, program and folder, as the tmux status line showed them
-            // (the owner, 2026-10-20: "let's add an Apple way to see the session info").
-            .help(controller.sessionHelp(servers: sessionManager.serverManager.servers) ?? "")
+            // (the owner, 2026-10-20: "let's add an Apple way to see the session info"); first what its agent says.
+            .help([controller.programActivity.flatMap { $0 == .idle ? nil : $0.description },
+                   controller.sessionHelp(servers: sessionManager.serverManager.servers)]
+                .compactMap { $0 }.joined(separator: "\n"))
             if showsCloseBox {
                 Button("Close Tab", systemImage: "xmark") { requestCloseTabs([controller.workspaceID]) }
                     .labelStyle(.iconOnly)
@@ -313,15 +375,26 @@ struct MacWorkspaceView: View {
                     .accessibilityIdentifier("mac-workspace-tab-close-\(controller.workspaceID.uuidString.lowercased())")
             }
         }
-        // A terminal in it rang its bell out of sight: an orange glow beneath the row (`GlassBell`, 2026-11-03).
-        .glassBellGlow(controller.bellUnseen)
+        // A tab an agent opened sits under its driver (the owner's tree, decision 5), joined to it by a line from the
+        // driver's mark that turns into its own (2026-11-28).
+        .padding(.leading, driverTab(of: controller) != nil ? GlassAgentTreeBranch.indent : 0)
+        // Past each row by the sidebar's spacing between rows, so the parts meet.
+        .glassAgentTreeLines(treeBranch(of: controller), reach: 4)
+        // What it wants — an agent waits, stopped with an error or finished out of sight, a bell rang, a person took
+        // it over: a bar at the row's leading edge in its colour (`GlassAttention`; the owner, 2026-11-28, mockup E
+        // with full green for done). After the indent, so a worker's bar lines up with the others.
+        .glassAttentionBar(controller.attention)
         // Get Info, beside the tab, as Finder's opens beside what it describes (2026-11-19).
         .popover(isPresented: Binding(get: { infoTabID == controller.workspaceID },
                                       set: { if !$0, infoTabID == controller.workspaceID { infoTabID = nil } }),
                  arrowEdge: .trailing) {
             let servers = sessionManager.serverManager.servers
             TerminalSessionInfoView(title: tabIdentity.title, infos: controller.sessionInfo(servers: servers),
-                                    refresh: { await controller.sessionInfoAskingTheMachines(servers: servers) })
+                                    refresh: { await controller.sessionInfoAskingTheMachines(servers: servers) },
+                                    coordination: settingsManager.agentTabs && controller.canCoordinate
+                                        ? coordinationBinding(controller) : nil,
+                                    beganWithoutCommand: { MacAgentTabs.shared.beganWithoutCommand(controller) },
+                                    commandPath: (MacGlassCommandPath.shown, MacGlassCommandPath.copied))
         }
         .onHover { inside in
             if inside { hoveredTabID = controller.workspaceID } else if hoveredTabID == controller.workspaceID { hoveredTabID = nil }
@@ -329,7 +402,11 @@ struct MacWorkspaceView: View {
         .accessibilityAction(named: "Close Tab") { requestCloseTabs([controller.workspaceID]) }
         .tag(controller.workspaceID)
         .accessibilityLabel(tabIdentity.title)
-        .accessibilityValue([controller.bellUnseen ? GlassBell.accessibilityWord : nil, tabIdentity.subtitle]
+        // What its agent says first (agent tabs, phase 1): "Needs you: …", "Working", "Done"; idle goes unsaid.
+        .accessibilityValue([controller.agentRole.takenOver ? "Taken over" : nil,
+                             controller.programActivity.flatMap { $0 == .idle ? nil : $0.description },
+                             TerminalTabMark.helpersWords(controller.helpersWorking),
+                             controller.bellUnseen ? GlassBell.accessibilityWord : nil, tabIdentity.subtitle]
             .compactMap { $0 }.joined(separator: ", "))
         .accessibilityIdentifier(
             "mac-workspace-tab-\(controller.workspaceID.uuidString.lowercased())"
@@ -465,6 +542,11 @@ struct MacWorkspaceView: View {
                                              window: windowController.windowSettings)
                 }
             }
+        }
+        // A tab an agent opened (`glass open`, agent tabs phase 2) starts its terminal at once, though nobody looks at it:
+        // its agent's state and screen are read from its output, which only a started terminal reads.
+        .onChange(of: windowController.tabs.map(\.workspaceID)) { _, _ in
+            for tab in windowController.tabs where tab.agentRole.isWorker { startLocalPanes(of: tab) }
         }
         .onChange(of: followsActivity) { _, enabled in
             guard var preset = currentWorkgroupPreset,
@@ -1047,15 +1129,15 @@ struct MacWorkspaceView: View {
 }
 
 /// A tab's icon on its window's orb, read as the dock draws it: its agent in its colour, pulsing while it prints,
-/// orange while its bell is unseen. A window in the dock draws nothing, so what it last drew would stand still.
+/// what it wants glowing behind it. A window in the dock draws nothing, so what it last drew would stand still.
 private struct MacTabOrbMark: View {
     /// Weak: the dock keeps a face after its window has gone, and must not keep the tab.
     weak var tab: MacWorkspaceController?
     let color: Color
 
     var body: some View {
-        TerminalTabMark(agent: tab?.tabAgent, color: color, working: tab?.isProducingOutput ?? false,
-                        size: GlassSessionOrbTab.iconSize, rang: tab?.bellUnseen ?? false)
+        TerminalTabMark(agent: tab?.tabAgent, color: color, working: tab?.isWorking ?? false,
+                        size: GlassSessionOrbTab.iconSize, attention: tab?.attention, helpers: tab?.helpersWorking ?? 0)
     }
 }
 

@@ -669,7 +669,7 @@ struct TerminalTmuxTests {
         /// `glass-2` in the full listing format, made at `created`.
         func listed(_ created: Int) -> String {
             ["glass-2", "0", "1", "", "4242", "1789990000", "/private/tmp/tmux-501/default", "zsh", "alpha.example.com",
-             "alpha", "", "/home/ann", "", "", "", String(created), "alpha.example.com"].joined(separator: "\t") + "\n"
+             "alpha", "", "/home/ann", "", "", "", String(created), "", "alpha.example.com"].joined(separator: "\t") + "\n"
         }
         let why: [TerminalTmux.EndedReason?] = [nil, .ended, .tmuxNotRunning]
         for ((now, stays), expected) in zip([(listed(1_790_000_000), true), (listed(1_795_105_500), false), ("", false)], why) {
@@ -821,12 +821,12 @@ struct TerminalTmuxTests {
         func line(_ fields: [String]) -> String { fields.joined(separator: "\t") }
         // The repository and branch fields (W11) are empty here; `TerminalRepositoryTests` reads them.
         // Its bell (2026-11-15) is the fifteenth: rung, and not shown on any device since. The sixteenth (2026-11-19)
-        // is when tmux made it.
+        // is when tmux made it; the seventeenth (agent tabs, 2026-11-28) the driver whose agent opened its tab.
         let titled = line(["glass-3", "1", "2", "1790000000", "4242", "1789990000", server.socketPath, "claude",
                            "alpha.example.com", "alpha", "shop", "/Users/ann/src/shop", "", "", "1", "1789995000",
-                           "✳ Claude\tCode: fix: the build"])
+                           "glass-1:1789990500", "✳ Claude\tCode: fix: the build"])
         let atHome = line(["glass-4", "0", "1", "1790000200", "4242", "1789990000", server.socketPath, "zsh",
-                           "alpha.example.com", "alpha", "", "/Users/ann", "", "", "", "", "alpha.example.com"])
+                           "alpha.example.com", "alpha", "", "/Users/ann", "", "", "", "", "", "alpha.example.com"])
         let older = "work\t0\t1\t1790000100"
         let output = [titled, older, atHome, "__glass_home__\t/Users/ann"].joined(separator: "\n") + "\n"
         guard case .sessions(let sessions) = TerminalTmux.parse(output) else {
@@ -834,8 +834,10 @@ struct TerminalTmuxTests {
             return
         }
         try #require(sessions.map(\.name) == ["glass-3", "work", "glass-4"])
-        #expect(sessions[0].title == "✳ Claude\tCode: fix: the build", "everything after the sixteenth tab is the title")
+        #expect(sessions[0].title == "✳ Claude\tCode: fix: the build", "everything after the seventeenth tab is the title")
         #expect(sessions[0].created == 1_789_995_000 && sessions[2].created == nil, "when tmux made it, and not said")
+        #expect(sessions[0].driver == TerminalTmux.Lead(name: "glass-1", created: 1_789_990_500) && sessions[2].driver == nil,
+                "the driver whose agent opened its tab, and none")
         #expect(sessions[0].bell && !sessions[2].bell, "a bell kept on the session, and none")
         #expect(sessions[0].directory == "/Users/ann/src/shop" && sessions[0].command == "claude")
         #expect(sessions[0].givenName == "shop" && sessions[0].displayName == "shop")

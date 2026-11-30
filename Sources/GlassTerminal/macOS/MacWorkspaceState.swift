@@ -411,6 +411,8 @@ struct MacWorkspaceTabRequest: Codable, Hashable, Sendable, Identifiable {
     let liveSessionTicketID: UUID?
     var initialState: MacWorkspaceRestorationState? = nil
     var paneStartupTicketIDs: [UUID: UUID]? = nil
+    /// Agent tabs (phase 2): whether it may coordinate, or which tab drives it.
+    var agentRole: MacAgentTabRole? = nil
 
     init(
         workspaceID: UUID = UUID(),
@@ -456,6 +458,7 @@ struct MacWorkspaceTabRequest: Codable, Hashable, Sendable, Identifiable {
         liveSessionTicketID = try container.decodeIfPresent(UUID.self, forKey: .liveSessionTicketID)
         initialState = try container.decodeIfPresent(MacWorkspaceRestorationState.self, forKey: .initialState)?.validated(for: workspaceID)
         paneStartupTicketIDs = try container.decodeIfPresent([UUID: UUID].self, forKey: .paneStartupTicketIDs)
+        agentRole = try container.decodeIfPresent(MacAgentTabRole.self, forKey: .agentRole)
     }
 
     private static func normalizedDisplayText(_ value: String?) -> String? {
@@ -591,6 +594,8 @@ struct MacWorkspaceTabDescriptor: Codable, Hashable, Sendable, Identifiable {
     let workgroupName: String?
     let workgroupColor: ServerColorTag?
     let tabLabel: String?
+    /// Agent tabs (phase 2); absent from records saved before it, and for a tab with no part in it.
+    let agentRole: MacAgentTabRole?
 
     init(_ request: MacWorkspaceTabRequest) {
         id = request.workspaceID
@@ -598,16 +603,19 @@ struct MacWorkspaceTabDescriptor: Codable, Hashable, Sendable, Identifiable {
         workgroupName = request.workgroupName
         workgroupColor = request.workgroupColor
         tabLabel = request.tabLabel
+        agentRole = request.agentRole
     }
 
     var request: MacWorkspaceTabRequest {
-        MacWorkspaceTabRequest(
+        var request = MacWorkspaceTabRequest(
             workspaceID: id,
             workgroupID: workgroupID,
             workgroupName: workgroupName,
             workgroupColor: workgroupColor,
             tabLabel: tabLabel
         )
+        request.agentRole = agentRole
+        return request
     }
 }
 

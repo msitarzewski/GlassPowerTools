@@ -25,11 +25,16 @@ public final class TerminalBellNotice {
     /// is seen as it rings, and becoming in sight clears one that rang before.
     @ObservationIgnored public var isInSight = false {
         didSet {
+            if isInSight != oldValue { onSightChanged?(isInSight) }
             guard isInSight else { return }
             clear()
             clearSession()
         }
     }
+
+    /// Told when the terminal comes into sight or leaves it: what else is kept until seen follows it (the program's
+    /// unseen finish, `TerminalProgramStatus`).
+    @ObservationIgnored public var onSightChanged: (@MainActor (Bool) -> Void)?
 
     public init() {}
 

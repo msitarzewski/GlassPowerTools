@@ -11,7 +11,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
     <a class="button primary" href="help/terminal-connect.html">Connect over SSH</a>
     <a class="button" href="index.html">Back to the overview</a>
   </div>
-  <p class="status-note">In the Mac's release, 0.4.650; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>). Tested against OpenSSH 10.2 for shell, SFTP, and RSA and Ed25519 sign-in.</p>
+  <p class="status-note">In the Mac's release, 0.4.665; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>). Tested against OpenSSH 10.2 for shell, SFTP, and RSA and Ed25519 sign-in.</p>
 </section>
 
 <figure class="window-shot">
@@ -141,7 +141,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
 <section class="band">
   <h2>Pick up where you left off</h2>
   <p class="intro">With a machine's terminals kept in tmux, Active lists what runs there on every device: open on another device, detached, or open here. Choose one to join it, or take it over. A workgroup keeps each of its terminals' sessions, so after a quit, a crash or an update its windows come back on them with everything still running.</p>
-  <p>Active shows the coding agent's mark beside its terminal. A row glows when a terminal bell rang out of sight and clears when you look at that terminal. On iPhone, iPad and Vision Pro, <strong>Select</strong> gathers open terminals and running sessions into one window.</p>
+  <p>Active shows the coding agent's mark beside its terminal, pulsing while the agent works. A bar at a row's edge says when its agent needs you, finished or hit an error, or when a terminal bell rang out of sight, and clears when you look at that terminal. On iPhone, iPad and Vision Pro, <strong>Select</strong> gathers open terminals and running sessions into one window.</p>
   <figure class="window-shot">
     <img class="bezel only-dark" src="static/shots/macbook-active-dark.webp" width="3860" height="2540" loading="lazy" alt="Active in the Connections window on a Mac: tmux sessions running on alpha (shop, open elsewhere; jobs, detached), on build (release, open elsewhere) and on nas (backups, detached), each with its repository and branch or folder, and when it was last used.">
     <img class="bezel only-light" src="static/shots/macbook-active-light.webp" width="3860" height="2540" loading="lazy" alt="The same window in the light appearance.">
@@ -164,7 +164,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
 <section class="band">
   <h2>A window's tabs, side by side</h2>
   <p class="intro"><strong>Terminal Overview</strong> (⌥⌘G on the Mac) shows a window's tabs as live pictures: in a grid, as Show All Windows draws them, or as a carousel, one in front and large with the rest turned toward it on either side, like an album view. Swipe, drag or press the arrow keys to go along the row, and click the one in front or press Return to open it. With Auto-focus on activity, the tab that is printing comes forward. On iPhone and iPad, <strong>Terminal View</strong> at the top left chooses Tabs, Grid or Carousel; on Vision Pro it is in the window's bar.</p>
-  <p class="status-note">In the Mac's release, 0.4.650, and in the beta for iPhone, iPad and Vision Pro.</p>
+  <p class="status-note">In the Mac's release, 0.4.665, and in the beta for iPhone, iPad and Vision Pro.</p>
   <div class="gallery">
     <figure>
       <img class="bezel only-dark" src="static/shots/macbook-carousel-dark.webp" width="3860" height="2540" loading="lazy" alt="A terminal window's overview on a Mac, as the carousel: five tabs as live pictures in a row. In front, a coding agent at work on the shop, explaining why the jobs worker keeps restarting; on the left, turned toward it, btop on alpha and another agent; on the right, two more agents; each reflected below, and the one in front named, Claude Code, under the row.">
@@ -207,6 +207,18 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
   </div>
 </section>
 
+<section class="band" id="agent-tabs">
+  <h2>Agents in tabs (beta)</h2>
+  <p class="intro">An optional beta on the Mac, off until you turn it on in Settings, and then only in tabs you allow one at a time. An agent in such a tab runs the <code>glass</code> command to open tabs beside it, start other agents there and type its instructions in, as a paste, after a line saying which tab sent it. The tabs it opens sit under it in the sidebar, and on your other devices too.</p>
+  <ul class="list">
+    <li>It sends only to an agent at rest: never into a permission prompt or a question, which are yours to answer, and never at a shell prompt.</li>
+    <li>Type in a tab to take it over; the agent that opened it waits until you hand it back.</li>
+    <li>One level: a tab an agent opened can't open tabs itself. It drives only the tabs it opened, at most eight, on this Mac.</li>
+    <li>Nothing is added to an agent's tools or settings. It uses <code>glass</code> when you tell it to.</li>
+  </ul>
+  <p><a href="help/terminal-agent-tabs.html">Let agents work in tabs</a></p>
+</section>
+
 <section class="band">
   <h2>What it does not do yet</h2>
   <ul class="list">
@@ -229,11 +241,12 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
     <a class="card" href="help/terminal-keys-and-trust.html"><h3>Keys and host trust</h3><p>Sign in with a key and decide whether to trust a machine.</p></a>
     <a class="card" href="help/terminal-sessions.html"><h3>Work in a terminal</h3><p>Windows, tabs, splits, scaling, suggestions, a lost connection, bells, editing the line, links and paths, file previews, search, paste review, snippets, recording.</p></a>
     <a class="card" href="help/terminal-tmux.html"><h3>Keep terminals running</h3><p>tmux sessions, Active, basic terminals, and the Mac's local terminals.</p></a>
+    <a class="card" href="help/terminal-agent-tabs.html"><h3>Agents in tabs (beta)</h3><p>Let an agent open tabs, start other agents and type into them, where you can watch.</p></a>
     <a class="card" href="help/terminal-files.html"><h3>Files over SFTP</h3><p>Browse, transfer and edit files on a server.</p></a>
     <a class="card" href="help/terminal-port-forwarding.html"><h3>Port forwarding</h3><p>Local, remote and SOCKS5 forwards.</p></a>
     <a class="card" href="help/terminal-workgroups.html"><h3>Workgroups</h3><p>Save sets of terminals and open them together.</p></a>
     <a class="card" href="help/terminal-looks.html"><h3>Backgrounds and glowing text</h3><p>A window's look: pictures, Digital Rain, Synthwave, phosphor, glow.</p></a>
-    <a class="card" href="help/terminal-settings.html"><h3>Settings and themes</h3><p>Connections, themes, snippets, suggestions, SSH config import, Tailscale.</p></a>
+    <a class="card" href="help/terminal-settings.html"><h3>Settings and themes</h3><p>Connections, themes, snippets, suggestions, SSH config import, setting up Tailscale.</p></a>
     <a class="card" href="help/library-ssh-keys.html"><h3>Manage SSH keys</h3><p>Import, generate, copy and delete keys.</p></a>
   </div>
 </section>

@@ -414,6 +414,9 @@ public final class SwiftTermHostModel: ObservableObject {
     /// A bell rung while the terminal was out of sight, until it is in sight again: its tab, its orb and its card
     /// show it (2026-11-03).
     public let bellNotice = TerminalBellNotice()
+    /// What the program in the terminal says it is doing (OSC 7501: agent tabs, phase 1), kept with the terminal like
+    /// its bell notice.
+    public let programStatus = TerminalProgramStatus()
 
     /// When this terminal last had input or output, for the library's time in use (2026-10-20):
     /// a minute counts when its sessions had either. Not published, as above.
@@ -429,6 +432,7 @@ public final class SwiftTermHostModel: ObservableObject {
             guard let self else { return }
             self.activityCheck = nil
             guard self.activityGate.changed(self.terminalEngine?.activityFingerprint()) else { return }
+            self.readScreenRules()
             let now = ContinuousClock.now
             if let last = self.lastOutputActivity, now - last < .milliseconds(250) { return }
             self.lastOutputActivity = now
@@ -440,10 +444,35 @@ public final class SwiftTermHostModel: ObservableObject {
     private var activityCheck: Task<Void, Never>?
     private var activityGate = SwiftTermActivityGate()
 
+    /// Agent tabs (phase 1e): what the agent in front shows on screen when it says nothing of itself (Claude Code and
+    /// Antigravity in tmux), read into `programStatus` as output settles. Set by whoever knows the agent; nil for none.
+    public var screenRules: TerminalScreenRules? {
+        didSet {
+            guard screenRules != oldValue else { return }
+            readScreenRules()
+        }
+    }
+
+    private func readScreenRules() {
+        guard let screenRules else {
+            // No agent to read: what its screen said goes.
+            if programStatus.readsScreen { programStatus.readScreen([], rules: nil) }
+            return
+        }
+        // No screen to read (the terminal not drawn yet): nothing new to say, rather than a blank screen's "idle".
+        guard let rows = terminalEngine?.liveScreenRows() else { return }
+        programStatus.readScreen(rows, rules: screenRules)
+    }
+
     /// Typing, a paste, or the mouse sent to the program.
     public func noteInputActivity() {
         lastActivityAt = Date()
     }
+
+    /// Agent tabs (phase 2): a person typed or pasted into this terminal — not an answer the terminal made to a
+    /// program's query, nor a focus or mouse report (`TerminalTypedInput`). A worker tab is then theirs until handed
+    /// back.
+    public var onUserInput: (@MainActor () -> Void)?
 
     /// The title the remote shell or program set (OSC 0/2): "user@host: ~/src" from Ubuntu's
     /// default prompt, a file name from vim. Nil until one is set. Names the terminal's tab.
@@ -670,7 +699,10 @@ public final class SwiftTermHostModel: ObservableObject {
     #endif
 
 
-    public init() {}
+    public init() {
+        // In sight or not is said to the bell notice; the program's unseen finish follows the same.
+        bellNotice.onSightChanged = { [weak programStatus] inSight in programStatus?.isInSight = inSight }
+    }
 
     public var hasRetainedRenderer: Bool {
         retainedRemoteEngine != nil
@@ -809,8 +841,13 @@ public final class SwiftTermHostModel: ObservableObject {
     /// alone at first, so no SSH terminal ever offered anything (2026-11-06, found in the Vision Pro simulator).
     private func followPrompt(of engine: any TerminalEngine) {
         engine.promptTracker.onCommandRun = { [weak self] in self?.onTerminalCommandRun?($0) }
-        engine.promptTracker.onCommandFinished = { [weak self] in self?.onTerminalCommandFinished?($0) }
+        engine.promptTracker.onCommandFinished = { [weak self] in
+            // The program that reported its state ended: what it said of its work goes (the spec's lifetime rule).
+            self?.programStatus.programEnded()
+            self?.onTerminalCommandFinished?($0)
+        }
         engine.onOutputRead = { [weak self] in self?.typeAheadScreenChanged() }
+        engine.programStatusReader.onReport = { [weak self] body in self?.programStatus.receive(body) }
     }
 
     /// Explicit terminal-close authority releases the renderer and its complete
@@ -1392,11 +1429,7 @@ private final class SwiftTermFindTracker {
     private static func text(rows: ClosedRange<Int>, in terminal: Terminal) -> String {
         let top = terminal.buffer.totalLinesTrimmed
         return rows.compactMap { row in
-            terminal.getScrollInvariantLine(row: top + row)?.translateToString(
-                trimRight: true,
-                skipNullCellsFollowingWide: true,
-                characterProvider: { terminal.getCharacter(for: $0) }
-            )
+            terminal.getScrollInvariantLine(row: top + row).map { SwiftTermBufferText.text(of: $0, in: terminal) }
         }.joined()
     }
 }
@@ -1414,9 +1447,25 @@ enum SwiftTermBufferText {
         let top = terminal.buffer.totalLinesTrimmed + terminal.getTopVisibleRow()
         return (0..<max(0, terminal.rows)).map { row in
             let line = terminal.getScrollInvariantLine(row: top + row)
-            return SwiftTermScreenRow(line?.translateToString(trimRight: true) ?? "",
-                                      continuesAbove: line?.isWrapped ?? false)
+            return SwiftTermScreenRow(line.map(cellText(of:)) ?? "", continuesAbove: line?.isWrapped ?? false)
         }
+    }
+
+    /// A row's text as it shows: each character once (a wide one's second cell is part of it), and a cell nothing was
+    /// written to as the blank it shows as. SwiftTerm gives such a cell as NUL, and programs leave them between words
+    /// by moving the cursor over their spaces: Claude Code's classic renderer (2.1.332, `"tui": "default"`) draws its
+    /// footer as `⏵⏵ CSI 6G auto CSI 11G mode …`, so its "esc to interrupt" read as `esc\0to\0interrupt`, its tab
+    /// never pulsed while it worked and `glass wait` never saw it work (the owner, 2026-11-28: "not pulsating while
+    /// working"). The prompt tracker reads cells the same way (`TerminalPromptTracker.cellText`).
+    static func text(of line: BufferLine, in terminal: Terminal) -> String {
+        line.translateToString(trimRight: true, skipNullCellsFollowingWide: true,
+                               characterProvider: { terminal.getCharacter(for: $0) })
+            .replacingOccurrences(of: "\u{0}", with: " ")
+    }
+
+    /// The same, one character a cell (a wide one's second cell a blank), for text placed by its columns.
+    static func cellText(of line: BufferLine) -> String {
+        line.translateToString(trimRight: true).replacingOccurrences(of: "\u{0}", with: " ")
     }
 
     /// What the live screen says, for whether output did anything (2026-11-22): which screen it is, how far its text
@@ -1440,6 +1489,14 @@ enum SwiftTermBufferText {
             }
         }
         return hasher.finalize()
+    }
+
+    /// The live screen's rows as text, top to bottom, wherever the view is scrolled to: what a program shows now.
+    static func liveRows(of terminal: Terminal) -> [String] {
+        let top = terminal.scrollInvariantCursorRow - terminal.getCursorLocation().y
+        return (0..<max(0, terminal.rows)).map { row in
+            terminal.getScrollInvariantLine(row: top + row).map { text(of: $0, in: terminal) } ?? ""
+        }
     }
 
     /// One cell at the view's font, in points: its grid's frame over its grid; nil before it is measured.
@@ -1471,7 +1528,7 @@ enum SwiftTermBufferText {
         var lines: [String] = []
         var row = last
         while row >= top, lines.count < count {
-            if let text = terminal.getScrollInvariantLine(row: row)?.translateToString(trimRight: true),
+            if let text = terminal.getScrollInvariantLine(row: row).map({ text(of: $0, in: terminal) }),
                !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 lines.append(text)
             }
@@ -1883,6 +1940,8 @@ private protocol TerminalEngine: AnyObject {
     func screenRows() -> [SwiftTermScreenRow]
     /// What the live screen says, for whether output did anything (`SwiftTermBufferText.activityFingerprint`).
     func activityFingerprint() -> Int
+    /// The live screen's rows as text, top to bottom (agent tabs, phase 1e: `TerminalScreenRules`).
+    func liveScreenRows() -> [String]
     var screenCellSize: CGSize? { get }
     func find(_ term: String, towardOlder: Bool) -> SwiftTermFindResult
     func clearSearch()
@@ -1906,6 +1965,8 @@ private protocol TerminalEngine: AnyObject {
     /// Type-ahead (D102): the shell's prompt, followed as output is read. Made with the terminal, before
     /// any output, so the first prompt's marks are seen.
     var promptTracker: TerminalPromptTracker { get }
+    /// Agent tabs (phase 1): what the program says it is doing (OSC 7501), heard as output is read.
+    var programStatusReader: TerminalProgramStatusReader { get }
     /// After each chunk of output has been read.
     var onOutputRead: (() -> Void)? { get set }
     /// The grey text after the cursor; nil hides it.
@@ -2653,9 +2714,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        #if os(visionOS)
         installHoldToSelect()
-        #endif
         onWindowAttachmentChanged?()
         watchKeyWindow()
     }
@@ -2687,6 +2746,9 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
             where !before.contains(ObjectIdentifier(pan)) && pan.delegate == nil {
             pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
         }
+        // That drag waits for a hold, as scrolling does (`pansWaitForTheHold`).
+        pansWaitForTheHold()
+        watchRecognizers()
     }
     #endif
 
@@ -2746,13 +2808,13 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         allowMouseReporting = !selection.active
         #if os(visionOS)
         repaintsWhole = true
+        #endif
         // Output takes the selection away and `SwiftTermSelectionKeeper` gives it back: only what
         // happens outside that is worth a line.
         if !isFeeding, selection.active != noted {
             noted = selection.active
             note("selection \(selection.active ? "made" : "cleared")")
         }
-        #endif
         #if DEBUG
         // For `GlassTerminalSelectionUITests`, which cannot see the highlight.
         if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
@@ -2762,19 +2824,19 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         #endif
     }
 
-    #if os(visionOS)
     /// Set by the engine while it feeds output in, around `SwiftTermSelectionKeeper`.
     var isFeeding = false
     /// The selection as last written to the diagnostics.
     private var noted = false
 
-    /// A selection that output took away for good (its text changed, or the other screen showed).
+    /// A selection that output took away for good (its text changed, or the other screen showed):
+    /// its menu goes with it, as its Copy would copy nothing.
     func noteFeedDropped(_ kept: Bool) {
         guard kept, !selection.active else { return }
         noted = false
+        selectionMenu.dismissMenu()
         note("selection cleared by output \(state)")
     }
-    #endif
 
     /// The height of one row, or 0 before the font is measured.
     var rowHeight: CGFloat {
@@ -2793,24 +2855,6 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     }
 
     #if os(visionOS)
-    /// **Pinch and hold, then drag, selects** — the way visionOS selects text (the owner on the
-    /// headset, 2026-10-13: "the pinch drag select method doesn't work … I can triple click and get
-    /// a whole line but I can't adjust it after"). SwiftTerm's long press only opened a menu, a
-    /// pinch-drag scrolls, and a drag after a triple tap went to the scrolling too. Held, the
-    /// selection starts at the character looked at — or, held on either end of the selection there
-    /// is, moves that end; dragging while held extends it; letting go offers Copy. A plain
-    /// pinch-drag still scrolls, and a double or triple tap still selects a word or a line.
-    ///
-    /// **A hand is not still** (the owner, 2026-10-15: "I have to triple pinch or click with the
-    /// trackpad to get it to select at all"). With UIKit's 10 points of allowed movement, a hold
-    /// whose hand drifted became a scroll; the scrolling waits for the hold to fail — a drag that
-    /// moves at once still scrolls. Still no hold on his headset that evening ("text selection in
-    /// vision pro is still not working"; not one in the log): it allows 60 points and counts at
-    /// 0.4 s now, and the log says how long and how far each gesture went before it began.
-    ///
-    /// **As Apple's text does** (Apple Vision Pro User Guide: pinch and hold text and "the word you
-    /// tap is highlighted"; pinch and drag either end of a selection to change it): a hold selects
-    /// the word it lands on, and dragging while held grows the selection by words.
     /// A printed path's file over the terminal (`VisionTerminalPathPreviewer`, 2026-10-22).
     lazy var pathPreviewer = VisionTerminalPathPreviewer(view: self) { [weak self] in self?.hostModel() }
 
@@ -2834,19 +2878,48 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         }
     }
 
-    /// Where the held link's menu stands, for its Quick Look.
-    private var heldLinkPoint: CGPoint = .zero
-
     /// Space with the pointer resting on a path, under Mouseover + Space: the preview, not a space.
     /// A key command offered only then (`keyCommands`): SwiftTerm's own presses can't be overridden.
     @objc fileprivate func previewSpacePressed() {
         _ = pathPreviewer.spacePressed()
     }
+    #endif
 
+    /// Where the held link's menu stands, for its Quick Look.
+    private var heldLinkPoint: CGPoint = .zero
+
+    /// **Pinch and hold, then drag, selects** — the way visionOS selects text (the owner on the
+    /// headset, 2026-10-13: "the pinch drag select method doesn't work … I can triple click and get
+    /// a whole line but I can't adjust it after"). SwiftTerm's long press only opened a menu, a
+    /// pinch-drag scrolls, and a drag after a triple tap went to the scrolling too. Held, the
+    /// selection starts at the character looked at — or, held on either end of the selection there
+    /// is, moves that end; dragging while held extends it; letting go offers Copy. A plain
+    /// pinch-drag still scrolls, and a double or triple tap still selects a word or a line.
+    ///
+    /// **A hand is not still** (the owner, 2026-10-15: "I have to triple pinch or click with the
+    /// trackpad to get it to select at all"). With UIKit's 10 points of allowed movement, a hold
+    /// whose hand drifted became a scroll; the scrolling waits for the hold to fail — a drag that
+    /// moves at once still scrolls. Still no hold on his headset that evening ("text selection in
+    /// vision pro is still not working"; not one in the log): it allows 60 points and counts at
+    /// 0.4 s now, and the log says how long and how far each gesture went before it began.
+    ///
+    /// **As Apple's text does** (Apple Vision Pro User Guide: pinch and hold text and "the word you
+    /// tap is highlighted"; pinch and drag either end of a selection to change it): a hold selects
+    /// the word it lands on, and dragging while held grows the selection by words.
+    ///
+    /// **Touch and hold, on an iPhone or iPad, the same** (the owner, 2026-11-29: "Touch to copy is
+    /// super finicky on iOS... Sometimes when they do it shows paste, not copy!"). There it was
+    /// still SwiftTerm's: 0.7 s, and then a menu of Select, Select All and Paste with nothing
+    /// selected, so no Copy; and a double tap went to a program that has the mouse (tmux, Claude
+    /// Code full screen) as two clicks. A finger is steadier than a hand in the air: UIKit's half
+    /// second and 10 points, so a swipe still scrolls at once. The keyboard stays as it was
+    /// (`holdToSelectChanged`).
     private lazy var holdToSelect: UILongPressGestureRecognizer = {
         let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(holdToSelectChanged(_:)))
+        #if os(visionOS)
         recognizer.minimumPressDuration = 0.4
         recognizer.allowableMovement = 60
+        #endif
         return recognizer
     }()
 
@@ -2861,6 +2934,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         return recognizer
     }()
 
+    #if os(visionOS)
     /// **A trackpad selects as a Mac's does** (the owner, 2026-10-16: "The mouse interactions
     /// (trackpad) should work the same way"): a click and drag selects; scrolling is the trackpad's
     /// two-finger scroll, which arrives as scroll events, not touches. Only the pointer's touches
@@ -2878,6 +2952,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         recognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
         return recognizer
     }()
+    #endif
 
     /// Where and when the last touch went down, and its kind: each gesture's line in the log says
     /// how long and how far it had gone when it began.
@@ -2898,11 +2973,12 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         return String(format: "after=%.2fs moved=%.0fpt type=%d", after, moved, touchDown.type)
     }
 
-    /// A double pinch selects the word, a triple the line, and Copy is offered — always here, on
-    /// the terminal's own selection. SwiftTerm's sent both to a program that had the mouse (tmux
-    /// with `mouse on`, whose double-click copies into tmux's own buffer and clears at once, so
-    /// nothing seemed to happen), and its Copy menu (`UIMenuController`) never shows on visionOS.
-    /// A single pinch is still the program's when it has the mouse.
+    /// A double pinch (on an iPhone or iPad, a double tap) selects the word, a triple the line, and
+    /// Copy is offered — always here, on the terminal's own selection. SwiftTerm's sent both to a
+    /// program that had the mouse (tmux with `mouse on`, whose double-click copies into tmux's own
+    /// buffer and clears at once, so nothing seemed to happen), and its Copy menu
+    /// (`UIMenuController`) never shows on visionOS. A single pinch or tap is still the program's
+    /// when it has the mouse.
     private lazy var doublePinch: UITapGestureRecognizer = {
         let recognizer = UITapGestureRecognizer(target: self, action: #selector(doublePinched(_:)))
         recognizer.numberOfTapsRequired = 2
@@ -2916,7 +2992,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     }()
 
     /// The Copy menu, and a held link's actions: `UIMenuController`, which SwiftTerm uses, is
-    /// deprecated on visionOS since 1.0.
+    /// deprecated on visionOS since 1.0 and on iOS since 16.
     private lazy var selectionMenu = UIEditMenuInteraction(delegate: self)
 
     /// Where the hold began, and the link there, if any: a hold that lets go without moving on a
@@ -2929,7 +3005,8 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         addInteraction(selectionMenu)
         // SwiftTerm's own long press (`setupGestures`, 0.7 s) shows a menu and would answer the
         // same hold; its double and triple taps are ours now. Its single tap is left, waiting for
-        // ours to fail as it waited for its own.
+        // ours to fail as it waited for its own. On an iPad a trackpad's double click selects here
+        // too, as on the headset, rather than going to a program that has the mouse.
         for recognizer in gestureRecognizers ?? [] {
             if recognizer is UILongPressGestureRecognizer {
                 recognizer.isEnabled = false
@@ -2941,9 +3018,11 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         addGestureRecognizer(doublePinch)
         addGestureRecognizer(triplePinch)
         addGestureRecognizer(endDrag)
+        #if os(visionOS)
         addGestureRecognizer(pointerHover)
         addGestureRecognizer(pointerDrag)
         addGestureRecognizer(secondaryClick)
+        #endif
         doublePinch.require(toFail: triplePinch)
         for recognizer in gestureRecognizers ?? [] {
             if let tap = recognizer as? UITapGestureRecognizer, tap.numberOfTapsRequired == 1, tap.isEnabled {
@@ -2960,15 +3039,20 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     /// and cleared on letting go. Asking again of a pan already waiting changes nothing.
     private func pansWaitForTheHold() {
         guard holdToSelect.view != nil else { return }
-        for case let pan as UIPanGestureRecognizer in gestureRecognizers ?? [] where pan !== endDrag && pan !== pointerDrag {
+        for case let pan as UIPanGestureRecognizer in gestureRecognizers ?? [] where pan !== endDrag {
+            #if os(visionOS)
+            guard pan !== pointerDrag else { continue }
+            #endif
             pan.require(toFail: holdToSelect)
             // A drag from an end of the selection moves that end rather than scrolling.
             pan.require(toFail: endDrag)
+            #if os(visionOS)
             // A trackpad's click and drag selects; its two-finger scroll still scrolls, as scroll
             // events these pans take whatever their touches.
             pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue),
                                      NSNumber(value: UITouch.TouchType.indirect.rawValue),
                                      NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+            #endif
         }
     }
 
@@ -2982,7 +3066,22 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
             }
             return near
         }
+        #if os(visionOS)
         if gestureRecognizer === pointerDrag { return true }
+        #else
+        // With the keyboard down, SwiftTerm's tap brings it up and leaves the selection standing
+        // (`iOSTerminalView.singleTap`): the tap clears it instead, as it does with the keyboard up.
+        // SwiftTerm's own tap only: UIKit asks here of taps on the views around it too, and a first
+        // run cleared the selection on one of those, so SwiftTerm's, half a second later, found
+        // none and brought the keyboard up (the simulator's log, 2026-11-29).
+        if selection.active, !isFirstResponder, let tap = gestureRecognizer as? UITapGestureRecognizer,
+           tap.view === self, tap.numberOfTapsRequired == 1 {
+            selection.selectNone()
+            selectionMenu.dismissMenu()
+            note("tap cleared the selection \(state)")
+            return false
+        }
+        #endif
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 
@@ -3021,6 +3120,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         }
     }
 
+    #if os(visionOS)
     @objc private func pointerDragged(_ pan: UIPanGestureRecognizer) {
         guard let cell = bufferCell(at: pan.location(in: self)) else { return }
         switch pan.state {
@@ -3073,22 +3173,54 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         watchRecognizers()
         note("mouse mode \(source.mouseMode)")
     }
+    #endif
 
     @objc private func doublePinched(_ gesture: UITapGestureRecognizer) {
         guard gesture.state == .ended, let cell = bufferCell(at: gesture.location(in: self)) else { return }
-        _ = becomeFirstResponder()
+        takeTheKeysForTheHeadset()
         selection.selectWordOrExpression(at: cell, in: getTerminal().buffer)
         selection.selectionMode = .character
-        note("double pinch row=\(cell.row) col=\(cell.col) \(state)")
-        showCopyMenu()
+        note("double \(Self.press) row=\(cell.row) col=\(cell.col) \(state)")
+        showCopyMenuUnlessBlank()
     }
 
     @objc private func triplePinched(_ gesture: UITapGestureRecognizer) {
         guard gesture.state == .ended, let cell = bufferCell(at: gesture.location(in: self)) else { return }
-        _ = becomeFirstResponder()
+        takeTheKeysForTheHeadset()
         selection.select(row: cell.row)
-        note("triple pinch row=\(cell.row) col=\(cell.col) \(state)")
+        note("triple \(Self.press) row=\(cell.row) col=\(cell.col) \(state)")
+        showCopyMenuUnlessBlank()
+    }
+
+    /// Whether the selection holds no text: blank cells, or only spaces.
+    private var selectsNothing: Bool {
+        !selection.active || selection.getSelectedText().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// A double or triple tap where there is no text selects nothing: no blank highlight, and no
+    /// Copy of nothing.
+    private func showCopyMenuUnlessBlank() {
+        guard !selectsNothing else {
+            selection.selectNone()
+            return
+        }
         showCopyMenu()
+    }
+
+    /// A pinch, or on an iPhone or iPad a tap, in the log's lines.
+    #if os(visionOS)
+    private static let press = "pinch"
+    #else
+    private static let press = "tap"
+    #endif
+
+    /// Selecting takes the keys on Vision Pro, as it always has. On an iPhone or iPad the keyboard
+    /// stays as it was: brought up, it shrinks the terminal, the program redraws at the new size,
+    /// and the selection went with the text it was over before Copy could be tapped.
+    private func takeTheKeysForTheHeadset() {
+        #if os(visionOS)
+        _ = becomeFirstResponder()
+        #endif
     }
 
     /// **What a hand did, kept where it can be read** (the owner, 2026-10-15: "selecting text is
@@ -3098,7 +3230,9 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     /// can't be collected. Places and states only, never the text.
     private func note(_ message: String) {
         os.Logger(subsystem: "sh.glas", category: "terminal-selection").notice("\(message, privacy: .public)")
+        #if os(visionOS)
         TerminalSelectionDiagnostics.record?(message)
+        #endif
     }
 
     /// The terminal's state beside each line: the screen, whether a program has the mouse, the
@@ -3118,10 +3252,12 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     private let watched = NSHashTable<UIGestureRecognizer>.weakObjects()
 
     private func watchRecognizers() {
+        var ours: [UIGestureRecognizer] = [holdToSelect, doublePinch, triplePinch, endDrag]
+        #if os(visionOS)
+        ours += [pointerDrag, secondaryClick]
+        #endif
         for recognizer in gestureRecognizers ?? [] where !watched.contains(recognizer)
-            && recognizer !== holdToSelect && recognizer !== doublePinch && recognizer !== triplePinch
-            && recognizer !== endDrag && recognizer !== pointerDrag && recognizer !== secondaryClick
-            && !(recognizer is UIHoverGestureRecognizer) {
+            && !ours.contains(where: { $0 === recognizer }) && !(recognizer is UIHoverGestureRecognizer) {
             watched.add(recognizer)
             recognizer.addTarget(self, action: #selector(watchedRecognizerChanged(_:)))
         }
@@ -3144,6 +3280,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         note("\(kind) \(Self.name(of: recognizer.state)) at=\(cell)\(since) \(state)")
     }
 
+    #if os(visionOS)
     /// Where a flick's coast left the view, at the first move after it (2026-11-08: "it jumps"): the
     /// scroll's `ended` is the hand letting go, and the coast goes on after it.
     private var coasting = false
@@ -3158,6 +3295,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
             }
         }
     }
+    #endif
 
     private static func name(of state: UIGestureRecognizer.State) -> String {
         switch state {
@@ -3189,7 +3327,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         switch gesture.state {
         case .began:
             note("hold began row=\(cell.row) col=\(cell.col) \(sinceTouchDown(gesture.location(in: self))) \(state)")
-            _ = becomeFirstResponder()
+            takeTheKeysForTheHeadset()
             selectionMenu.dismissMenu()
             heldLink = nil
             holdBegan = cell
@@ -3212,6 +3350,12 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
             if let began = holdBegan, began.col == cell.col, began.row == cell.row, let link {
                 selection.selectNone()
                 heldLink = link
+                presentMenu(at: cell)
+            } else if selectsNothing {
+                // Held where there is no text: nothing to copy, so Paste, as Apple's text offers on
+                // empty space. It selected the blank cells and offered a Copy of nothing, which would
+                // have emptied the clipboard (the iPad simulator, 2026-11-29).
+                selection.selectNone()
                 presentMenu(at: cell)
             } else {
                 showCopyMenu()
@@ -3262,7 +3406,6 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         selectionMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil,
                                                                     sourcePoint: CGPoint(x: region.midX, y: region.minY)))
     }
-    #endif
 
     /// A picture or file copied goes up to the machine, as one dropped does, and its path is typed
     /// (the owner, 2026-10-25, on Vision Pro: "I tried to paste an image but it didn't paste"). This
@@ -3276,13 +3419,18 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         onPasteRequest?(text, getTerminal().bracketedPasteMode)
     }
 
-    #if os(visionOS)
     /// Fills a held link's menu with its actions, as the Mac's right-click does; else the system's
     /// own (Copy, for a selection).
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let heldLink else { return UIMenu(children: suggestedActions) }
+        guard let heldLink else {
+            // With nothing selected SwiftTerm also offers Select, which selects where its own long
+            // press last opened its menu: nowhere, as the hold is ours.
+            if selection.active { return UIMenu(children: suggestedActions) }
+            return UIMenu(children: Self.removing(#selector(UIResponderStandardEditActions.select(_:)), from: suggestedActions))
+        }
         var elements = TerminalLinkLookup.menuElements(for: heldLink, model: hostModel())
+        #if os(visionOS)
         // Quick Look first on a path, as on the Mac (2026-10-22): the file, over the terminal.
         if case .path = heldLink {
             let model = hostModel()
@@ -3295,9 +3443,18 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
                 Task { await self?.pathPreviewer.show(path: path, at: point, explicit: true) }
             }, at: 0)
         }
+        #endif
         return UIMenu(children: elements)
     }
-    #endif
+
+    /// `elements` without the command for `action`, in whatever group the system put it.
+    private static func removing(_ action: Selector, from elements: [UIMenuElement]) -> [UIMenuElement] {
+        elements.compactMap { element in
+            if let command = element as? UICommand, command.action == action { return nil }
+            if let menu = element as? UIMenu { return menu.replacingChildren(removing(action, from: menu.children)) }
+            return element
+        }
+    }
 
     override var keyCommands: [UIKeyCommand]? {
         var commands = super.keyCommands ?? []
@@ -3763,6 +3920,7 @@ private final class SwiftTermEngine: TerminalEngine {
     private(set) var rendererDiagnostics = SwiftTermRendererDiagnostics.awaitingWindow
     private(set) var performanceDiagnostics = SwiftTermPerformanceDiagnostics()
     let promptTracker: TerminalPromptTracker
+    let programStatusReader: TerminalProgramStatusReader
     var onOutputRead: (() -> Void)?
 
     init(
@@ -3812,6 +3970,7 @@ private final class SwiftTermEngine: TerminalEngine {
         self.onRendererDiagnostics = onRendererDiagnostics
         self.onOSC52Decision = onOSC52Decision
         self.promptTracker = TerminalPromptTracker(terminal: terminalView.getTerminal())
+        self.programStatusReader = TerminalProgramStatusReader(terminal: terminalView.getTerminal())
         terminalView.onWindowAttachmentChanged = { [weak self] in
             self?.activateRendererIfAttached()
         }
@@ -3959,19 +4118,15 @@ private final class SwiftTermEngine: TerminalEngine {
     func receive(_ data: Data) {
         let start = performanceClock.now
         let kept = SwiftTermSelectionKeeper.take(from: terminalView)
-        #if os(visionOS)
         terminalView.isFeeding = true
-        #endif
         isFeedingOutput = true
         terminalView.feed(byteArray: clearBlacks.filter(ArraySlice(data)))
         isFeedingOutput = false
         // Find's hit first: it knows where its own selection went. Any other selection after.
         reapplyFindHit()
         SwiftTermSelectionKeeper.restore(kept, in: terminalView)
-        #if os(visionOS)
         terminalView.isFeeding = false
         terminalView.noteFeedDropped(kept != nil)
-        #endif
         performanceDiagnostics.recordFeed(
             byteCount: data.count,
             duration: start.duration(to: performanceClock.now)
@@ -4042,6 +4197,10 @@ private final class SwiftTermEngine: TerminalEngine {
         SwiftTermBufferText.activityFingerprint(of: terminalView.getTerminal())
     }
 
+    func liveScreenRows() -> [String] {
+        SwiftTermBufferText.liveRows(of: terminalView.getTerminal())
+    }
+
     var screenCellSize: CGSize? { SwiftTermBufferText.cellSize(of: terminalView) }
 
     private let findTracker = SwiftTermFindTracker()
@@ -4071,11 +4230,7 @@ private final class SwiftTermEngine: TerminalEngine {
 
         for row in firstRow..<terminal.rows where remainingCharacters > 0 {
             guard let line = terminal.getLine(row: row) else { continue }
-            let text = line.translateToString(
-                trimRight: true,
-                skipNullCellsFollowingWide: true,
-                characterProvider: { terminal.getCharacter(for: $0) }
-            )
+            let text = SwiftTermBufferText.text(of: line, in: terminal)
             guard !text.isEmpty else { continue }
             let boundedText = String(text.prefix(remainingCharacters))
             visibleLines.append(boundedText)
@@ -4687,6 +4842,8 @@ private protocol TerminalEngine: AnyObject {
     func screenRows() -> [SwiftTermScreenRow]
     /// What the live screen says, for whether output did anything (`SwiftTermBufferText.activityFingerprint`).
     func activityFingerprint() -> Int
+    /// The live screen's rows as text, top to bottom (agent tabs, phase 1e: `TerminalScreenRules`).
+    func liveScreenRows() -> [String]
     var screenCellSize: CGSize? { get }
     func find(_ term: String, towardOlder: Bool) -> SwiftTermFindResult
     func clearSearch()
@@ -4709,6 +4866,8 @@ private protocol TerminalEngine: AnyObject {
     /// Type-ahead (D102): the shell's prompt, followed as output is read. Made with the terminal, before
     /// any output, so the first prompt's marks are seen.
     var promptTracker: TerminalPromptTracker { get }
+    /// Agent tabs (phase 1): what the program says it is doing (OSC 7501), heard as output is read.
+    var programStatusReader: TerminalProgramStatusReader { get }
     /// After each chunk of output has been read.
     var onOutputRead: (() -> Void)? { get set }
     /// The grey text after the cursor; nil hides it.
@@ -4920,6 +5079,7 @@ private final class MacSwiftTermEngine: TerminalEngine {
     private var scrollWatcher: MacAlternateScreenScrollWatcher?
     private var pathPreviewer: MacTerminalPathPreviewer?
     let promptTracker: TerminalPromptTracker
+    let programStatusReader: TerminalProgramStatusReader
     var onOutputRead: (() -> Void)?
 
     init(
@@ -4934,6 +5094,7 @@ private final class MacSwiftTermEngine: TerminalEngine {
     ) {
         terminalView = ReviewingMacTerminalView(frame: .zero)
         promptTracker = TerminalPromptTracker(terminal: terminalView.getTerminal())
+        programStatusReader = TerminalProgramStatusReader(terminal: terminalView.getTerminal())
         scrollWatcher = MacAlternateScreenScrollWatcher(view: terminalView, handler: alternateScreenScroll)
         terminalView.fullHistoryProvider = fullHistory
         terminalView.hostModelProvider = hostModel
@@ -5072,6 +5233,10 @@ private final class MacSwiftTermEngine: TerminalEngine {
 
     func activityFingerprint() -> Int {
         SwiftTermBufferText.activityFingerprint(of: terminalView.getTerminal())
+    }
+
+    func liveScreenRows() -> [String] {
+        SwiftTermBufferText.liveRows(of: terminalView.getTerminal())
     }
 
     var screenCellSize: CGSize? { SwiftTermBufferText.cellSize(of: terminalView) }
@@ -6002,6 +6167,7 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
     private var scrollWatcher: MacAlternateScreenScrollWatcher?
     private var pathPreviewer: MacTerminalPathPreviewer?
     let promptTracker: TerminalPromptTracker
+    let programStatusReader: TerminalProgramStatusReader
     var onOutputRead: (() -> Void)?
 
     init(
@@ -6039,6 +6205,7 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
         self.onRendererDiagnostics = onRendererDiagnostics
         self.onOSC52Decision = onOSC52Decision
         self.promptTracker = TerminalPromptTracker(terminal: terminalView.getTerminal())
+        self.programStatusReader = TerminalProgramStatusReader(terminal: terminalView.getTerminal())
 
         delegateProxy.terminalView = terminalView
         delegateProxy.engine = self
@@ -6304,6 +6471,9 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
         let bytes: ArraySlice<UInt8> = terminalView.isFeeding ? incoming
             : ArraySlice(delegateProxy.hostModel?.typeAheadOutgoing(Array(incoming)) ?? Array(incoming))
         recordInput(byteCount: bytes.count)
+        // Someone typed: not an answer to the program's query, sent while its output is read, nor a focus or mouse
+        // report the terminal sends by itself (`TerminalTypedInput`).
+        if !terminalView.isFeeding, TerminalTypedInput.isTyped(bytes) { delegateProxy.hostModel?.onUserInput?() }
         emitBounded(Data(bytes), to: onInputData)
         claimTmuxWindow()
         if let actions = terminalView.tmuxControl?.input(Data(bytes)) {
@@ -6549,6 +6719,10 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
 
     func activityFingerprint() -> Int {
         SwiftTermBufferText.activityFingerprint(of: terminalView.getTerminal())
+    }
+
+    func liveScreenRows() -> [String] {
+        SwiftTermBufferText.liveRows(of: terminalView.getTerminal())
     }
 
     var screenCellSize: CGSize? { SwiftTermBufferText.cellSize(of: terminalView) }

@@ -168,6 +168,58 @@ struct MacBellBadgeTests {
         }
     }
 
+    /// Agent tabs (phase 1): an agent that begins waiting for the user while its tab is out of sight is said as an unseen
+    /// bell is — the Dock count, and with notifications chosen, "… needs you" with what it waits for — until it is seen
+    /// or stops waiting.
+    @Test("an agent waiting out of sight: counted on the Dock, notified, taken back when seen or done waiting")
+    func agentWaiting() async throws {
+        try await withDefaults { defaults in
+            let setting = MacBellOutOfSightSetting(defaults: defaults)
+            setting.choice = .both
+            let window = window(defaults, tabs: 2)
+            let shown = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
+                                 backing: .buffered, defer: false)
+            shown.isReleasedWhenClosed = false
+            MacWorkspacePreviewRegistry.shared.register(window, window: shown)
+            let saved = (MacBellNotifications.post, MacBellNotifications.remove, TerminalBellNotice.onUnseen,
+                         TerminalBellNotice.onSeen, TerminalProgramStatus.onNeedsYouUnseen,
+                         TerminalProgramStatus.onNeedsYouSeen)
+            defer {
+                MacWorkspacePreviewRegistry.shared.remove(window.windowID)
+                (MacBellNotifications.post, MacBellNotifications.remove, TerminalBellNotice.onUnseen,
+                 TerminalBellNotice.onSeen, TerminalProgramStatus.onNeedsYouUnseen,
+                 TerminalProgramStatus.onNeedsYouSeen) = saved
+            }
+            var posts: [(title: String, body: String, identifier: String)] = []
+            var removed: [String] = []
+            MacBellNotifications.post = { title, body, identifier, _ in posts.append((title, body, identifier)) }
+            MacBellNotifications.remove = { removed += $0 }
+            MacBellNotifications.start(registry: .shared, setting: setting)
+
+            let tab = window.tabs[1]
+            let pane = try #require(tab.focusedPaneID)
+            let status = try #require(tab.localRuntime(for: pane)).model.programStatus
+            let message = Data("Permission needs input".utf8).base64EncodedString()
+            status.receive(Array("state=working:app=codex".utf8))
+            status.receive(Array("state=blocked:app=codex:kind=permission:msg=\(message)".utf8))
+            #expect(MacBellBadge.unseen(in: [window]) == 1)
+            #expect(posts.count == 1)
+            #expect(posts.first?.title.hasSuffix(" needs you") == true, "\(posts.first?.title ?? "")")
+            #expect(posts.first?.body == "Permission needs input")
+            #expect(posts.first?.identifier == "terminal-needs-you-\(pane.uuidString)")
+
+            status.receive(Array("state=working:app=codex".utf8))
+            #expect(MacBellBadge.unseen(in: [window]) == 0 && removed == ["terminal-needs-you-\(pane.uuidString)"],
+                    "answered elsewhere (another device): no longer waiting")
+            status.receive(Array("state=blocked:app=codex:kind=permission".utf8))
+            #expect(posts.count == 2)
+            tab.setInSight(true)
+            #expect(MacBellBadge.unseen(in: [window]) == 0 && removed.count == 2, "seen: taken back")
+            tab.setInSight(false)
+            #expect(MacBellBadge.unseen(in: [window]) == 0 && posts.count == 2, "a wait already seen isn't said again")
+        }
+    }
+
     @Test("the badge: the number, or none at all")
     func label() {
         #expect(MacBellBadge.badgeLabel(0) == nil)

@@ -498,6 +498,10 @@ class TerminalSession: Identifiable, Hashable {
     /// the record of the last run, or its first read after attaching. With the name, which session it is — a later
     /// one by the same name, after the machine restarted, is not this terminal's (the owner, 2026-11-19).
     var tmuxSessionCreated: Int?
+    /// Agent tabs: the session whose agent opened this one's tab, as its machine's listing says
+    /// (`TerminalTmux.driverOption`, `TerminalWorkerFollower`): a sidebar draws it under that one's terminal when its
+    /// window holds it (2026-11-28).
+    var tmuxDriver: TerminalTmux.Lead?
     /// Which tab of the shared layout this terminal is (2026-11-22): kept across relaunches with its workgroup's record,
     /// so it stays the same tab on every device. `id` is made new each launch.
     @ObservationIgnored var layoutTabID = UUID()
@@ -568,7 +572,14 @@ class TerminalSession: Identifiable, Hashable {
 
     /// What its tmux session says about itself, last read: the name a tab gave it, its active
     /// pane's title and folder, and the repository and branch there.
-    private(set) var tmuxPane: TerminalTmux.PaneState?
+    private(set) var tmuxPane: TerminalTmux.PaneState? {
+        // Agent tabs (phase 1e): the agent in front, told to the terminal, which reads its screen when it reports
+        // nothing of itself (Claude Code, Antigravity in tmux) — on every device.
+        didSet {
+            let rules = GlassTerminalCapability.agent(of: self)?.screenRules
+            if terminalHostModel.screenRules != rules { terminalHostModel.screenRules = rules }
+        }
+    }
     #if DEBUG
     /// Screenshots and UI tests: a program's title, as a read of its tmux session brings it.
     func demoPaneTitle(_ title: String) { tmuxPane = TerminalTmux.PaneState(title: title) }

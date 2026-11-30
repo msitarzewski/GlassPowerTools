@@ -32,7 +32,7 @@ Press ⇧⌘P, or choose **Glass Power Tools** ▸ **Command Palette…**, from 
 - **Open Project:** each editor project, and **Open Folder:** each folder in **Favorites**, opened as **Favorites** opens them.
 - **Open Query:** each saved database query, opened in a new SQL tab. It is not run.
 - **Attach:** each tmux session running on your machines that no window here shows, opened as **Active** opens it.
-- The terminal's commands, whatever window is in front: **New Connection** (the terminal's own **Add Server** form, for a machine reached over SSH), **Open Local Terminal**, **Open Basic Local Terminal**, **Workgroups**, **Tailscale Devices** (once Tailscale is set up), **Open Files on alpha** for each machine, **Connect to alpha without tmux** for each machine that keeps its terminals in tmux, and **Open** followed by each Workgroup's name.
+- The terminal's commands, whatever window is in front: **New Connection** (the terminal's own **Add Server** form, for a machine reached over SSH), **Open Local Terminal**, **Open Basic Local Terminal**, **Workgroups**, **Tailscale**, **Open Files on alpha** for each machine, **Connect to alpha without tmux** for each machine that keeps its terminals in tmux, and **Open** followed by each Workgroup's name.
 - The commands of the window in front, and the menu bar's, with their shortcuts.
 
 A command that needs the library window opens it first when it isn't open. Type `connect:` first to list only the **Connect** entries. Commands you ran recently come first.

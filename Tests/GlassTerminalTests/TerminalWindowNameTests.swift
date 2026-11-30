@@ -55,6 +55,54 @@ struct TerminalWindowNameTests {
         }
     }
 
+    /// Agent tabs (the owner, 2026-11-29, on the iPhone's Active: a lead and two workers under "Terminal on …"; "the
+    /// window title should take the name of the orchestrating tab or the name assigned").
+    @Test("a window holding a lead and its workers goes by the lead's name, unless the window was given one")
+    func lead() throws {
+        let alpha = server("alpha")
+        try withManager([alpha]) { manager in
+            let id = window(on: alpha, in: manager)
+            for _ in 0..<2 {
+                let worker = TerminalSession(server: alpha)
+                manager.registerSession(worker)
+                manager.appendSession(worker, toWorkgroup: id)
+            }
+            let terminals = manager.sessions(inWorkgroup: id)
+            let workgroup = try #require(manager.workgroup(for: id))
+            let lead = TerminalTmux.Lead(name: "glass-1", created: 1_790_000_000)
+            for (index, terminal) in terminals.enumerated() {
+                terminal.tmuxSessionName = "glass-\(index + 1)"
+                terminal.tmuxSessionCreated = 1_790_000_000 + index
+            }
+            terminals[0].rename(to: "Release lead")
+            terminals[1].rename(to: "Worker one")
+            #expect(try title(id, manager) == "alpha", "not yet known as a lead's window")
+
+            terminals[1].tmuxDriver = lead
+            #expect(try title(id, manager) == "alpha", "one worker under it, another terminal beside")
+            terminals[2].tmuxDriver = TerminalTmux.Lead(name: "glass-2", created: 1_790_000_001)
+            #expect(try title(id, manager) == "Release lead", "a worker's worker is under the lead too")
+            #expect(GlassTerminalCapability.windowName(of: workgroup, live: terminals) == "Release lead",
+                    "the sidebar's heading says it too")
+            terminals[2].tmuxDriver = lead
+            #expect(try title(id, manager) == "Release lead")
+
+            terminals[2].tmuxDriver = TerminalTmux.Lead(name: "glass-1", created: 1_700_000_000)
+            #expect(try title(id, manager) == "alpha", "a session by the lead's name made at another time isn't it")
+            terminals[1].tmuxDriver = TerminalTmux.Lead(name: "glass-3", created: 1_790_000_002)
+            terminals[2].tmuxDriver = TerminalTmux.Lead(name: "glass-2", created: 1_790_000_001)
+            #expect(try title(id, manager) == "alpha", "two that name each other aren't under the lead")
+            terminals[1].tmuxDriver = lead
+            terminals[2].tmuxDriver = lead
+
+            manager.renameWorkgroup(id, to: "Builds")
+            #expect(try title(id, manager) == "Builds", "the name given the window wins")
+            manager.renameWorkgroup(id, to: nil)
+            terminals[0].rename(to: nil)
+            #expect(try title(id, manager) == "alpha", "a lead with no name of its own: its machine's")
+        }
+    }
+
     @Test("Move Tab To tells two windows on one machine apart by the names given them")
     func moveTabTo() throws {
         let alpha = server("alpha")

@@ -23,6 +23,29 @@ public enum TerminalProcessTable {
         return group > 0 ? group : nil
     }
 
+    /// A process's parent; nil where it cannot be read (agent tabs, phase 2: who is asking).
+    public static func parent(of process: pid_t) -> pid_t? {
+        guard process > 0 else { return nil }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(process, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        let parent = pid_t(bitPattern: info.pbi_ppid)
+        return parent > 0 ? parent : nil
+    }
+
+    /// A process and its ancestors, nearest first, up to launchd or `limit` steps: the chain a tab's pane is in when
+    /// the process runs in that tab.
+    public static func lineage(of process: pid_t, limit: Int = 64,
+                               parent: (pid_t) -> pid_t? = { TerminalProcessTable.parent(of: $0) }) -> [pid_t] {
+        var chain: [pid_t] = []
+        var current: pid_t? = process
+        while let pid = current, pid > 1, chain.count < limit, !chain.contains(pid) {
+            chain.append(pid)
+            current = parent(pid)
+        }
+        return chain
+    }
+
     /// A process's command line, its arguments joined by spaces; nil where it cannot be read.
     public static func commandLine(of process: pid_t) -> String? {
         arguments(of: process)?.joined(separator: " ")

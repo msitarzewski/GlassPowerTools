@@ -24,19 +24,10 @@ public struct GlassTerminalLibraryToolbar: View {
     public init(runtime: GlassTerminalRuntime) { self.runtime = runtime }
 
     public var body: some View {
-        // Workgroups is not here any more: it is a panel in the library's own sidebar, beside
-        // Collections, which is where glas.sh had it and where it belongs — it spans the fleet
-        // rather than acting on the selected host. A toolbar button opening a second route to the
-        // same surface was the leftover from when it lived in a window of its own.
-        if runtime.tailscaleIsConfigured {
-            Button {
-                runtime.requestShowTailscale()
-            } label: {
-                Label("Tailscale", systemImage: "network")
-            }
-            .help("Tailscale devices")
-            .accessibilityIdentifier("connection-library-tailscale")
-        }
+        // Workgroups and Tailscale are not here any more: they are panels in the library's own
+        // sidebar, which is where glas.sh had them — they span the fleet rather than acting on the
+        // selected host. A toolbar button opening a second route to the same surface was the
+        // leftover from when each lived in a window of its own.
         #if os(macOS)
         Button {
             runtime.requestLocalTerminal()
@@ -98,7 +89,7 @@ enum GlassTerminalCommandCenter {
             openConnections: { openWindow.openConnections() },
             openWorkspace: { openWindow(id: "workspace", value: $0) },
             showWorkgroups: { runtime.showWorkgroups(openWindow: openWindow) },
-            openTailscale: { openWindow(id: "terminal-tailscale") }))
+            openTailscale: { runtime.showTailscale(openWindow: openWindow) }))
     }
 
     static func entries(runtime: GlassTerminalRuntime, windows: Windows) -> [MacCommandCenterEntry] {
@@ -123,11 +114,10 @@ enum GlassTerminalCommandCenter {
                        MacCommandCenterEntry(id: "library.workgroups", title: "Workgroups", detail: "Library") {
                            windows.showWorkgroups()
                        }]
-        if runtime.tailscaleIsConfigured {
-            entries.append(MacCommandCenterEntry(id: "library.tailscale", title: "Tailscale Devices", detail: "Library") {
-                windows.openTailscale()
-            })
-        }
+        // Set up or not: not set up, the panel is where setting up is.
+        entries.append(MacCommandCenterEntry(id: "library.tailscale", title: "Tailscale", detail: "Library") {
+            windows.openTailscale()
+        })
         // By machine: "… alpha", not "… Terminal on alpha" (2026-10-12).
         let titled = GlassTerminalRuntime.distinguished(runtime.sessionManager.serverManager.servers.map { ($0, runtime.machineTitle(of: $0)) })
         for (server, machine) in titled {
@@ -168,8 +158,7 @@ struct TerminalLibraryCommands: Commands {
             Button("Workgroups…") { runtime.showWorkgroups(openWindow: openWindow) }
                 .keyboardShortcut("w", modifiers: [.command, .option])
             #endif
-            Button("Tailscale Devices…") { runtime.requestShowTailscale() }
-                .disabled(!runtime.tailscaleIsConfigured)
+            Button("Tailscale") { runtime.showTailscale(openWindow: openWindow) }
         }
         #if os(macOS)
         // Window ▸ Workgroups, beside Tailscale where the Workgroups window used to list itself;

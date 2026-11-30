@@ -30,6 +30,11 @@ struct TerminalSessionInfo: Identifiable, Equatable {
     var folder: String?
     /// The coding agent, or else the program, in front.
     var running: String?
+    /// What that agent says it is doing (OSC 7501, agent tabs phase 1): "Working", "Needs you: …"; nil when it says
+    /// nothing.
+    var state: String?
+    /// How much of the agent's plan is left, where it writes it on this Mac (Codex's session files, phase 1f).
+    var limits: String?
     /// Clients attached to the session besides this terminal: other devices, or other windows. Nil until asked, or
     /// when it can't be said.
     var otherClients: Int?
@@ -108,7 +113,18 @@ struct TerminalSessionInfoView: View {
     var refresh: (@MainActor () async -> [TerminalSessionInfo])? = nil
     /// A sheet's Done; nil in a popover, which closes by itself.
     var done: (() -> Void)? = nil
+    /// Agent tabs (phase 2): whether an agent in this tab may open and drive tabs; nil where it can't be allowed (agent
+    /// tabs off, an SSH tab, a tab an agent opened). The same switch as the tab menu's Allow Coordination.
+    var coordination: Binding<Bool>? = nil
+    /// Agent tabs: whether an agent in this tab won't find `glass` by its name (the tab began before agent tabs were on),
+    /// asked as the panel appears. Then, while coordination is allowed, the panel gives the command's full path to
+    /// hand it (the owner's pick, 2026-11-28).
+    var beganWithoutCommand: (@MainActor () -> Bool)? = nil
+    /// The command's full path, as shown and as copied.
+    var commandPath: (shown: String, copied: String)? = nil
     @State private var copied: UUID?
+    @State private var withoutCommand = false
+    @State private var copiedPath = false
     /// The machine is being asked who else has the session open: the row says so meanwhile, so the panel doesn't grow
     /// under the pointer when the answer comes.
     @State private var asking = true
@@ -151,6 +167,8 @@ struct TerminalSessionInfoView: View {
                         if let started = info.started() { row("Session started") { Text(started) } }
                         if let folder = info.folder { row("Folder") { Text(folder).textSelection(.enabled) } }
                         if let running = info.running { row("Running") { Text(running) } }
+                        if let state = info.state { row("State") { Text(state) } }
+                        if let limits = info.limits { row("Plan") { Text(limits) } }
                         if let elsewhere = info.openElsewhere {
                             row("Open") { Text(elsewhere) }
                         } else if asking, refresh != nil, info.tmuxSession != nil {
@@ -161,13 +179,52 @@ struct TerminalSessionInfoView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("terminal-info-\(info.id.uuidString)")
             }
+            if let coordination {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+                    row("Coordination") {
+                        Toggle("Allowed", isOn: coordination)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .accessibilityIdentifier("terminal-info-coordination")
+                    }
+                }
+                if coordination.wrappedValue, withoutCommand, let commandPath {
+                    commandNote(commandPath)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task {
+            withoutCommand = beganWithoutCommand?() ?? false
             defer { asking = false }
             guard let refresh else { return }
             infos = await refresh()
         }
+    }
+
+    /// A tab older than agent tabs: its agent can't run glass by name, so here is where it is.
+    private func commandNote(_ path: (shown: String, copied: String)) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("This tab was opened before agent tabs were on, so glass isn't on its PATH. Its agent can run it by its full path:")
+            HStack(spacing: 6) {
+                Text(path.shown).monospaced().textSelection(.enabled)
+                    .accessibilityIdentifier("terminal-info-command-path")
+                Button(copiedPath ? "Copied" : "Copy", systemImage: copiedPath ? "checkmark" : "doc.on.doc") {
+                    TerminalSessionInfo.copy(path.copied)
+                    copiedPath = true
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Copy the command's full path")
+                .accessibilityLabel(copiedPath ? "Copied" : "Copy the glass Command's Path")
+                .accessibilityIdentifier("terminal-info-copy-command")
+            }
+            Text("Or put glass on every tab's PATH in Settings, under Agents.")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder

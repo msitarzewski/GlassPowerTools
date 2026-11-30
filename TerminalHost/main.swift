@@ -8,6 +8,11 @@
 //  Its whole program is `MacTmuxHost`; nothing of the app's is linked.
 //
 
+import Foundation
 import GlassTerminalHost
 
+// Run as `glass` (a link the app keeps in its folder): the agent tabs command (phase 2), not the host.
+if (CommandLine.arguments.first.map { ($0 as NSString).lastPathComponent } == AgentTabs.commandName) {
+    AgentTabs.main()
+}
 MacTmuxHost.main()

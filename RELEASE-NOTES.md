@@ -1,13 +1,13 @@
 # Release notes
 
-The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.650 (24 November 2026): a download from
+The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.665 (29 November 2026): a download from
 [glasspowertools.com](https://glasspowertools.com), signed with a Developer ID, notarized by Apple, and
 updated through Sparkle. iPhone, iPad and Vision Pro builds go to a TestFlight beta by invitation; their
 first App Store release will be 1.0, and the Mac will be 1.0 then too. Builds are numbered 0.4.*n* until
 then. These notes say what the app holds and what changed in each build, and are kept current as the
 work lands. What is verified, and how, is in [memory-bank/progress.md](memory-bank/progress.md).
 
-## What it holds (0.4.650)
+## What it holds (0.4.665)
 
 ### One library of machines
 - Every machine you work on, once, with its services — Terminal, Database, Desktop — and Connect
@@ -22,6 +22,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   Windows lays out every window and tab as cards, grouped by machine, with live pictures.
 - The library, favorites, workgroups and projects sync through iCloud; credentials and trusted host
   keys through iCloud Keychain. Keys made in the Secure Enclave stay on their device.
+- Your Tailscale tailnet's machines, listed in the library under Network ▸ Tailscale and set up there with a
+  read-only OAuth client or an API key, to connect to or save.
 
 ### Terminal
 - SSH with host-key pinning, password and key sign-in (including Secure Enclave keys), jump hosts,
@@ -59,7 +61,15 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 - On the Mac and Vision Pro, a file whose path a terminal prints previews over the terminal, a log's
   end included, and Watch Log File follows a log in a new tab; files dropped on a terminal have their
   paths typed, and on a server they are uploaded first. AI coding agents are
-  recognised on tabs and cards, Pi and Antigravity's CLI among them.
+  recognised on tabs and cards, Pi and Antigravity's CLI among them, and on every device their tab says what they
+  are doing: the mark pulses while one works, with a count of its background agents, and a bar at the row's edge says
+  when it needs you, finished or hit an error.
+- **Agent tabs, a beta on the Mac, optional and off until you turn it on:** an agent in a tab you allow opens tabs
+  beside it with the `glass` command, starts other agents in them and types into them, in the real terminal, where
+  you watch. Typing in such a tab takes it over until you hand it back; the tabs an agent opened are listed under it
+  on every device. Nothing is added to an agent's tools.
+- Selecting text as in Apple's own apps on iPhone, iPad and Vision Pro: touch and hold (or pinch and hold) a word,
+  double and triple taps, the selection's ends dragged, and Copy offered, even in a program that takes the mouse.
 - On the Mac, local terminals in tmux run in a small background app inside Glass Power Tools, so they keep the
   app's permissions for Documents, Desktop and Downloads through updates. A program that asks the terminal its
   colours gets the theme's, in tmux too, and its own colours never cover the glass.
@@ -124,6 +134,85 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   "Known and open" in [progress.md](memory-bank/progress.md).
 
 ## Recent builds
+
+### 0.4.665 (29 November 2026)
+- **Mac release, 29 November 2026.** Includes everything since 0.4.650: Open Folder in Editor from a tab running ssh
+  (0.4.651–0.4.653), a coding agent's state on its tab (0.4.654–0.4.662), agent tabs in beta (0.4.655 on), Tailscale
+  in the library (0.4.663), touch and hold to copy on iPhone and iPad (0.4.664) and this.
+- **Agent tabs are labelled a beta, and optional.** Settings ▸ Connections ▸ Agents marks **Let agents open and drive
+  tabs** as a beta, and says it stays off until you turn it on and adds nothing to an agent's tools. `glass help`
+  says so too. The help has a page for it: *Let agents work in tabs*.
+- Mermaid diagrams use Mermaid 12.4.0.
+
+### 0.4.664 (29 November 2026)
+- **Touch and hold to copy works on iPhone and iPad.** A touch and hold opened a menu of Select, Select All and Paste
+  with nothing selected, a finger that moved a little scrolled instead, and in a program that takes the mouse, such as
+  Claude Code in its full-screen mode or tmux, a double tap went to the program and selected nothing. Now, as on
+  Vision Pro and in Apple's own apps: touch and hold a word to select it, keep holding and drag for more, and let go
+  for **Copy**; double-tap a word or triple-tap a line; drag either end of a selection. Selecting doesn't bring up the
+  keyboard, which would shrink the terminal and make the program redraw over the selection; a tap clears it. A touch
+  and hold where there's no text offers **Paste** and **Select All**, and one on a link offers its actions.
+- **On iPad with a trackpad**, a double-click selects a word in the terminal, in a program that takes the mouse too,
+  as on Vision Pro.
+
+### 0.4.663 (29 November 2026)
+- **Tailscale is set up and listed in the library**, under **Network** ▸ **Tailscale**, on every device, where it was
+  a window reachable only once Settings held credentials. With nothing set up, the panel is the setup page: what it's
+  for, and a read-only OAuth client made on Tailscale's Trust credentials page (or an API key) pasted in. Each failure
+  is said in plain words with what fixes it (a credential Tailscale refused, no network), where any failure used to
+  say "No API key found"; a machine is online when it is connected to Tailscale now, or says when it was last seen.
+  Settings keeps the tailnet's name and says where the rest went.
+
+### 0.4.662 (29 November 2026)
+- **A window holding an agent and the tabs it opened takes the agent's tab's name** in Active, its orb, Show All
+  Windows and the sidebar's heading on iPhone, iPad and Vision Pro, unless you named the window. It used to keep the
+  machine's name it was opened with.
+
+### 0.4.661 (29 November 2026)
+- **Claude Code reads as working in its classic screen.** With Claude Code's `"tui": "default"` setting, its footer
+  leaves the cells between its words unwritten, and those read as nothing at all, so its tab never pulsed and always
+  read as done. Rows are now read as they show.
+
+### 0.4.660 (28 November 2026)
+- **The tabs an agent opened are listed under it on every device.** Active lists them dimmed under the tab whose agent
+  opened them, never on their own; choosing one opens them together, on the one you chose. A lead open on another
+  device brings its tabs along as they're opened, and the Vision Pro and Mac sidebars draw them as a tree.
+
+### 0.4.659 (28 November 2026)
+- **Codex's sub-agents are counted on its mark**, as Claude Code's background agents are, read from Codex's own files
+  on the Mac.
+- **On Vision Pro, the Connections orb alone in the dock sits in its middle**, not in the corner.
+
+### 0.4.658 (28 November 2026)
+- **A number on a coding agent's mark counts its background agents at work**, and the mark keeps pulsing while they
+  work, though the agent itself waits at its prompt. From Claude Code's screen.
+- **`glass wait` lasts through an app update.** A wait cut off by the app quitting waits up to a minute for it to come
+  back and carries on.
+
+### 0.4.657 (28 November 2026)
+- **A tab opened before agent tabs were on gets glass's full path.** Allowing it opens its Get Info, which shows the
+  path with **Copy**. Or Settings ▸ Connections ▸ Agents puts `glass` in /usr/local/bin, on every terminal's PATH.
+- **`glass wait --until done` returns after a wait that timed out**, where it could wait on and on.
+
+### 0.4.656 (28 November 2026)
+- **A tab's state is a bar at the left edge of its row or card, on every device:** orange when its agent needs you or
+  its bell rang, green when it finished, red for an error, grey when you took it over. It replaces the orange glow
+  beneath a row and the agent's mark turned orange; the mark only pulses, while the agent works. Where the system draws
+  the tab (iPad's tab bar, the iPhone's menu), a symbol in the colour stands in.
+
+### 0.4.655 (28 November 2026)
+- **Agent tabs, a beta on the Mac.** With **Let agents open and drive tabs** on in Settings (it is off until you turn
+  it on) and **Allow Coordination** on for a tab, an agent there runs `glass` to open tabs right after it, start other
+  agents in them, type into them, wait for them and read them. Only into an agent at rest: never into a permission
+  prompt or question, or at a shell prompt. One level, eight tabs at most, this Mac's local terminals in tmux only.
+  Typing in a tab an agent opened takes it over until **Hand Back**.
+
+### 0.4.654 (28 November 2026)
+- **A coding agent's state shows on its tab.** Codex, OpenCode and Pi say what they're doing; Claude Code's and
+  Antigravity's CLI's state is read from their screens. The Mac's sidebar marked a tab that needs you, finished or hit
+  an error (from 0.4.656, a bar), Get Info shows its **State**, and a wait that begins out of sight is counted on the
+  Dock icon or notified, as a bell is. For Codex, Get Info also shows what its plan has left (**Plan**). The Mac's own
+  terminals set `PI_PROGRAM_STATUS=1`, which Pi needs before it reports.
 
 ### 0.4.653 (27 November 2026)
 - **Open Folder in Editor in a tab running ssh opens the folder the shell is in on the server**, not its home

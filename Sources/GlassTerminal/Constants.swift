@@ -24,6 +24,9 @@ nonisolated enum UserDefaultsKeys {
     static let localShell = "localShell"
     static let localWorkingDirectory = "localWorkingDirectory"
     static let localTmux = "localTmux"
+    /// Agent tabs (phase 2): agents in a tab allowed to coordinate may open and drive tabs (`glass`). Off until turned on
+    /// (the owner, 2026-11-27: "I don't want to 'Force' ai on anyone"); this Mac's own, never synced.
+    static let agentTabs = "agentTabs"
     /// Workgroups deleted on this device, so the deletion reaches the others (2026-10-08).
     static let layoutPresetTombstones = "layoutPresetTombstones"
     static let bellEnabled = "bellEnabled"

@@ -27,17 +27,24 @@ struct TerminalTabMark: View {
     let working: Bool
     /// Its side in points; nil is a list's symbol at the row's text size.
     var size: CGFloat? = nil
-    /// Its terminal rang the bell out of sight (`TerminalBellNotice`): orange, glowing (`GlassBell`).
-    var rang: Bool = false
+    /// What its tab wants, glowing behind it, where the mark alone stands for the tab (an orb's ring); a row shows it
+    /// as the bar at its edge instead, and passes nil (`GlassAttention`). The mark keeps its own colour either way: it
+    /// says only that the tab is working (the owner, 2026-11-28).
+    var attention: GlassAttention? = nil
+    /// How many helpers its agent has at work in the background (Claude Code's background agents): a count at the
+    /// mark's top corner, in its colour, while there are any (the owner, 2026-11-28: "It'd be cool to see how many
+    /// background agents are running per tab. Maybe a badge?"). The mark pulses meanwhile: they are work.
+    var helpers: Int = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The mark's side, as a list's symbol is drawn at the row's text size.
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 16
 
     var body: some View {
+        let tint = agent?.accent?.color ?? color
         let mark = icon
-            .foregroundStyle(rang ? GlassBell.color : agent?.accent?.color ?? color)
-            .glassBellIconGlow(rang)
+            .foregroundStyle(tint)
+            .glassAttentionGlow(attention)
         Group {
             // Breathing as an animation between its two ends, which SwiftUI runs at the display's own rate without
             // drawing the mark again. It was the mark drawn again up to 30 times a second, stepping, and standing
@@ -53,7 +60,35 @@ struct TerminalTabMark: View {
                 mark
             }
         }
+        // Over the mark, not beside it: the row's text and the tree's lines keep their places. Still while the mark
+        // breathes, so the number stays readable.
+        .overlay(alignment: .topTrailing) {
+            if helpers > 0 {
+                let badge = (size ?? side) * 0.68
+                Text(helpers > 99 ? "99+" : "\(helpers)")
+                    .font(.system(size: badge * 0.72, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, badge * 0.22)
+                    .frame(minWidth: badge, minHeight: badge)
+                    .background(Capsule().fill(tint))
+                    .overlay(Capsule().strokeBorder(.background, lineWidth: 1))
+                    .fixedSize()
+                    .offset(x: badge * 0.45, y: -badge * 0.4)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: helpers)
         .accessibilityHidden(true)
+    }
+
+    /// The count said with a tab's other words.
+    static func helpersWords(_ count: Int) -> String? {
+        switch count {
+        case 0: nil
+        case 1: "1 background agent"
+        default: "\(count) background agents"
+        }
     }
 
     @ViewBuilder
@@ -78,32 +113,35 @@ struct TerminalTabMark: View {
 }
 
 /// A terminal session's mark, kept current by itself: its agent as its title or its tmux pane names it,
-/// pulsing while it prints; orange where its bell rang out of sight, when `showsBell` (an orb's ring, in the dock or
-/// where the window shrank: the owner, 2026-11-03). Vision Pro's sidebar rows and the window's orb draw it, so both say the
+/// pulsing while it prints; what it wants glowing behind it, when `showsAttention` (an orb's ring, in the dock or
+/// where the window shrank). Vision Pro's sidebar rows and the window's orb draw it, so both say the
 /// same of each terminal (the owner, 2026-10-21: "make sure they represent the llm cli like the
 /// sidebar does").
 struct TerminalSessionMark: View {
     let session: TerminalSession
     let color: Color
     var size: CGFloat? = nil
-    /// Where the mark alone stands for the tab, so its bell shows on it; a sidebar row glows beneath instead.
-    var showsBell = false
+    /// Where the mark alone stands for the tab, so what it wants shows behind it; a row has its bar instead.
+    var showsAttention = false
 
     var body: some View {
-        // Read first: drawn again as output starts and stops, by then with the title an agent set.
-        let working = session.terminalHostModel.outputActivity.isActive
-        let rang = showsBell && session.terminalHostModel.bellNotice.isUnseen
+        // Read first: drawn again as output starts and stops, by then with the title an agent set. An agent's own word
+        // for its state comes first where it gives one (agent tabs, phase 1): working pulses.
+        let model = session.terminalHostModel
+        let activity = TerminalTabActivity.of([model.programStatus])
+        let working = activity.map { $0 == .working } ?? model.outputActivity.isActive
         TerminalTabMark(agent: GlassTerminalCapability.agent(of: session), color: color, working: working, size: size,
-                        rang: rang)
+                        attention: showsAttention ? model.attention : nil,
+                        helpers: model.programStatus.helpersWorking)
     }
 }
 
 extension TerminalSessionMark {
-    /// Drawn where the shell asks (`GlassSessionMarkPlacement`): alone on an orb's ring, at its side, showing its bell;
-    /// at the head of a row (Active's), at the row's text size, the row glowing beneath for the bell.
+    /// Drawn where the shell asks (`GlassSessionMarkPlacement`): alone on an orb's ring, at its side, what it wants
+    /// behind it; at the head of a row (Active's), at the row's text size, the row's bar saying what it wants.
     static func placed(_ placement: GlassSessionMarkPlacement, session: TerminalSession, color: Color) -> AnyView {
         switch placement {
-        case .alone(let side): AnyView(TerminalSessionMark(session: session, color: color, size: side, showsBell: true))
+        case .alone(let side): AnyView(TerminalSessionMark(session: session, color: color, size: side, showsAttention: true))
         case .row: AnyView(TerminalSessionMark(session: session, color: color))
         }
     }
@@ -111,13 +149,14 @@ extension TerminalSessionMark {
 
 extension TerminalTabMark {
     /// A tmux session running on a machine, as its listing says (Active's running rows): its agent in its colour, still,
-    /// since the listing is minutes old at most (`GlassShellModel.runningSessionsMaxAge`), and not a pulse; orange
-    /// alone on an orb's ring where its bell is kept (`TerminalTmux.bellOption`).
+    /// since the listing is minutes old at most (`GlassShellModel.runningSessionsMaxAge`), and not a pulse; its bell
+    /// glowing behind it alone on an orb's ring where the bell is kept (`TerminalTmux.bellOption`).
     static func placed(_ placement: GlassSessionMarkPlacement, listed: TerminalTmux.Session) -> AnyView {
         let agent = GlassTerminalCapability.agent(of: listed)
         switch placement {
         case .alone(let side):
-            return AnyView(TerminalTabMark(agent: agent, color: .secondary, working: false, size: side, rang: listed.bell))
+            return AnyView(TerminalTabMark(agent: agent, color: .secondary, working: false, size: side,
+                                           attention: listed.bell ? .bell : nil))
         case .row:
             return AnyView(TerminalTabMark(agent: agent, color: .secondary, working: false))
         }
