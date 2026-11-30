@@ -6,6 +6,23 @@
     <description>Glass Power Tools for Mac updates</description>
     <language>en</language>
     <item>
+      <title>Glass Power Tools 0.4.665</title>
+      <pubDate>Mon, 30 Nov 2026 02:37:04 GMT</pubDate>
+      <sparkle:version>665</sparkle:version>
+      <sparkle:shortVersionString>0.4.665</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/msitarzewski/GlassPowerTools/releases/tag/v0.4.665</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h2>0.4.665</h2>
+<ul>
+  <li><b>Agent tabs, a beta: optional, and off until you turn it on.</b> In Settings ▸ Connections ▸ Agents, let an AI coding agent in a tab you allow open tabs beside it with the <code>glass</code> command, start other agents in them and type their instructions in, where you watch. Type in such a tab to take it over; hand it back from its menu. Nothing is added to an agent's tools.</li>
+  <li><b>Each tab shows what its coding agent is doing.</b> The mark pulses while it works, with a count of its background agents, and a bar at the row's edge says when it needs you, finished or hit an error. The bar replaces the orange glow for a bell, on every device.</li>
+  <li><b>Tailscale is set up in the library</b>, under Network ▸ Tailscale, with a read-only OAuth client or an API key, and says what went wrong in plain words.</li>
+  <li><b>Open Folder in Editor in a tab running ssh</b> opens the folder the shell is in on the server.</li>
+</ul>
+<p>Everything in this build: <a href="https://github.com/msitarzewski/GlassPowerTools/blob/main/RELEASE-NOTES.md">the release notes</a>, and the help's <a href="https://glasspowertools.com/help/terminal-agent-tabs.html">Let agents work in tabs</a>.</p>]]></description>
+      <enclosure url="https://github.com/msitarzewski/GlassPowerTools/releases/download/v0.4.665/GlassPowerTools-0.4.665.zip" length="30191697" type="application/octet-stream" sparkle:edSignature="llrVkcv/Kh5ozvH8Exr9khjtlXjWu0cgDC3ZU53lOqSRKSrBEjAv+3acgE5iK3v5/cHsImMNVbLLrDGlCeWZBQ=="/>
+    </item>
+    <item>
       <title>Glass Power Tools 0.4.650</title>
       <pubDate>Wed, 25 Nov 2026 03:20:43 GMT</pubDate>
       <sparkle:version>650</sparkle:version>
