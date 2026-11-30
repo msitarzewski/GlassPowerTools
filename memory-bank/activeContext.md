@@ -117,8 +117,11 @@ use the disposable test VM only).
   main", and the site and help:** release 0.4.665 under way (`tasks/2026-11/2026-11-29_ship-0.4.665.md`). Agent tabs
   labelled beta and optional (Settings, `glass help`, help page, site, notes). His rule that tools show only with both
   switches on: drawn for him (per-tab PATH folders); his decision, leave it as built ("I had assumed that it was an
-  MCP/skill"). 1,484 terminal and 448 shell tests pass; the site builds. Then: 0.4.665 builds and installs, the scan,
-  the commit, the merge into main, the push, the Mac release, TestFlight and the site.
+  MCP/skill"). 1,484 terminal and 448 shell tests pass; the site builds. **0.4.665 shipped:** `ed1f37ca` committed,
+  `feat/agent-tabs` merged into main (fast-forward) and pushed; Mac v0.4.665 (notarized, GitHub Latest, downloads
+  byte-identical); feed `8f8030f0` pushed; the site live, 112 of 112 files checked, the feed's zip and signature
+  verified; TestFlight 665 iOS and visionOS in Testers, waiting for beta review. An independent agent check agreed.
+  Installed on his Mac and iPhone; the headset when unlocked.
 - **Phase 2, the `glass` command (his "phase 2, the glass command"), built, uncommitted:** Settings ▸ Agents switch
   (off), per-tab Allow Coordination, the socket and the helper answering to `glass`, the six verbs, workers indented
   under their driver, takeover and Hand Back. Seven VM runs found and fixed: PATH, unstarted worker terminals, **a

@@ -86,3 +86,7 @@
   optional; where `glass` shows up drawn for him and left as built at his word ("I had assumed that it was an
   MCP/skill"); the help page for agent tabs, the agent's state, iPhone/iPad selection and the Tailscale panel; the
   home page's beta band.
+- 2026-11-29 — **0.4.665 shipped**: `ed1f37ca` (the branch merged into main) and feed `8f8030f0` pushed; the Mac's
+  seventeenth release (notarized, GitHub v0.4.665 Latest, downloads byte-identical); the site live, 112 of 112 files
+  checked, the feed's zip and EdDSA signature verified; TestFlight 665 iOS and visionOS in Testers, waiting for beta
+  review. An independent agent check from the raw sources agreed.
