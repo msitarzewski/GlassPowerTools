@@ -318,8 +318,16 @@ enum MacLocalTmux {
             MacWorkspacePaneContext(title: $0.title, directory: $0.directory, givenName: $0.givenName,
                                     program: $0.program,
                                     programArguments: foregroundArguments(program: $0.program, shell: $0.shellProcessID),
+                                    programStarted: foregroundStarted(program: $0.program, shell: $0.shellProcessID),
                                     bell: $0.bell, sessionCreated: $0.sessionCreated)
         }
+    }
+
+    /// When the program in the foreground of a pane's shell started; nil for the shell itself.
+    nonisolated static func foregroundStarted(program: String?, shell: Int32?) -> Date? {
+        guard let program, !MacAgentTabs.shells.contains((program as NSString).lastPathComponent.trimmingCharacters(in: ["-"])),
+              let shell, let group = TerminalProcessTable.foregroundGroup(ofShell: shell), group != shell else { return nil }
+        return TerminalProcessTable.startTime(of: group)
     }
 
     /// For a program tmux names too plainly — an interpreter (`node`), or a file named for its

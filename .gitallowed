@@ -1,0 +1,16 @@
+# Text git-secrets would otherwise refuse (Tools/Secrets/patterns.txt), allowed because it is not a secret.
+# One extended regular expression per line, matched against each finding as git-secrets prints it: file:line:text,
+# or, from Tools/Secrets/scan-commits.sh and --scan-history, with something before the file (so `(^|:)`, not `^`).
+# An allowed pattern passes its whole line, so each is as narrow as the text it is for.
+
+# A test that a token typed at the prompt is never kept in the history: the token is all x's.
+ghp_x{36}
+
+# A private key's first line where it is text, not a key: closed at once by its quote or backtick (after a `\n` at
+# most), as the SSH code that reads keys and the help write it. A key itself goes on after its first line.
+["`]-----BEGIN[A-Z ]*PRIVATE KEY-----(\\n)?["`]
+# In a `//` comment (the vendored SSH package describes the format).
+:[0-9]+:[[:space:]]*///?.*-----BEGIN[A-Z ]*PRIVATE KEY-----
+# Throwaway keys made for tests, here and in the vendored packages' own tests: the key's first line starts the line,
+# or the string on it.
+(^|:)(Packages/[^/]+/)?Tests/[^:]+:[0-9]+:[[:space:]]*"?-----BEGIN[A-Z ]*PRIVATE KEY-----

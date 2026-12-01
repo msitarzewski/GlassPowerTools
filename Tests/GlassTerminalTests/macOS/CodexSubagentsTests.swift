@@ -70,8 +70,28 @@ struct CodexSubagentsTests {
                 """.write(to: index, atomically: true, encoding: .utf8)
             #expect(CodexSubagents.threadID(named: "Confirm agent status", index: index) == "new")
             #expect(CodexSubagents.threadID(named: "A long name cut short at forty-eight charact…", index: index) == "long")
+            // Codex 0.172's own title: 45 characters and "..." (the VM, 2026-11-30).
+            let title = "⠋ A long name cut short at forty-eight charac... | app"
+            let name = try #require(CodexSubagents.threadName(fromTitle: title))
+            #expect(CodexSubagents.threadID(named: name, index: index) == "long")
             #expect(CodexSubagents.threadID(named: "Nobody's", index: index) == nil)
         }
+    }
+
+    @Test("how many threads have a name now: each thread by its newest line, a name cut short by its beginning")
+    func count() {
+        let index = """
+            {"id":"old","thread_name":"Confirm agent status","updated_at":"2026-11-27T01:00:00Z"}
+            {"id":"new","thread_name":"Confirm agent status","updated_at":"2026-11-29T01:40:25Z"}
+            {"id":"new","thread_name":"Confirm agent status","updated_at":"2026-11-29T02:00:00Z"}
+            {"id":"moved","thread_name":"Fix the build","updated_at":"2026-11-28T01:00:00Z"}
+            {"id":"moved","thread_name":"Renamed","updated_at":"2026-11-29T03:00:00Z"}
+            {"id":"long","thread_name":"A long name cut short at forty-eight characters, and more","updated_at":"2026-11-29T01:41:00Z"}
+            """
+        #expect(CodexSubagents.threadCount(named: "Confirm agent status", inIndex: index) == 2, "two threads, one named twice")
+        #expect(CodexSubagents.threadCount(named: "Fix the build", inIndex: index) == 0, "a name its thread has since left")
+        #expect(CodexSubagents.threadCount(named: "Renamed", inIndex: index) == 1)
+        #expect(CodexSubagents.threadCount(named: "A long name cut short at forty-eight charac...", inIndex: index) == 1)
     }
 
     @Test("its sub-agents at work, and theirs; not finished ones, others', Codex's reviewers, or old files")

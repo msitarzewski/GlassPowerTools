@@ -104,9 +104,11 @@ struct GeneralSettingsView: View {
                     }
                     .accessibilityLabel("Let agents open and drive tabs, beta")
                     .accessibilityIdentifier("settings-agent-tabs")
-                Text("Optional, and off until you turn it on. An agent in a tab you allow (Allow Coordination, in the tab's menu or Get Info) can open tabs next to it with the glass command, start other agents in them and type into them, where you can watch. Typing in such a tab takes it over. Nothing is added to an agent's tools; it uses glass only when told to.")
+                Text("Optional, and off until you turn it on. An agent in a tab you allow (Allow Coordination, in the tab's menu or Get Info) can open tabs next to it, start other agents in them and type into them, where you can watch. Typing in such a tab takes it over. Nothing is added to an agent unless you add glass's tools to it below; without them, it uses the glass command when told to.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                // glass's tools in each agent; shown while it's off too, so tools added can be taken away.
+                MacGlassAgentToolsSettings()
                 // Where glass is for a tab that began before this was on, and putting it on every tab's PATH; shown
                 // while it's off too when it's installed, so it can be taken away.
                 if settings.agentTabs || MacGlassCommandInstall.state() != .absent {

@@ -6,7 +6,7 @@ Some text files have a picture: Markdown, HTML, SVG and tables. The Editor can s
 
 Preview is available for:
 
-- **Markdown** — rendered as GitHub-flavored Markdown, including tables and task lists. Code blocks fenced as `mermaid` are drawn as Mermaid diagrams.
+- **Markdown** — rendered as GitHub-flavored Markdown, including tables and task lists. Code blocks fenced as `mermaid` are drawn as Mermaid diagrams, blocks fenced as `carousel` as slides side by side (see [Carousels](#carousels)), and quotes that begin `[!NOTE]` or another alert as callouts (see [Callouts](#callouts)).
 - **HTML** — the page as written, for any file the Editor colors as HTML, such as `.html`, `.htm`, `.xhtml` or `.vue`.
 - **SVG** — the drawing as an image.
 - **CSV** and **TSV** (also `.tab`) — a table.
@@ -33,6 +33,31 @@ graph LR
 ````
 
 The preview draws the diagram in the light or dark style that matches your appearance. If a diagram has an error, the preview shows a line beginning **Mermaid:** with the reason at the end of the page.
+
+## Carousels
+
+Some coding agents, such as Antigravity, put screenshots and before-and-after comparisons in a carousel: a block fenced with four backticks and the language `carousel`, its slides separated by `<!-- slide -->` lines. Each slide is Markdown of its own, usually an image or a code block:
+
+`````markdown
+````carousel
+![Before](/path/to/before.png)
+<!-- slide -->
+![After](/path/to/after.png)
+````
+`````
+
+The preview draws the slides side by side in a strip you scroll sideways, a slide at a time, with the next one showing at the edge. Images load like any other in the preview, so they must be inside the file's folder or project (see [What a preview can load](#what-a-preview-can-load)).
+
+## Callouts
+
+GitHub's alerts, which agents also write, draw as callouts with a coloured title and edge. Start a quote with one of `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`, alone on its first line:
+
+````markdown
+> [!WARNING]
+> This deletes the branch.
+````
+
+Anything else after the marker on its first line, or another name, leaves an ordinary quote, as GitHub does.
 
 ## What a preview can load
 

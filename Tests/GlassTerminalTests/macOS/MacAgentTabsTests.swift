@@ -30,6 +30,8 @@ struct MacAgentTabsTests {
         /// `show-environment -t`: a session's own environment; nil, tmux not answering.
         var environment: String? = "GLASS_AGENT_SOCKET=/agent-tabs/control.sock\nPI_PROGRAM_STATUS=1\n"
         var closed: [UUID] = []
+        /// `list-panes`: each tab's program and title, by its index; a shell titled by its host when not given.
+        var shown: [Int: (program: String, title: String)] = [:]
     }
 
     struct Rig {
@@ -74,8 +76,10 @@ struct MacAgentTabsTests {
             switch arguments.first {
             case "list-panes":
                 // Each tab's pane runs as process 1000 + its index, as tmux's pane_pid.
-                return window.tabs.enumerated().map { index, tab in "\(Self.session(tab))\t\(1_000 + index)\t%\(index)" }
-                    .joined(separator: "\n")
+                return window.tabs.enumerated().map { index, tab in
+                    let shown = fake.shown[index] ?? ("zsh", "host.local")
+                    return "\(Self.session(tab))\t\(1_000 + index)\t%\(index)\t\(shown.program)\t\(shown.title)"
+                }.joined(separator: "\n")
             case "display": return arguments.last == "#{session_attached}" ? fake.attached : fake.display
             case "capture-pane": return fake.capture
             case "show-environment": return fake.environment
@@ -84,6 +88,9 @@ struct MacAgentTabsTests {
         }
         // A command in tab i runs as 9000 + i, a child of that tab's pane process.
         agentTabs.lineage = { pid in pid >= 9_000 ? [pid, pid - 8_000] : [pid] }
+        // Never this Mac's processes, whose numbers these stand-ins may share.
+        agentTabs.isSharedServer = { _ in false }
+        agentTabs.codexNameWait = .zero
         agentTabs.pause = { _ in }
         agentTabs.restWait = .zero
         agentTabs.closeTab = { _, id in fake.closed.append(id) }
@@ -125,10 +132,184 @@ struct MacAgentTabsTests {
             allow(rig.window.tabs[1], in: rig.window)
             var request = AgentTabs.Request(verb: .list)
             request.tmuxPane = "%1"
+            request.openCodeSession = "ses_1"
             #expect(await rig.tabs.reply(to: request, from: 4_242).ok, "its own processes don't lead to the tab; its pane does")
             request.tmuxPane = "%7"
             #expect(await rig.tabs.reply(to: request, from: 4_242) == .refused(MacAgentTabs.notATab))
+            request.tmuxPane = "%1"
+            request.openCodeSession = nil
+            #expect(await rig.tabs.reply(to: request, from: 4_242) == .refused(MacAgentTabs.notATab),
+                    "a pane named by anything but OpenCode isn't taken: a shared server's own pane names its first tab")
         }
+    }
+
+    @Test("one tmux session shown in two tabs: refused however it is found, for the user to say which to keep")
+    func sessionInTwoTabs() async throws {
+        try await withRig(tabs: 3) { rig in
+            let tabs = rig.window.tabs
+            allow(tabs[1], in: rig.window)
+            allow(tabs[2], in: rig.window)
+            // Tab 2 names tab 1's session too (the app refuses it a second client; its pane says so).
+            let shared = Self.session(tabs[1])
+            rig.tabs.placesOverride = {
+                tabs.compactMap { tab in
+                    tab.focusedPaneID.map {
+                        MacAgentTabs.Place(window: rig.window, tab: tab, paneID: $0, session: tab === tabs[2] ? shared : Self.session(tab))
+                    }
+                }
+            }
+            #expect(await rig.ask(.list, from: tabs[1]) == .refused(MacAgentTabs.sessionInTabs(2)), "by its processes")
+            #expect(await rig.ask(.list, from: tabs[0]) == .refused(MacAgentTabs.notAllowed), "another session's tab: still itself")
+            // Codex's background service: by the thread's name, which the one session shows.
+            rig.fake.shown = [1: ("codex", "Fix the build | app")]
+            let home = try codexHome(names: [("t-build", "Fix the build")])
+            defer { try? FileManager.default.removeItem(at: home) }
+            rig.tabs.codexHome = { home }
+            rig.tabs.lineage = { pid in pid == 7_000 ? [7_000, 6_000] : [pid] }
+            rig.tabs.isSharedServer = { $0 == 6_000 }
+            var request = AgentTabs.Request(verb: .list)
+            request.codexThread = "t-build"
+            #expect(await rig.tabs.reply(to: request, from: 7_000) == .refused(MacAgentTabs.sessionInTabs(2)),
+                    "one Codex in one session, shown twice: not two Codexes, and not for glass to pick")
+            // OpenCode's pane, likewise.
+            request.codexThread = nil
+            request.tmuxPane = "%1"
+            request.openCodeSession = "ses_1"
+            #expect(await rig.tabs.reply(to: request, from: 4_242) == .refused(MacAgentTabs.sessionInTabs(2)), "by the pane named")
+        }
+    }
+
+    /// A Codex home with the index of thread names, and a sub-agent's session file spawned by `parent`.
+    private func codexHome(names: [(id: String, name: String)], subagent: (id: String, parent: String)? = nil) throws -> URL {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("codex-home-\(UUID())", isDirectory: true)
+        let index = names.map { #"{"id":"\#($0.id)","thread_name":"\#($0.name)","updated_at":"2026-11-30T07:00:00Z"}"# }
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try (index.joined(separator: "\n") + "\n").write(to: home.appendingPathComponent("session_index.jsonl"), atomically: true, encoding: .utf8)
+        if let subagent {
+            let parts = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+            let day = home.appendingPathComponent(String(format: "sessions/%04d/%02d/%02d", parts.year!, parts.month!, parts.day!))
+            try FileManager.default.createDirectory(at: day, withIntermediateDirectories: true)
+            let meta = #"{"type":"session_meta","payload":{"id":"\#(subagent.id)","source":{"subagent":{"thread_spawn":{"parent_thread_id":"\#(subagent.parent)","depth":1}}}}}"#
+            try (meta + "\n").write(to: day.appendingPathComponent("rollout-2026-11-30T07-00-00-\(subagent.id).jsonl"),
+                                    atomically: true, encoding: .utf8)
+        }
+        return home
+    }
+
+    @Test("Codex's background service: the tab whose title names the thread, never the pane the service began in")
+    func codexService() async throws {
+        try await withRig(tabs: 3) { rig in
+            // Tab 0 is a shell the service was started from, days ago; tabs 1 and 2 run Codex, and tab 1 is allowed.
+            let tabs = rig.window.tabs
+            allow(tabs[1], in: rig.window)
+            rig.fake.shown = [1: ("codex", "⠋ Fix the build | app"), 2: ("codex", "Write the docs | app")]
+            let long = "Run the shell command glass list and tell me exactly what i…"
+            let home = try codexHome(names: [("t-old", "Fix the build"), ("t-build", "Fix the build"), ("t-docs", "Write the docs"),
+                                             ("t-long", long)],
+                                     subagent: ("t-helper", "t-build"))
+            defer { try? FileManager.default.removeItem(at: home) }
+            rig.tabs.codexHome = { home }
+            // The service's command: no tab among its processes; the service's own TMUX_PANE, tab 0's.
+            rig.tabs.lineage = { pid in pid == 7_000 ? [7_000, 6_000] : [pid] }
+            rig.tabs.isSharedServer = { $0 == 6_000 }
+            func ask(thread: String, pane: String = "%0") async -> AgentTabs.Reply {
+                var request = AgentTabs.Request(verb: .list)
+                request.tmuxPane = pane
+                request.codexThread = thread
+                return await rig.tabs.reply(to: request, from: 7_000)
+            }
+            #expect(await ask(thread: "t-build").ok, "tab 1's thread: tab 1, not the service's tab 0")
+            #expect(await ask(thread: "t-docs") == .refused(MacAgentTabs.notAllowed), "tab 2's thread: tab 2, not allowed")
+            #expect(await ask(thread: "t-helper").ok, "a sub-agent of tab 1's thread: tab 1")
+            #expect(await ask(thread: "t-old") == .refused(MacAgentTabs.codexUnknown),
+                    "an older thread of the same name isn't the one tab 1 shows")
+            #expect(await ask(thread: "t-gone", pane: "%1") == .refused(MacAgentTabs.codexUnnamed),
+                    "a thread Codex hasn't named: refused, though its pane is the allowed tab's")
+            rig.fake.shown[2] = ("codex", "Fix the build | app")
+            #expect(await ask(thread: "t-build") == .refused(MacAgentTabs.codexNameShared("Fix the build")),
+                    "two tabs show the name, and another thread has it too: can't say, and a name of its own will do")
+            rig.fake.shown = [1: ("codex", "Write the docs | app"), 2: ("codex", "⠋ Write the docs | app")]
+            #expect(await ask(thread: "t-docs") == .refused(MacAgentTabs.codexOpenTwice("Write the docs", tabs: 2)),
+                    "one thread open in two tabs: can't say, and a new name would show in both, so quit one")
+            rig.fake.shown = [1: ("codex", "⠋ Fix the build | app")]
+            rig.fake.shown[2] = ("zsh", "Fix the build | app")
+            #expect(await ask(thread: "t-build").ok, "a title like Codex's, from a program that isn't Codex, isn't Codex's")
+            rig.fake.shown[1] = ("codex", "app")
+            #expect(await ask(thread: "t-build") == .refused(MacAgentTabs.codexUnknown), "a thread not yet named: can't say")
+            // A long name, as Codex 0.172 cuts it in the title (the VM, 2026-11-30).
+            rig.fake.shown[1] = ("codex", "⠼ Run the shell command glass list and tell me ... | admin")
+            #expect(await ask(thread: "t-long").ok, "its title's 45 characters and \"...\" begin the name")
+        }
+    }
+
+    @Test("a Codex command early in a new thread's first turn waits for Codex to name the thread, then is its tab's")
+    func codexNameLater() async throws {
+        try await withRig(tabs: 2) { rig in
+            allow(rig.window.tabs[1], in: rig.window)
+            rig.fake.shown = [1: ("codex", "⠋ app")]
+            let home = try codexHome(names: [("t-other", "Something else")])
+            defer { try? FileManager.default.removeItem(at: home) }
+            rig.tabs.codexHome = { home }
+            rig.tabs.lineage = { pid in pid == 7_000 ? [7_000, 6_000] : [pid] }
+            rig.tabs.isSharedServer = { $0 == 6_000 }
+            var request = AgentTabs.Request(verb: .list)
+            request.tmuxPane = "%0"
+            request.codexThread = "t-new"
+            #expect(await rig.tabs.reply(to: request, from: 7_000) == .refused(MacAgentTabs.codexUnnamed),
+                    "not named, and no time to wait: says so")
+            // Codex names it while the command waits: its index, then its title.
+            var pauses = 0
+            rig.tabs.codexNameWait = .seconds(30)
+            rig.tabs.pause = { _ in
+                pauses += 1
+                guard pauses == 2 else { return }
+                let index = home.appendingPathComponent("session_index.jsonl")
+                let handle = try? FileHandle(forWritingTo: index)
+                _ = try? handle?.seekToEnd()
+                try? handle?.write(contentsOf: Data(#"{"id":"t-new","thread_name":"Fix the build","updated_at":"2026-11-30T13:42:21Z"}"#.utf8 + [10]))
+                try? handle?.close()
+                rig.fake.shown[1] = ("codex", "⠙ Fix the build | app")
+            }
+            #expect(await rig.tabs.reply(to: request, from: 7_000).ok, "the allowed tab, once named")
+            #expect(pauses == 2, "asked again until the name came, not after")
+        }
+    }
+
+    @Test("a shared server begun in a tab ends the walk: its commands aren't that tab's; a command in a tab still is")
+    func sharedServerInATab() async throws {
+        try await withRig(tabs: 2) { rig in
+            let tabs = rig.window.tabs
+            allow(tabs[1], in: rig.window)
+            rig.fake.shown = [1: ("codex", "Fix the build | app")]
+            let home = try codexHome(names: [("t-build", "Fix the build")])
+            defer { try? FileManager.default.removeItem(at: home) }
+            rig.tabs.codexHome = { home }
+            // The service runs as 6000, begun in tab 0 (its pane is process 1000), and still its child.
+            rig.tabs.lineage = { pid in pid == 7_000 ? [7_000, 6_000, 1_000] : (pid >= 9_000 ? [pid, pid - 8_000] : [pid]) }
+            rig.tabs.isSharedServer = { $0 == 6_000 }
+            var request = AgentTabs.Request(verb: .list)
+            request.codexThread = "t-build"
+            #expect(await rig.tabs.reply(to: request, from: 7_000).ok, "tab 1's thread, though the service is in tab 0")
+            request.codexThread = "t-unnamed"
+            #expect(await rig.tabs.reply(to: request, from: rig.pid(1)).ok,
+                    "Codex without its service: the command is the tab's by its processes, its thread aside")
+            #expect(await rig.tabs.reply(to: request, from: rig.pid(0)) == .refused(MacAgentTabs.notAllowed))
+        }
+    }
+
+    @Test("shared servers are told by their arguments: Codex's service and its keeper, OpenCode's server")
+    func sharedServers() {
+        #expect(MacAgentTabs.isSharedServer(arguments: ["/x/codex", "app-server", "--listen", "unix://", "--managed-daemon"]))
+        #expect(MacAgentTabs.isSharedServer(arguments: ["/x/codex", "app-server", "daemon", "pid-update-loop"]))
+        #expect(MacAgentTabs.isSharedServer(arguments: ["codex", "-c", "features.x=true", "app-server"]))
+        #expect(MacAgentTabs.isSharedServer(arguments: ["/opt/homebrew/bin/opencode", "serve", "--service"]))
+        #expect(MacAgentTabs.isSharedServer(arguments: ["node", "/x/lib/opencode", "serve"]))
+        #expect(!MacAgentTabs.isSharedServer(arguments: ["codex", "resume", "--last"]), "Codex in its tab")
+        #expect(!MacAgentTabs.isSharedServer(arguments: ["codex", "explain app-server"]), "a prompt that names it")
+        #expect(!MacAgentTabs.isSharedServer(arguments: ["/x/codex-code-mode-host", "--listen", "grpc+stdio://"]))
+        #expect(!MacAgentTabs.isSharedServer(arguments: ["opencode"]))
+        #expect(!MacAgentTabs.isSharedServer(arguments: ["-zsh"]))
+        #expect(!MacAgentTabs.isSharedServer(arguments: []))
     }
 
     @Test("a tab whose session began before agent tabs were on is told apart: its agent gets the command's full path")
@@ -299,6 +480,45 @@ struct MacAgentTabsTests {
             role.takenOver = false
             rig.window.setAgentRole(role, of: worker.workspaceID)
             #expect(await send().ok && sent(), "handed back: sends go again")
+        }
+    }
+
+    @Test("answering what a worker's agent waits for (a folder's trust, a permission, a question) isn't taking it over")
+    func answeringIsNotTakingOver() async throws {
+        try await withRig(tabs: 1) { rig in
+            let caller = rig.window.tabs[0]
+            allow(caller, in: rig.window)
+            let handle = try #require(await rig.ask(.open, from: caller) { $0.agent = "pi" }.text)
+            let worker = rig.window.tabs[1]
+            let status = try model(of: worker).programStatus
+            @MainActor func send() async -> AgentTabs.Reply {
+                await rig.ask(.send, from: caller) { $0.handles = [handle]; $0.text = "go" }
+            }
+            // Its own word: blocked on a permission.
+            status.receive(Array("state=blocked:app=pi:kind=permission".utf8))
+            try model(of: worker).onUserInput?()
+            #expect(!worker.agentRole.takenOver, "the person answered its permission prompt")
+            status.receive(Array("state=idle:app=pi".utf8))
+            #expect(await send().ok, "the driver's sends go on")
+            try model(of: worker).onUserInput?()
+            #expect(worker.agentRole.takenOver, "typing at its prompt is taking it over")
+        }
+        // Claude Code, by its screen: the folder-trust dialog, then its prompt.
+        try await withRig(tabs: 1) { rig in
+            let caller = rig.window.tabs[0]
+            allow(caller, in: rig.window)
+            _ = try #require(await rig.ask(.open, from: caller) { $0.agent = "claude" }.text)
+            let worker = rig.window.tabs[1]
+            // The app gives a Claude Code pane its rules; this stand-in has no screen to read, so the state below stays.
+            try model(of: worker).screenRules = .claudeCode
+            let status = try model(of: worker).programStatus
+            status.readScreen([" Quick safety check: Is this a project you created or one you trust?", " ❯ 1. Yes, I trust this folder",
+                               "   2. No, exit", "", " Enter to confirm · Esc to cancel"], rules: .claudeCode)
+            try model(of: worker).onUserInput?()
+            #expect(!worker.agentRole.takenOver, "the person answered its trust prompt")
+            status.readScreen(Self.claudeAtRest, rules: .claudeCode)
+            try model(of: worker).onUserInput?()
+            #expect(worker.agentRole.takenOver, "typing at its prompt is taking it over")
         }
     }
 

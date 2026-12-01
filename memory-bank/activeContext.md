@@ -31,6 +31,33 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
+## 2026-11-30 — RESUME HERE: on main after 0.4.665: 0.4.666–0.4.671 (agent tabs' fixes and glass's tools, editor carousels and callouts, the new icon), git-secrets, docs; committed and pushed, not released
+
+- **State:** committed and pushed to main 2026-12-01 at his word ("commit and push... but local builds only... not
+  for users"): source only. No release: no feed entry, GitHub release, site deploy or TestFlight; 0.4.665 is still the
+  release users have. Local notarized builds 0.4.666–0.4.671; a public release must be numbered above the last one
+  installed on his Mac. Each build: the release worktree (`<work>/release-622-tree`, at `1f58a457`) given the whole
+  working diff, `release-mac.sh` with the released Xcode, the feed entry reverted, the detached installer.
+- **0.4.666–0.4.670** (`tasks/2026-11/2026-11-27_agent-tabs.md`, its last four sections; `2026-11-30_editor-carousel.md`):
+  Codex matched by its thread when it runs as a service; carousels and callouts in the editor's preview; one session
+  in two tabs refused with advice; answering a worker's prompt isn't taking over; Antigravity reports its state;
+  phase 3, glass's tools (`glass mcp`, Settings ▸ Agents Add/Remove for Claude Code, Codex, Antigravity, Pi) and the
+  allowed tab's banner. Suites 1,518 terminal, 448 shell, 269 editor. Not verified: a tool call from a signed-in
+  Codex, Antigravity or Pi; whether Codex's service picks up a newly added server without a restart.
+- **0.4.671, his "replace the current icon everywhere including help and about"** (D116,
+  `tasks/2026-11/2026-11-30_new-icon.md`): icon-lab's release synced; the orbs' and site's pictures derived from it.
+  0.4.671 (671) notarized and installed on his Mac 23:34 (icon checked in the bundle). The three visionOS layer PNGs
+  were committed under their capitalised names by `git mv -f` (git ignores case here; a fresh checkout would fail
+  `actool`); every name the catalogs give checked against the commit's index, and the staged catalog compiled by
+  `actool` for macOS, visionOS and iOS from a clean export.
+- **git-secrets, his "make sure we use gitsecrets"** (D117, rule 68, `tasks/2026-11/2026-11-30_git-secrets.md`):
+  installed with Homebrew; this clone's hooks on (commit, message, push); private patterns outside the repository
+  (`.private/2026-11-30_git-secrets.md` says where). Tree and main's published history clean.
+- **Docs:** README, CONTRIBUTING, AGENTS.md, the home page's agents band, release notes 0.4.666–0.4.671.
+- **Next, on his word:** a release (0.4.671 or above: the feed, GitHub, the site, TestFlight). Until then the site
+  stays at 0.4.665: its source in the repository has the new icon, the live site doesn't. Offers: Codex, Antigravity and Pi tool calls signed in, in the VM; Antigravity's trust
+  prompt signed in; the frametop tab focus bug; D113's CloudKit deploy (his).
+
 ## 2026-11-27–28 — Agent tabs, on branch `feat/agent-tabs` (phase 1 built and installed as 0.4.654; phase 2 built, VM-checked)
 
 - **His idea:** an agent in a tab opens tabs, starts other agents and types their instructions into the real terminal
@@ -131,7 +158,7 @@ use the disposable test VM only).
   of it installed on his Mac and iPhone (headset unreachable); 1,444 terminal tests pass. Next: his try with his own
   agents, his word on the bars, then Codex/Claude Code as workers through `glass`. Nothing committed.
 
-## 2026-11-19–23 — RESUME HERE: after a restart, tmux tabs came back empty (D111, released in 0.4.622–0.4.623); then Get Info, the Workgroup panel, the dock and drops from a Dock stack (released in 0.4.632)
+## 2026-11-19–23 — After a restart, tmux tabs came back empty (D111, released in 0.4.622–0.4.623); then Get Info, the Workgroup panel, the dock and drops from a Dock stack (released in 0.4.632)
 
 - **His report:** his Mac ran out of memory and he force-restarted it with ~29 local tabs in tmux (Workgroups' and ad
   hoc, one window of 12–13). Every tab came back an empty shell in `~` under its old session name; closing windows

@@ -630,6 +630,251 @@ no crash reports; the headset unreachable again (owed 0.4.653–0.4.655). Agent 
   the socket refuses every tab not allowed. /usr/local/bin stays as built.
 - The branch merged into main for the release.
 
+## Codex refused in an allowed tab (2026-11-30, his "What happened here?", 0.4.665)
+**Observed** on his Mac, read only (process table, process environments, `tmux list-panes`): a Codex 0.172 in a tab
+with Allow Coordination on ran `glass list` and got "This tab isn't allowed to coordinate."
+- On his Mac, Codex's TUI is a client of a shared background service (`codex app-server --managed-daemon`, under
+  launchd, from Codex's own package folder; his Codex desktop settings have remote control on). Its commands run as
+  children of that service, with the service's environment: the `TMUX_PANE` of the tab it was started from days
+  earlier, no `GLASS_AGENT_SOCKET`, Codex's `CODEX_THREAD_ID` and `CODEX_SESSION_ID`. The TUI in the tab has no
+  children. Phase 0's "no daemon, so lineage works" held in the VM, where no such service ran.
+- So `caller(pid:pane:)` found no pane in the lineage, took the `TMUX_PANE` fallback (built for OpenCode, whose server
+  hands each command its own tab's pane) and named the service's birth tab, which isn't allowed: refused.
+- **The gate's hole:** were that birth tab allowed, every Codex on the Mac would be taken for it, and could open, list
+  and drive its workers. `MacCodexSubagents` already ties a Codex tab to its thread by its title (2026-11-28) for the
+  same reason.
+- Proposed fix (not approved): the helper sends `CODEX_THREAD_ID`; with it, the caller is the one tab whose Codex
+  title names that thread (a sub-agent's thread walked to its root), refused when none or several do, and
+  `TMUX_PANE` is never taken for it; `TMUX_PANE` taken only with `OPENCODE_SESSION_ID`, the case it was built for.
+
+**Approved** (his "yes, build it and test it. do not ship it to users, give me a local notarized build to test").
+**Implemented** (committed and pushed 2026-12-01, not released):
+- Helper (`AgentTabsCommand.swift`): the request carries `codexThread` (`CODEX_THREAD_ID`) and `openCodeSession`
+  (`OPENCODE_SESSION_ID`); optional, so an older helper's request still decodes.
+- `MacAgentTabs.caller`: the lineage walk stops at an agent's shared server (`isSharedServer(arguments:)`: Codex's
+  `app-server`, its daemon keeper included; OpenCode's `serve`), since a server begun inside a tab would otherwise
+  make every tab's commands that tab's. Then Codex's thread (`codexCaller`): its root thread
+  (`CodexSubagents.rootThread`, sub-agents' spawns from their session files) against each Codex pane's title as tmux
+  has it now (`list-panes` reads `pane_current_command` and `pane_title`: the app's copy is read when the terminal
+  rests, which a working Codex's spinner prevents), by Codex's index; exactly one tab or none. Then the pane, only
+  for OpenCode.
+- A thread Codex hasn't named yet: the reply waits up to 30 s for the name (`codexNameWait`), then refuses with
+  `codexUnnamed`; named but no single tab: `codexUnknown`. Both say /rename or `codex --no-daemon`.
+- `CodexSubagents.threadID(named:)`: Codex 0.172's title keeps 45 characters of a longer name and adds "..."
+  (`truncate_terminal_title_part`), not "…": matched as a beginning. The sub-agent count had the same gap.
+- Help: *Codex's background service* in `terminal-agent-tabs.md`.
+
+**Validation:**
+- Unit: four new tests (the service's thread against the service's birth pane; a service begun in a tab; servers by
+  their arguments; a name arriving while the command waits) and the OpenCode one tightened; each part shown to fail
+  without it (8 removals: server stop, thread lookup, root walk, pane from anyone, "...", program check, the wait,
+  the unnamed message). 1,488 terminal and 448 shell tests pass.
+- VM (throwaway copy, tmux 3.8, Codex 0.172.0 on the host's local model, no sign-in): `codex app-server daemon
+  start` from tab 1 (service under launchd, `TMUX_PANE=%0`); Codex in tab 2 (allowed) and tab 3 (not) both used it.
+  The first build refused tab 2 ("can't tell which tab") on the "..." title; after the fix: tab 2 `glass list`
+  answered for tab 2, its commands printing `TMUX_PANE=%0`; `glass open` put the new tab under tab 2, "driven by"
+  it; tab 3 was refused as tab 3 ("isn't allowed"); a new thread's first-turn `glass list` took 10 s (other
+  commands 6–60 ms) and answered for tab 2 once Codex named the thread. Codex named threads 10–30 s into the first
+  turn on that model (a command 3 s in came first, before the wait was added).
+- Not run: OpenCode through the stop at its server (unit test only); Codex on OpenAI's models.
+
+**Local notarized build, not released** (2026-11-30, his "do not ship it to users"): 0.4.666 (666), from `1f58a457`
+plus this uncommitted change, in the release worktree (`<work>/release-622-tree`, 0.4.665's outputs moved to
+`build/release-665`). `release-mac.sh` archived, exported and passed its checks, then stopped at notarization: the
+Keychain's notary item couldn't be read at that moment (read fine minutes later; the Mac had likely locked). The
+script's own notarize, staple and disk-image steps were then run on the exported app (`<work>/release-666-local`):
+app and disk image accepted, stapled, Gatekeeper "Notarized Developer ID"; no Sparkle zip, no feed entry, no tag,
+nothing pushed. A public release of this must be numbered above 0.4.666, or a Mac with this build is never offered it.
+Installed on his Mac at his word ("yes install it").
+
+**Then 0.4.667 (667), local, not released** (his "do the callouts too, then build it"): the same worktree reset to
+`1f58a457` and given this change plus the editor's carousels and callouts (`2026-11-30_editor-carousel.md`), the diff
+checked identical to the working tree's. `release-mac.sh` ran through this time: app and disk image accepted and
+stapled, Gatekeeper "Notarized Developer ID". Its feed entry in the worktree's `appcast.xml` reverted; no tag, no
+release, nothing pushed. 0.4.666's outputs kept as `build/release-666`. Installed (09:22), running, no crash reports,
+the tabs reattached. A public release of these must be numbered above 0.4.667.
+
+**One thread in two tabs** (2026-11-30, 12:50, his "What's happening here?" on a Codex transcript): on 0.4.667 his
+Codex was refused with `codexUnknown`, whose advice is `/rename`. Read-only: two tmux sessions, both Codex, both
+titled with the same thread name, and Codex's index had that name for one thread only, so it was one thread open in
+two tabs; a rename shows in both, and the advice couldn't help (the Codex agent followed it). Refusing stays right:
+either tab could be the one asking, and a worker under the wrong tab is worse than none.
+- His correction (13:05, "Shouldn't we fail with 'Two tabs are viewing this session' … and let the user decide?"):
+  "quit Codex in the others" is wrong when the tabs are one tmux session. His were two sessions, two Codex
+  processes (read-only: each pane's own `codex`; glass-44 since closed, its session running on), but a tab can
+  name a session another tab shows (`MacLocalTmux.claimShown` refuses it a second client and its pane says so),
+  and `caller` took the first such tab without a word, for every agent. Closing a tmux tab leaves the session
+  running (help, `terminal-tmux.md`), so "close one" is safe advice; which to keep is his to say.
+- Changed: `caller` returns `Asker` (`.tab` or `.refused(why)`). `tab(showing:among:)`: two or more tabs showing
+  the asking session (by its processes, or OpenCode's pane) → `sessionInTabs(n)`, "close the ones you don't need
+  (the session keeps running)". Codex: `codexTabs` (was `codexCaller`) returns every matching tab with the name;
+  `codexRefusal(thread:tabs:)`: not named → `codexUnnamed`; none → `codexUnknown`; one session in them all →
+  `sessionInTabs`; another thread of that name now (`CodexSubagents.threadCount(named:inIndex:)`, each thread by
+  its newest index line) → `codexNameShared` (`/rename`); else `codexOpenTwice` ("each running its own Codex":
+  close the tabs you don't need, or quit Codex in them). `panes()` reads tmux once. Help: the Codex line, and
+  "Guess which tab is asking" under what an agent can't do.
+- Checks: 40 tests in the agent-tabs and Codex suites pass. Each part shown to fail without it: the refusal's
+  reasons (3 expectations), first of two tabs taken (2), one Codex session counted as two (1), the shared-name
+  check (1), counting lines instead of threads (2).
+- **0.4.668 (668), local, not released** (his "yes, do not ship to to users yet"): the release worktree reset to
+  `1f58a457` and given the working tree's whole diff (0.4.667's change plus this; checked identical), 0.4.667's
+  outputs kept as `build/release-667`. `release-mac.sh` ran through: app and disk image accepted and stapled,
+  Gatekeeper "Notarized Developer ID"; both new refusals' words found in the app's binary. Its feed entry in the
+  worktree's `appcast.xml` reverted; no tag, no release, nothing pushed. Disk image in `<work>/release-668-local/out`.
+  Installed 13:33 with the detached installer: 0.4.668 (668) running, no crash reports, 45 tmux clients back. A
+  public release of these must be numbered above 0.4.668.
+
+## Answering isn't taking over (2026-11-30, his "what's this? We have too much friction for this to work")
+**Observed (his Mac, 0.4.668, read-only):** a Codex lead opened two workers at 12:51 (Claude Code, Antigravity) in new
+folders; each showed its first-run folder-trust prompt; `glass list` said the Claude Code one "needs you" (screen rules)
+and the Antigravity one "unknown" (`glass wait`: idle). He answered both; answering is typing, so both were taken over,
+the lead's sends were refused ("Someone took over … Sends wait until it's handed back"), and he had to Hand Back each by
+hand before a brief could go. The menu read "Hand Back to Examine project and report findings | frametop" (the lead's
+whole title). His asks: "Do these agents have some sort of tell…?", then "yes, test both in the VM and build it".
+
+**The tells (VM, 2026-11-30, a private tmux server, a control-mode client answering `7501;?` from %output; script
+`<work>/agent-tabs/probe7501.py`, helpers `answer-vm.zsh`):**
+- Claude Code 2.1.332 sends `7501;?` and DA1 in the same instant; tmux answers DA1 itself; answered in the same
+  millisecond it still reported nothing (its code: no reply before DA1's is "no"; no setting turns it on; a later
+  `attach:` path is for its own background sessions). After its trust prompt it asked DA1 again, not 7501. A late
+  answer left no stray text on its screen. So Claude Code stays on screen rules (they read its trust prompt: "Enter to
+  confirm · Esc to cancel").
+- Antigravity 1.5.20 sends `7501;?` with no DA1 and waits: answered 0, 50, 250, 1000 or 3000 ms later it reported
+  within ~20 ms (`state=blocked:kind=auth:app=antigravity:msg=<Sign in required>` at its sign-in screen). Its release
+  notes: `AGY_CLI_OSC7501=on` "for a terminal that supports it but doesn't answer the check"; with it set it reported
+  without asking.
+- Its trust prompt's texts from its binary: "Accessing workspace:", "Do you trust the contents of this project?".
+  Not seen on screen: that needs a signed-in Antigravity (his Google sign-in in the VM). Whether it reports `blocked`
+  at that prompt is not verified.
+
+**Changed (his "build it"):**
+- `MacWorkspaceController.personTyped`: keys while the tab's state is needs-you don't take it over; the screen is read
+  first (`SwiftTermHostModel.readScreenNow`, from `onUserInput`), so a prompt drawn a moment ago counts.
+- `MacLocalTerminalConfiguration.agentEnvironment`: `AGY_CLI_OSC7501=on` beside `PI_PROGRAM_STATUS=1`, in a new tab's
+  session environment, a value already set kept.
+- Late answer: `TerminalScreenRules.takesLateAnswer` (Antigravity's: true); `SwiftTermHostModel` remembers a `7501;?`
+  heard under tmux control mode (`heardProgramReport`) and answers it once the pane's rules say the agent takes a late
+  answer, after the output being read; a question is dropped when another agent's rules arrive or the command ends.
+  `TerminalEngine.answerProgram`: the local engine sends it to tmux as `tmuxControl.input` does typing, but never
+  through `sendUserInput` (so never `onUserInput`); the others do nothing (they answered in time). Covers tabs made
+  before the switch existed.
+- Antigravity's screen rules also read "Do you trust the contents of this project?" (for when it doesn't report).
+- `MacWorkspaceView.driverTitle` (Hand Back to …, "driven by …"): the lead tab's own name, else its agent ("Codex"),
+  else its title.
+- Help: `terminal-agent-tabs.md` (answering isn't taking over; the Hand Back name), `terminal-sessions.md`
+  (Antigravity reports itself; its switch; the late answer).
+
+**Checks:** 129 tests in the 8 affected suites pass. Each part shown to fail without it (`answer-bite.zsh`): answering
+taking over (3 expectations), no Antigravity switch (6), no late answer for Antigravity (5), answering without tmux (1),
+a question kept for the next agent (2), answering any agent (3), the trust text unread (1). VM, the Debug build of this
+tree (throwaway copy, stopped and reset after): a `glass open` Claude Code worker in a new folder showed its trust prompt,
+`glass list` "needs you"; Down and Return typed through the app's window trusted the folder; `glass list` "idle", not
+taken over; `glass send` "Sent to …"; an "x" typed at its prompt then took it over. Its menu: "Hand Back to Terminal 1"
+(lead a shell), "Hand Back to Claude Code" (Claude Code in the lead). Two Antigravity workers: one in a new tab
+(switch in its session and process), one started with the switch removed from its process (`env -u`): both "needs
+you: sign in required", the second by the late answer alone; Down typed at its sign-in prompt moved its selection and
+left it needs-you, not taken over. Suites: 1,492 terminal, 448 shell, 269 editor tests pass; this Mac's tmux session
+list the same before and after.
+
+**0.4.669 (669), local, not released:** the release worktree reset to `1f58a457` and given the working tree's whole diff
+(checked identical), 0.4.668's outputs kept as `build/release-668`. `release-mac.sh` ran through: app and disk image
+accepted and stapled, Gatekeeper "Notarized Developer ID", the new strings in the binary. Its feed entry reverted; no
+tag, release or push. Disk image in `<work>/release-669-local/out`. Installed 15:34 with the detached installer:
+running, no crash reports, 45 tmux clients back. A public release of these must be numbered above 0.4.669.
+Tabs made before 0.4.669 don't have `AGY_CLI_OSC7501=on` (tmux sets a session's environment when it makes it); an
+Antigravity started in one is answered late instead.
+Open: Antigravity's folder-trust prompt under a signed-in Antigravity (whether it reports `blocked` there, and its
+screen text) is unverified; it needs his Google sign-in in the VM.
+
+## An allowed old tab, its agent restarted, still no glass (2026-11-30, his "This isn't finished", 0.4.669)
+He opened a tab made before agent tabs were on, turned on Coordination, quit Antigravity and started it again; the
+agent found no `glass` and asked whether a Glass CLI, MCP server or skill was missing. **Observed**, read only (process
+table and environment, `tmux list-panes`, Antigravity's own log):
+- The pane's shell began six days earlier; the new `agy` is its child, so it has that shell's PATH: no command folder,
+  no `GLASS_AGENT_SOCKET`. Allowing a tab can't change a running shell's PATH. /usr/local/bin has no `glass` (the
+  Settings install hasn't been done); he told the agent it should be linked there.
+- Nothing tells an agent that `glass` exists: no skill, no MCP server, no instructions (as released). His 2026-11-29
+  assumption ("an MCP/skill … taking up space in the tools list") is the expectation; the gap is phase 3.
+- **Antigravity's sandbox:** its rules (1.5.20's prompt text) allow the workspace, its own folders, system binaries and
+  /tmp, "no network access and no access to other files outside the workspace unless added explicitly by the user".
+  Its log: a command hit "Operation not permitted" outside the project; the agent then asked for `BypassSandbox`, and
+  Antigravity's safety monitor flagged that (severity 7) and its `env | grep` for glass variables as probing
+  containment (severity 6). The app's socket is in Application Support, outside that sandbox. Not yet tested directly.
+  Phase 0 E5: Codex's and Anthropic's sandboxes refuse the socket too. Antigravity registers MCP servers in
+  `mcp_config.json` (`mcpServers`); an MCP server is started by the agent itself, outside its command sandbox.
+- Proposed (not approved): phase 3 now: `glass mcp` (the verbs as MCP tools, refused outside allowed tabs) and a
+  Settings switch that registers it with each installed agent that takes MCP, with Remove; and the /usr/local/bin
+  install offered where an older tab is allowed, not only in Settings.
+
+## Phase 3: glass's tools, and the tab's notice (2026-11-30)
+**Approved**, his words: "Yes, the mcp route is the right one, and it can use the glass binary in the default location
+without the alias. I'd also like a notice or alert of some kind for situations like this... meaning we used to brag
+about uptime and now it's a liability". **The notice's look, his pick** (three mockups): a banner across the top of the
+tab, gone once the agent restarts; Dismiss hides it for that run of the agent.
+
+**Found before building** (read only, his Mac and upstream source):
+- Where each agent starts its MCP servers: Claude Code and Antigravity as children of the agent in the tab (so the
+  app's lineage walk names the tab); Codex in its background service (`codex app-server --managed-daemon`), one set
+  per thread, with no thread or pane in their environment; OpenCode's service starts them for every tab alike.
+- Codex 0.172 puts `threadId` and `sessionId` in every `tools/call`'s `_meta` (`codex-rs/core/src/mcp_tool_call.rs`,
+  `with_mcp_tool_call_ids_meta`, at tag `rust-v0.172.0`), which the app's thread lookup takes as it does
+  `CODEX_THREAD_ID`.
+- Tool-call limits: Codex 0.172 `DEFAULT_TOOL_TIMEOUT` 300 s; Claude Code has `MCP_TOOL_TIMEOUT` and a per-server
+  limit (default not found); Antigravity's and Pi's not found.
+- Each agent has its own `mcp add`/`mcp remove` (Claude Code 2.1.333, Codex 0.172, agy 1.5.20, Pi). Their lists:
+  `~/.claude.json` `mcpServers` (user scope), `~/.codex/config.toml` `[mcp_servers.*]`, `~/.gemini/config/mcp_config.json`
+  `mcpServers`, `~/.pi/agent/mcp.json` `mcpServers`.
+
+**Implemented** (committed and pushed 2026-12-01, not released):
+- `AgentTabsMCP` (GlassTerminalHost): `glass mcp`, MCP's stdio transport (JSON-RPC 2.0, a message a line), versions
+  2025-11-25 back to 2024-11-05, tools only: `open_tab`, `list_tabs`, `send_to_tab`, `read_tab`, `wait_for_tabs`,
+  `close_tab`, each the command's request on a connection of its own (the app knows the tab by this process's
+  parents); `_meta.threadId` over `CODEX_THREAD_ID`; `--longest-wait N` holds each wait under the agent's limit and
+  answers "Still waiting after N seconds … call wait_for_tabs again" (not an error); cancelled calls get no answer;
+  instructions say the tools work only in an allowed tab and never answer a worker's prompts. `AgentTabs.ask` (the
+  command's resume-after-restart for waits) shared by both; `Reply.stillWaiting` set by the app's wait timeout.
+- `MacGlassAgentTools`: Claude Code (`--scope user`), Codex, Antigravity, Pi; `mcp add glass -- <glass's full path>
+  mcp --longest-wait N` (240 for Claude Code and Codex, 55 for the others), a glass that isn't this app's removed
+  first; success read from the agent's list, never the exit status; when added kept (`glassToolsAdded`); the agent
+  found on the login shell's PATH and common folders, and run with its folder first on PATH (`node` for scripts).
+  OpenCode left out (its service names no tab). `GlassSpawn.run` gives an agent's words and a time limit.
+- Settings ▸ Connections ▸ Agents: a row per agent (Added / Not added / Not found / Another glass server) with Add or
+  Remove; the beta note no longer says nothing is added.
+- The notice (`MacGlassToolsNotice`, `MacGlassToolsBanner`): in an allowed, non-worker tab's pane running an agent:
+  "can't open or drive tabs yet" with **Add glass's Tools**; "started before it had glass's tools. Quit it and start it
+  again"; for an agent without tools in a tab whose session has no glass on its PATH, open a new tab. A pane's program
+  start is read with its tmux context (`MacWorkspacePaneContext.programStarted`); a session's lack of the command asked
+  of tmux once a session (`MacAgentTabs.lacksCommand`, by name and creation time). Allowing a tab no longer opens Get
+  Info (superseded by the banner); it reads the agents' lists again.
+- `open_tab`'s relative folder is taken from the asking tab's (`MacAgentTabs.folder`).
+- Help: `terminal-agent-tabs.md` (glass's tools, When a tab can't use glass, sandboxes, Codex's service, turning off).
+
+**Checks:** `AgentTabsMCPTests` (12) and `MacGlassAgentToolsTests` (14); each of 11 rules shown to fail a test when
+broken (`<work>/agent-tabs/mcp-bite.py`: Codex's thread from `_meta`, the wait step, cancel, still-waiting words, no
+resend, Codex's table end, another path, an add trusted unread, restart order, tmux asked needlessly, the relative
+folder); the first run found the TOML table-end rule untested, and a case was added. Suites: 1,518 terminal, 448 shell,
+269 editor tests pass; this Mac's tmux session list the same before and after. Built `glass mcp` answers initialize
+(2025-06-18) and lists the six tools on stdin, and exits when its input ends.
+**VM** (the Debug build of this tree, throwaway copy, stopped and reset after; Claude Code 2.1.332, Codex 0.172.0,
+agy 1.5.20, Pi 1.7.0, none signed in):
+- Settings found all four (Pi only in `~/.pi/agent/bin`); **Add** for Claude Code, Codex and Pi ran each one's `mcp
+  add`: `~/.claude.json` user `mcpServers.glass`, `[mcp_servers.glass]` in Codex's TOML, Pi's `mcp.json`, each by
+  glass's full path with its `--longest-wait`. Each agent's own check: `claude mcp list` "✔ Connected"; `pi mcp list`
+  "connected, 6 tools" with their names; `codex mcp get glass` reads it.
+- The real Claude Code (`claude -p`, its model a scripted stand-in, `<work>/agent-tabs/fakeapi-tools.py`): Claude Code
+  2.1.332 defers MCP tools behind ToolSearch (their names in the request, the stand-in loads them with `select:`).
+  In a tab not allowed: `open_tab` → "This tab isn't allowed to coordinate." (the app named the tab from the server's
+  parents). Allowed: `open_tab` → `we57g` (a tab opened, `sleep 300` typed), `list_tabs` its row, `read_tab` its
+  screen, `wait_for_tabs` 3 s → "Timed out waiting (we57g: idle)." not an error, `close_tab` → "Closed we57g.",
+  `list_tabs` → none.
+- The notice, Antigravity at its sign-in screen in an allowed tab: "Antigravity CLI can't open or drive tabs yet…" with
+  **Add glass's Tools**; pressed: agy's `mcp_config.json` had glass and the strip read "started before it had glass's
+  tools. Quit it and start it again in this tab."; quit and started again: strip gone, and the new agy's child was
+  `glass mcp --longest-wait 55`. **Remove** in Settings: glass gone from its list, the strip back to Add; **Dismiss** hid
+  it. Not allowed, no strip.
+- Not run: a tool call from Codex (needs sign-in; its service passes the thread in `_meta`, unit-tested), Antigravity
+  (sign-in) or Pi (a model). Codex's service picking up a newly added server for a new thread is unverified.
+
 ## Validation plan
 Unit tests for the paste sequence, readiness and guard rules, lineage and caps, and limit parsing (each shown to fail
 without its fix). VM runs with real agents for each phase; nothing against real servers.

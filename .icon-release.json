@@ -1,0 +1,36 @@
+{
+ "app": "powertools",
+ "release": "2026-11-28-0105",
+ "synced": "2026-11-30T22:50:06-06:00",
+ "from": "icon-lab/releases/2026-11-28-0105/powertools",
+ "items": {
+  "App/GlassPowerTools.icon": {
+   "from": "AppIcon.icon",
+   "kind": "dir",
+   "files": {
+    "Assets/Face.svg": "517c51016fcc7033a9f9b26f6870c081ede9dede50bda8577f2bafb9db9fda7a",
+    "Assets/Grain.png": "dcb0f41091edf0bb41e53cb0c0720c5c3afebfbc16e54a24cc6e1407dc056899",
+    "Assets/Letters.svg": "947a0dbff6990b14039827ceb46c248226c19b56c85ebb6921365a4f8249546f",
+    "Assets/Marks.svg": "69a192215ece1dafbe94d0bfd1e697f6ac3f31330376dae747f6f847d6b1afb8",
+    "Assets/Nut.svg": "efc871f99d81be49ba93ddd5c256799a86b977a6f88d3e53547245b1579cf3bc",
+    "icon.json": "077f3d720f9c97ce2ad8348b86c2560c76518be1c771dc12a6589cf4f2ff60b8"
+   }
+  },
+  "App/Assets.xcassets/GlassPowerTools.solidimagestack": {
+   "from": "AppIcon.solidimagestack",
+   "kind": "dir",
+   "files": {
+    "Back.solidimagestacklayer/Content.imageset/Back.png": "356258cb8aa6c44a8f9b740aa8406912cda94b6ee0b6f9789514004d1264296a",
+    "Back.solidimagestacklayer/Content.imageset/Contents.json": "3b2512d03dacdcaf30b3f5b95fe242bdc72836035883fdd30e798d835109d490",
+    "Back.solidimagestacklayer/Contents.json": "4bddfd9b3da4f012c9a0eea219ac6a7d0565a0062ff2c46725673ccca7647b56",
+    "Contents.json": "18c53ba9aba62ca1df2a3c02d40d4c44ee3c596e8aaad431523da5bbfa507220",
+    "Front.solidimagestacklayer/Content.imageset/Contents.json": "8c8ed9d1e276fd8ac88bb301cd2f3811f6af88b59a0dbe7feba9e96e2ce62189",
+    "Front.solidimagestacklayer/Content.imageset/Front.png": "0ecad94b1bbe35b9a01f07f1838241b624f8f1db7aa04fa1ea1445f38c10be91",
+    "Front.solidimagestacklayer/Contents.json": "4bddfd9b3da4f012c9a0eea219ac6a7d0565a0062ff2c46725673ccca7647b56",
+    "Middle.solidimagestacklayer/Content.imageset/Contents.json": "e5d194b78ea7a244fbec30b113e0e377a910f742ed6f14d35bf192eaaa04a8d4",
+    "Middle.solidimagestacklayer/Content.imageset/Middle.png": "357030b3b41b2081cc10bb3407f682838b1c3434195b4d7214ba3016ba53861d",
+    "Middle.solidimagestacklayer/Contents.json": "4bddfd9b3da4f012c9a0eea219ac6a7d0565a0062ff2c46725673ccca7647b56"
+   }
+  }
+ }
+}

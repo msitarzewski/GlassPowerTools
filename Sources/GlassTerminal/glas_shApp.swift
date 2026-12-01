@@ -46,6 +46,10 @@ public final class MacTerminalAppDelegate: NSObject, NSApplicationDelegate {
         MacBellNotifications.start()
         // Agent tabs (phase 2): `glass` is answered while they are on in Settings.
         MacAgentTabsServer.shared.follow(enabled: GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs))
+        // Agent tabs (phase 3): which agents have glass's tools, for an allowed tab's notice.
+        if GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs) {
+            Task { await MacGlassAgentTools.shared.refresh() }
+        }
         // Codex's sub-agents at work, counted on its tab's mark as Claude Code's background agents are (2026-11-28).
         MacCodexSubagents.start()
         // Agent tabs: each worker's driver written on its tmux session, for every device, once the windows are back

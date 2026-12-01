@@ -239,7 +239,11 @@ whole argument is on [the Why page](https://glasspowertools.com/why.html).
   up to date as it grows when the log is on the Mac, and a Mermaid diagram a terminal prints draws
   with one choice. On the Mac, SQL a terminal prints opens in the query editor on that machine's database, and the
   folder button opens the shell's folder in the Finder, Files or the Editor; on iPhone, iPad and Vision
-  Pro, a picture or file pasted into a terminal is uploaded and its path typed. A workgroup's
+  Pro, a picture or file pasted into a terminal is uploaded and its path typed. A coding agent's tab
+  shows what the agent is doing on every device. On the Mac, agent tabs, an optional beta that is off
+  until you turn it on, let an agent in a tab you allow open tabs beside it, start other agents in them
+  and type their instructions in, in the real terminal where you watch; add glass's tools to Claude
+  Code, Codex, Antigravity or Pi in Settings and the agent has them as its own. A workgroup's
   terminals on a Mac open from your other devices over SSH to that Mac. On Vision Pro, orbs gather in
   a dock, and Focus Mode surrounds you with an environment, built in or your own 3D room or 360°
   photo, to walk about in: a room of your own can move, keep the time on its clocks, play its sounds
@@ -283,7 +287,8 @@ The [help](https://glasspowertools.com/help/) is written from the app's own code
   [keys and trust](https://glasspowertools.com/help/terminal-keys-and-trust.html),
   [tmux](https://glasspowertools.com/help/terminal-tmux.html),
   [workgroups](https://glasspowertools.com/help/terminal-workgroups.html),
-  [looks](https://glasspowertools.com/help/terminal-looks.html)
+  [looks](https://glasspowertools.com/help/terminal-looks.html),
+  [agents in tabs](https://glasspowertools.com/help/terminal-agent-tabs.html) (beta)
 - **Databases:** [add one](https://glasspowertools.com/help/database-add-service.html),
   [the workspace](https://glasspowertools.com/help/database-workspace.html),
   [the schema diagram](https://glasspowertools.com/help/database-schema-diagram.html)
@@ -338,7 +343,9 @@ Glass Power Tools is free and has no ads, accounts or subscriptions. If it earns
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Before your first pull request is merged, agree to the
-[Contributor License Agreement](CLA.md) by putting its sentence in the pull request.
+[Contributor License Agreement](CLA.md) by putting its sentence in the pull request. Turn on the
+secret checks in your clone first (`brew install git-secrets`, then `Tools/Secrets/install.sh`): they
+refuse a commit or a push that holds a private key, a token or an API key.
 
 ## More from Michael
 

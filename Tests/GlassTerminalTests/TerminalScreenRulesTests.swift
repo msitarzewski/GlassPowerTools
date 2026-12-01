@@ -81,11 +81,55 @@ struct TerminalScreenRulesTests {
         #expect(rules.state(of: working + ["", "", ""]) == .working)
     }
 
-    @Test("Antigravity: its permission prompt; anything else isn't said")
+    @Test("Antigravity: its permission and folder-trust prompts; anything else isn't said")
     func antigravity() {
         let rules = TerminalScreenRules.antigravity
         #expect(rules.state(of: [" Requesting permission for:", "   rm -rf build", " Run this command?", " > Yes"]) == .blocked)
+        #expect(rules.state(of: [" Accessing workspace:", " /tmp/work", " Do you trust the contents of this project?", " > Yes"])
+                == .blocked)
         #expect(rules.state(of: ["> ", "  gemini 3 · auto"]) == nil, "its working screen wasn't studied: no idle either")
+    }
+
+    /// The VM, 2026-11-30, a private tmux server and a control-mode client: Antigravity 1.5.20 asked `7501;?` and no DA1,
+    /// and reported within a millisecond of an answer sent 50 ms, 1 s or 3 s later; Claude Code 2.1.332 asked it beside
+    /// DA1, which tmux answered first, and never reported though answered at once.
+    @Test("a question tmux dropped is answered once the agent is known, only to one that takes a late answer, never as typing")
+    func lateAnswer() async {
+        let model = SwiftTermHostModel()
+        var sent: [String] = []
+        var typed = 0
+        model.answersProgram = { sent.append($0) }
+        model.onUserInput = { typed += 1 }
+        model.isTmuxControlClient = true
+        model.heardProgramReport(ArraySlice("?".utf8))
+        await Task.yield()
+        #expect(sent.isEmpty, "the agent not known yet")
+        model.screenRules = .antigravity
+        #expect(sent == [TerminalProgramStatusReader.queryAnswer], "known: answered")
+        model.screenRules = nil
+        model.screenRules = .antigravity
+        #expect(sent.count == 1, "once")
+
+        // Asked once Antigravity is known: answered straight after the output being read.
+        model.heardProgramReport(ArraySlice("?".utf8))
+        await Task.yield()
+        #expect(sent.count == 2)
+
+        // Claude Code asks as it starts, before it is known; known, its question goes (it took tmux's answer to DA1 as
+        // no), and an agent after it doesn't get it.
+        model.screenRules = nil
+        model.heardProgramReport(ArraySlice("?".utf8))
+        await Task.yield()
+        model.screenRules = .claudeCode
+        model.screenRules = .antigravity
+        #expect(sent.count == 2, "Claude Code's question isn't Antigravity's")
+
+        // Without tmux the terminal answered as it read the question.
+        model.isTmuxControlClient = false
+        model.heardProgramReport(ArraySlice("?".utf8))
+        await Task.yield()
+        #expect(sent.count == 2)
+        #expect(typed == 0, "no answer counts as typing")
     }
 
     @Test("the agents with rules: Claude Code and Antigravity; those that report get none")

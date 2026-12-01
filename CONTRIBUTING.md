@@ -7,6 +7,12 @@ databases, remote desktops and an editor — built natively for Vision Pro, Mac,
 
 - Read [Documentation/BUILDING.md](Documentation/BUILDING.md) to build it and run the tests,
   including how to sign it under your own team.
+- Turn on the secret checks once in your clone: `brew install git-secrets`, then
+  `Tools/Secrets/install.sh`. Its hooks refuse a commit, a commit message or a push that holds a
+  private key, an access token or an API key (`Tools/Secrets/patterns.txt`); `.gitallowed` lists text
+  that only looks like one, such as a test's made-up token. Give the script a file of your own
+  machines' names and addresses, kept outside the repository, and those are refused too (its header
+  says how). Don't skip the hooks with `--no-verify`: the push check catches it anyway.
 - For anything larger than a small fix, open an issue first to agree the approach.
 - Security problems go through private reporting, not issues: see [SECURITY.md](SECURITY.md).
 

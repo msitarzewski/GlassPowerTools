@@ -70,14 +70,14 @@ Choosing the tab clears it. A bell in the terminal you're looking at leaves noth
 
 ## A coding agent's state
 
-A terminal running a coding agent shows what the agent is doing, everywhere a bell shows, with bars of other colours. Codex, OpenCode and Pi say so themselves. For Claude Code and Antigravity's CLI, the terminal reads it from their screens.
+A terminal running a coding agent shows what the agent is doing, everywhere a bell shows, with bars of other colours. Codex, OpenCode, Pi and Antigravity's CLI say so themselves. For Claude Code, the terminal reads it from its screen.
 
 - **Working**: the agent's mark pulses. A number on the mark counts the background agents it has at work: Claude Code's background agents, and Codex's sub-agents in the Mac's own terminals.
 - **Needs you** (a permission, a question, a login): an orange bar. On Mac, a wait that begins out of sight is counted on the Dock icon, or notified, as a bell is.
 - **Done**: a green bar, when it finished while you weren't looking.
 - **Error**: a red bar.
 
-Each bar stays until you look at that terminal. When a tab has more than one, the bar shows the most urgent: needs you, then an error, a bell, done. **Get Info** shows the agent's **State** too, and for Codex on a Mac, what its plan has left (**Plan**), read from Codex's own files on that Mac. Pi reports its state when `PI_PROGRAM_STATUS=1` is set, which the Mac's own terminals do for you.
+Each bar stays until you look at that terminal. When a tab has more than one, the bar shows the most urgent: needs you, then an error, a bell, done. **Get Info** shows the agent's **State** too, and for Codex on a Mac, what its plan has left (**Plan**), read from Codex's own files on that Mac. Pi reports its state when `PI_PROGRAM_STATUS=1` is set, and Antigravity's CLI when `AGY_CLI_OSC7501=on` is, which the Mac's own terminals do for you. In a Mac terminal opened before that was set, the app answers Antigravity's CLI when it starts, and it reports all the same.
 
 ## When a terminal loses its connection
 

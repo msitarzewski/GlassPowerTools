@@ -232,16 +232,15 @@ struct MacWorkspaceView: View {
         }
     }
 
-    /// Allowed from the menu in a tab that began before agent tabs were on, Get Info opens beside it with the command's
-    /// full path for its agent, which won't find glass by name (the owner's pick, 2026-11-28).
+    /// Allowed, the tab says at once if its agent can't use glass (`MacGlassToolsNotice`: the owner's pick, 2026-11-30,
+    /// a banner in the tab, which took the place of opening Get Info beside a tab older than agent tabs, 2026-11-28).
+    /// Each agent's list is read again then, as it may have changed since.
     private func coordinationBinding(_ controller: MacWorkspaceController) -> Binding<Bool> {
         Binding(get: { controller.agentRole.allowsCoordination }, set: { allowed in
             var role = controller.agentRole
             role.allowsCoordination = allowed
             windowController.setAgentRole(role, of: controller.workspaceID)
-            if allowed, infoTabID != controller.workspaceID, MacAgentTabs.shared.beganWithoutCommand(controller) {
-                infoTabID = controller.workspaceID
-            }
+            if allowed { Task { await MacGlassAgentTools.shared.refresh() } }
         })
     }
 
@@ -261,9 +260,16 @@ struct MacWorkspaceView: View {
     }
 
     /// The name of the tab whose agent drives `controller`.
+    /// Who drives a tab an agent opened, short: the driving tab's own name if it was given one, else the agent in it
+    /// ("Codex"), else its title. Its title alone was the agent's whole topic and folder ("Hand Back to Examine project
+    /// and report findings | frametop", his menu, 2026-11-30).
     private func driverTitle(of controller: MacWorkspaceController) -> String {
-        windowController.tabs.first { $0.workspaceID == controller.agentRole.driver }?
-            .windowIdentity(servers: sessionManager.serverManager.servers).title ?? "Its Tab"
+        guard let driver = windowController.tabs.first(where: { $0.workspaceID == controller.agentRole.driver }) else {
+            return "Its Tab"
+        }
+        if let label = driver.tabLabel, !label.isEmpty { return label }
+        if let agent = driver.tabAgent { return agent.displayName }
+        return driver.windowIdentity(servers: sessionManager.serverManager.servers).title
     }
 
     /// What the toolbar's + offers, and the sidebar's empty space: a terminal, a basic one, the
@@ -1384,6 +1390,29 @@ private struct MacWorkspaceTabContent: View {
         if let paneID = controller.focusedPaneID { closePane(paneID) }
     }
 
+    /// The pane's agent, where glass's tools can be added to it.
+    private func glassNoticeAgent(for pane: MacWorkspacePane) -> MacGlassAgent? {
+        controller.agent(for: pane.id).flatMap(MacGlassAgent.init)
+    }
+
+    /// What an allowed tab's pane says when its agent can't use glass, unless dismissed for this run of its agent.
+    private func glassNotice(for pane: MacWorkspacePane) -> MacGlassToolsNotice? {
+        guard settingsManager.agentTabs, controller.agentRole.allowsCoordination else { return nil }
+        let context = controller.paneContextByPaneID[pane.id]
+        if controller.glassNoticeDismissed[pane.id] == MacWorkspaceController.noticeKey(context?.programStarted) {
+            return nil
+        }
+        let agent = controller.agent(for: pane.id)
+        let tools = MacGlassAgentTools.shared
+        let kind = agent.flatMap(MacGlassAgent.init)
+        return MacGlassToolsNotice.of(
+            allowed: true, isWorker: controller.agentRole.isWorker, agent: agent, started: context?.programStarted,
+            status: kind.flatMap { tools.statuses[$0] }, addedAt: kind.flatMap { tools.addedAt($0) },
+            beganWithoutCommand: {
+                MacAgentTabs.shared.lacksCommand(session: pane.intent.localTmuxSession, created: context?.sessionCreated)
+            })
+    }
+
     @ViewBuilder
     private func paneView(_ pane: MacWorkspacePane, showsPaneChrome: Bool) -> some View {
         let isFocused = allowsTerminalFocus && controller.focusedPaneID == pane.id
@@ -1408,6 +1437,16 @@ private struct MacWorkspaceTabContent: View {
                     onProcessStatusChange: { controller.updateLocalProcessStatus($0, for: pane.id) },
                     onContextChange: { controller.updatePaneContext(title: $0, directory: $1, for: pane.id) },
                     agent: { controller.agent(for: pane.id) },
+                    glassNotice: glassNotice(for: pane),
+                    glassNoticeAdding: glassNoticeAgent(for: pane).map { MacGlassAgentTools.shared.working.contains($0) } ?? false,
+                    onAddGlassTools: {
+                        guard let agent = glassNoticeAgent(for: pane) else { return }
+                        Task { await MacGlassAgentTools.shared.add(agent) }
+                    },
+                    onDismissGlassNotice: {
+                        controller.glassNoticeDismissed[pane.id] =
+                            MacWorkspaceController.noticeKey(controller.paneContextByPaneID[pane.id]?.programStarted)
+                    },
                     hostModel: runtime.model,
                     processState: runtime.processState
                 )

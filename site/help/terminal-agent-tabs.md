@@ -1,7 +1,7 @@
 # Let agents work in tabs (beta)
 
 > [!NOTE]
-> Agent tabs are a **beta**, and **optional**. They're off until you turn them on in Settings, and even then they work only in tabs you allow one at a time. Nothing is added to an agent's tools, settings or instructions. An agent uses the `glass` command only when you, or instructions you give it, tell it to.
+> Agent tabs are a **beta**, and **optional**. They're off until you turn them on in Settings, and even then they work only in tabs you allow one at a time. Nothing is added to an agent unless you add glass's tools to it (see [glass's tools](#glasss-tools)); without them, an agent uses the `glass` command only when you, or instructions you give it, tell it to.
 
 With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can open tabs beside it, start other agents in them and type its instructions into them. All of it happens in the real terminal, where you can watch. A message arrives as a paste would, after a line saying which tab sent it, and you can take a tab over at any time by typing in it.
 
@@ -14,11 +14,11 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 ## Turn it on
 
 1. Open Settings, choose **Connections**, and under **Agents** turn on **Let agents open and drive tabs**.
-2. Open a new local terminal tab. Tabs that were already open don't have `glass` by name; see [Tabs opened before you turned it on](#tabs-opened-before-you-turned-it-on).
-3. Allow the tab: right-click it in the sidebar and choose **Allow Coordination**, or choose **Get Info…** and turn on **Coordination**. Both are the same setting, kept with the tab.
-4. Start your agent in that tab and tell it what to do with `glass`, for example: *"Run `glass help`. Then open a tab running Codex, ask it to review the change in this folder, wait until it's done and tell me what it found."*
+2. Below it, choose **Add** beside each agent you use: Claude Code, Codex, Antigravity's CLI, Pi. This gives the agent glass's tools (see [glass's tools](#glasss-tools)).
+3. Allow a tab: right-click it in the sidebar and choose **Allow Coordination**, or choose **Get Info…** and turn on **Coordination**. Both are the same setting, kept with the tab.
+4. Start your agent in that tab, or start it again if it was already running there, and tell it what to do, for example: *"Open a tab running Codex, ask it to review the change in this folder, wait until it's done and tell me what it found."*
 
-**Allow Coordination** appears only while agent tabs are on, and never on a tab an agent opened or a tab connected to another machine.
+**Allow Coordination** appears only while agent tabs are on, and never on a tab an agent opened or a tab connected to another machine. If the agent in an allowed tab can't use glass yet, the tab says so across its top, and what to do (see [When a tab can't use glass](#when-a-tab-cant-use-glass)).
 
 ## The glass command
 
@@ -35,6 +35,16 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 
 What `glass send` types arrives as one paste, after a line such as *From Claude Code in tab ‘review’:*, followed by one Enter. It's never typed twice.
 
+## glass's tools
+
+The same commands come as tools an agent sees whenever it starts: `open_tab`, `list_tabs`, `send_to_tab`, `read_tab`, `wait_for_tabs` and `close_tab`. With them, an agent knows it can open and drive tabs without being told about glass, in any tab you allow, however long ago the tab was opened.
+
+- **Adding them:** Settings ▸ **Connections** ▸ **Agents** lists Claude Code, Codex, Antigravity's CLI and Pi, each with **Add** or **Remove**. Glass Power Tools uses each agent's own `mcp add` command, which gives the agent the `glass mcp` server by its full path. Nothing else in the agent's settings changes. An allowed tab whose agent doesn't have the tools offers **Add glass's Tools** too.
+- **An agent reads them when it starts.** One that was already running doesn't have them until you quit it and start it again.
+- **They do nothing elsewhere.** In a tab you haven't allowed, or with agent tabs turned off, each tool says why and does nothing.
+- **A long wait comes in steps.** An agent gives each tool call only so long, so `wait_for_tabs` answers *still waiting* before that and the agent asks again.
+- **OpenCode** keeps the `glass` command: run as its background service, it starts tools there for every tab alike, so they can't tell which tab is asking.
+
 ## What you see
 
 - **In the sidebar**, a tab an agent opened sits right below the tab that opened it, indented, with **driven by** and that tab's name under its own, and a line joining their marks.
@@ -44,7 +54,9 @@ What `glass send` types arrives as one paste, after a line such as *From Claude 
 
 ## Take over and hand back
 
-Typing in a tab an agent opened takes it over: its bar turns grey, and the agent that opened it can't send to it, so your typing and its messages never mix. Choosing the tab, scrolling or clicking in it doesn't take it over. To give it back, right-click the tab and choose **Hand Back to** *name*.
+Typing in a tab an agent opened takes it over: its bar turns grey, and the agent that opened it can't send to it, so your typing and its messages never mix. Choosing the tab, scrolling or clicking in it doesn't take it over. To give it back, right-click the tab and choose **Hand Back to** *name*: the name you gave the tab that opened it, or else the agent in it, such as **Hand Back to Codex**.
+
+Answering the agent doesn't take the tab over either. While the tab's bar is orange (its agent is asking you to trust a folder, allow a command or answer a question), your keys answer it and the tab stays with the agent that opened it, which can send to it again once its agent is back at its prompt. `glass` never answers those itself.
 
 ## What an agent can't do
 
@@ -55,18 +67,37 @@ These keep mistakes from happening:
 - **Go more than one level deep.** A tab an agent opened can't open or drive tabs itself.
 - **Open more than eight tabs** from one tab at a time.
 - **Reach other machines.** Only this Mac's local terminals in tmux, never SSH tabs.
+- **Guess which tab is asking.** When two tabs show the same tmux session, `glass` says so and does nothing until you close one of them. The session keeps running.
 
 They aren't a wall against a program that sets out to misbehave: anything running as you could reach tmux directly. Allow coordination only in tabs whose agent you'd let type in your terminals.
 
+## When a tab can't use glass
+
+Tabs, their shells and their agents can run for days, and each learns what it can do only as it starts. So when you allow a tab whose agent can't use glass yet, a strip across the top of the tab says why and what to do:
+
+- **The agent doesn't have glass's tools:** choose **Add glass's Tools** there, or **Add** in Settings.
+- **The agent started before its tools were added:** quit it and start it again in that tab. The strip goes away once it has.
+- **The agent doesn't take glass's tools (OpenCode, say) and the tab was opened before agent tabs were on:** open a new tab for it, or see below.
+
+**Dismiss** hides the strip until the agent in that tab next starts.
+
 ## Tabs opened before you turned it on
 
-A tab gets `glass` on its PATH when it starts. A program's PATH can't change while it runs, so a tab opened before agent tabs were on doesn't find `glass` by name. Allowing such a tab opens its **Get Info**, which shows the command's full path with **Copy**. Give its agent that path, or open a new tab.
+An agent with glass's tools doesn't need this: they work in any allowed tab. For the `glass` command, a tab gets it on its PATH when it starts. A program's PATH can't change while it runs, so a tab opened before agent tabs were on doesn't find `glass` by name. Its **Get Info** shows the command's full path with **Copy**. Give its agent that path, or open a new tab.
 
 To have `glass` by name in every tab, old or new, go to Settings ▸ **Connections** ▸ **Agents** and choose **Install…** beside **glass in /usr/local/bin**. It asks for your password when that folder is the system's. This puts `glass` on the PATH of every terminal on the Mac, but only an allowed tab can use it. **Remove…** takes it away. Something else named `glass` there is never touched.
 
 ## Agents in a sandbox
 
-Some agents run their commands in a sandbox that keeps them from reaching other programs. `glass` talks to the app, so such an agent may need your approval to run it outside the sandbox. If `glass` says Glass Power Tools isn't answering while the app is running with agent tabs on, check the agent's sandbox or permission settings.
+Some agents run their commands in a sandbox that keeps them from reaching other programs. glass's tools aren't commands: the agent starts their server itself, outside its sandbox, so they need no exception. The `glass` command talks to the app, so an agent that runs it in a sandbox may need your approval to run it outside. If `glass` says Glass Power Tools isn't answering while the app is running with agent tabs on, check the agent's sandbox or permission settings.
+
+## Codex's background service
+
+When Codex's background service is running (Codex's remote control keeps it running, for example), every Codex on the Mac runs its commands, and starts its tools, there rather than in its own tab. `glass` then finds the tab by the thread's name in the title Codex shows on it. So:
+
+- **The thread's name is what counts.** Codex names a new thread a moment into its first request, and `glass` waits up to 30 seconds for the name. If two Codex tabs show threads of the same name, give one another name with `/rename` in Codex. If the same thread is open in two tabs, each running its own Codex, a new name shows in both: close the tab you don't need (its session keeps running in **Active**), or quit Codex in it.
+- **Use glass's tools**, or run `glass` by its full path, shown in the tab's **Get Info**, or install it in /usr/local/bin (see [Tabs opened before you turned it on](#tabs-opened-before-you-turned-it-on)). The service's commands don't have the tab's PATH.
+- To keep a Codex out of the service, start it with `codex --no-daemon`. Its commands then run in its tab like any other agent's.
 
 ## After a quit, an update or a restart
 
@@ -79,4 +110,4 @@ The tabs are tmux sessions on your Mac, so Active on your iPhone, iPad, Vision P
 
 ## Turn it off
 
-Turn off **Let agents open and drive tabs**. The app stops answering `glass`, and **Allow Coordination** disappears from tab menus. Tabs that are open stay open, with their agents running, as ordinary tabs.
+Turn off **Let agents open and drive tabs**. The app stops answering `glass` and its tools, and **Allow Coordination** disappears from tab menus. Tabs that are open stay open, with their agents running, as ordinary tabs. To take glass's tools out of an agent too, choose **Remove** beside it in the same place.

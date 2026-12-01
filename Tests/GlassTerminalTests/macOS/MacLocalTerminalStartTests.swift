@@ -341,7 +341,7 @@ struct MacLocalTerminalStartTests {
         #expect(plain.fallbackDirectory == FileManager.default.homeDirectoryForCurrentUser.path)
         let tmux = MacLocalTerminalConfiguration.resolve(shell: nil, directory: folder, tmuxSession: "glass-3",
                                                          tmux: "/opt/homebrew/bin/tmux")
-        let agent = MacLocalTmux.takesSessionEnvironment("/opt/homebrew/bin/tmux") ? ["-e", "PI_PROGRAM_STATUS=1"] : []
+        let agent = MacLocalTmux.takesSessionEnvironment("/opt/homebrew/bin/tmux") ? ["-e", "PI_PROGRAM_STATUS=1", "-e", "AGY_CLI_OSC7501=on"] : []
         #expect(tmux.arguments == ["-u", "-T", "sync,RGB", "new-session", "-A", "-s", "glass-3", "-c", folder] + agent)
         #expect(tmux.fallbackDirectory == FileManager.default.homeDirectoryForCurrentUser.path)
         #expect(MacLocalTerminalConfiguration.tmuxLaunch(shell: nil, directory: folder).directory == folder)

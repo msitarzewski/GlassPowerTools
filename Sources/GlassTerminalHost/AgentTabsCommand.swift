@@ -8,7 +8,8 @@
 //  terminal - NO through shell piping tricks"). The command is the Terminal Host helper run by another name: small,
 //  signed as the app is, nothing of the app's linked. It asks the app over a Unix socket in the app's folder, one
 //  request a connection; the app knows the caller by the process that connected, never by anything the caller says,
-//  except OpenCode's pane (its commands run under its shared server, not its tab).
+//  except where an agent's commands run under its shared server, not its tab: OpenCode's pane, and Codex's thread
+//  when Codex runs its background service (2026-11-30).
 //
 
 import Foundation
@@ -69,9 +70,15 @@ public nonisolated enum AgentTabs {
         /// wait: what for, and for how long at most, in seconds.
         public var until: Until?
         public var timeout: Double?
-        /// The caller's tmux pane, which the app trusts only where the caller's own processes can't name its tab
-        /// (OpenCode's shared server).
+        /// The caller's tmux pane, which the app takes only from OpenCode (`openCodeSession`), where the caller's own
+        /// processes can't name its tab: its shared server hands each command its own tab's pane.
         public var tmuxPane: String?
+        /// `OPENCODE_SESSION_ID`: the command is OpenCode's.
+        public var openCodeSession: String?
+        /// `CODEX_THREAD_ID`: the Codex thread that ran the command. Codex's background service, which serves every
+        /// Codex on the Mac, runs its commands with its own environment, `TMUX_PANE` the tab it was started from (the
+        /// owner's Mac, 2026-11-30), so the app goes by the thread instead.
+        public var codexThread: String?
         /// wait: asked again after the app restarted during it (an update), which forgot when the last message was
         /// sent: a tab at rest now counts as there.
         public var resumed: Bool?
@@ -98,11 +105,15 @@ public nonisolated enum AgentTabs {
         /// What to print: a refusal's reason, a handle, the screen's text.
         public var text: String?
         public var workers: [Worker]?
+        /// wait: it ran out of time, and where each tab was then (`w7k2p: working, …`). `glass mcp` waits in shorter
+        /// steps than an agent may ask for, under the agent's own limit for a tool call, and says to ask again.
+        public var stillWaiting: String?
 
-        public init(ok: Bool, text: String? = nil, workers: [Worker]? = nil) {
+        public init(ok: Bool, text: String? = nil, workers: [Worker]? = nil, stillWaiting: String? = nil) {
             self.ok = ok
             self.text = text
             self.workers = workers
+            self.stillWaiting = stillWaiting
         }
 
         public static func refused(_ reason: String) -> Reply { Reply(ok: false, text: reason) }
@@ -126,6 +137,9 @@ public nonisolated enum AgentTabs {
                 block until a tab gets there (counted from now); prints which and how
           glass close HANDLE
                 end the tab and what runs in it
+          glass mcp
+                the same, as an MCP server on standard input and output, for an agent to start itself
+                (Settings ▸ Connections ▸ Agents adds it to the agents on this Mac)
 
         A tab opened this way can't open or drive tabs itself. Its permission prompts are for the person to answer.
         """
@@ -244,6 +258,7 @@ public nonisolated enum AgentTabs {
 
     /// The command's whole program, ended with its status: 0 done, 1 refused or failed, 2 misused.
     public static func main(_ arguments: [String] = CommandLine.arguments) -> Never {
+        if arguments.count > 1, arguments[1] == "mcp" { AgentTabsMCP.main(Array(arguments.dropFirst(2))) }
         var request: Request
         do throws(ParseError) {
             request = try parse(Array(arguments.dropFirst()))
@@ -252,29 +267,16 @@ public nonisolated enum AgentTabs {
             FileHandle.standardError.write(Data((text + "\n").utf8))
             exit(arguments.count > 1 && ["help", "-h", "--help"].contains(arguments[1]) ? 0 : 2)
         }
-        request.tmuxPane = ProcessInfo.processInfo.environment["TMUX_PANE"]
+        let environment = ProcessInfo.processInfo.environment
+        request.tmuxPane = environment["TMUX_PANE"]
+        request.openCodeSession = environment["OPENCODE_SESSION_ID"]
+        request.codexThread = environment["CODEX_THREAD_ID"]
         if request.verb == .open {
             request.directory = directory(request.directory, from: FileManager.default.currentDirectoryPath)
         }
-        let started = Date()
-        var answer = exchange(request, socket: socketPath())
-        // The app quit while a wait was under way — an update restarts it, and the tabs keep running in tmux: the wait
-        // is asked again once it answers, for what's left of its time (the owner's live run, 2026-11-28: a wait cut
-        // off by an install). Never another verb: a send must not be typed twice.
-        if request.verb == .wait, answer == .dropped {
+        let answer = ask(request, dropped: {
             FileHandle.standardError.write(Data("glass: Glass Power Tools stopped answering (restarting?); waiting for it to come back…\n".utf8))
-            request.resumed = true
-            let giveUp = Date() + resumeWait
-            repeat {
-                Thread.sleep(forTimeInterval: 1)
-                if let timeout = request.timeout {
-                    let left = timeout - Date().timeIntervalSince(started)
-                    guard left > 0 else { break }
-                    request.timeout = left
-                }
-                answer = exchange(request, socket: socketPath())
-            } while answer.isUnanswered && Date() < giveUp
-        }
+        })
         switch answer {
         case .reply(let reply):
             let text = output(of: reply, verb: request.verb)
@@ -291,6 +293,35 @@ public nonisolated enum AgentTabs {
             FileHandle.standardError.write(Data((droppedWords + "\n").utf8))
             exit(1)
         }
+    }
+
+    /// Asks the app, and for a wait the app dropped, again once it answers. The app quit while a wait was under way —
+    /// an update restarts it, and the tabs keep running in tmux: the wait is asked again once it answers, for what's
+    /// left of its time (the owner's live run, 2026-11-28: a wait cut off by an install). Never another verb: a send
+    /// must not be typed twice. `dropped` is told once, as the wait starts over.
+    public static func ask(_ request: Request,
+                           exchange: (Request) -> Exchange = { exchange($0, socket: socketPath()) },
+                           sleep: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) },
+                           now: () -> Date = Date.init,
+                           dropped: () -> Void = {}) -> Exchange {
+        var request = request
+        let started = now()
+        var answer = exchange(request)
+        guard request.verb == .wait, answer == .dropped else { return answer }
+        dropped()
+        request.resumed = true
+        let giveUp = now() + resumeWait
+        let timeout = request.timeout
+        repeat {
+            sleep(1)
+            if let timeout {
+                let left = timeout - now().timeIntervalSince(started)
+                guard left > 0 else { break }
+                request.timeout = left
+            }
+            answer = exchange(request)
+        } while answer.isUnanswered && now() < giveUp
+        return answer
     }
 
     /// How long a wait cut off by the app quitting waits for it to come back: an update's restart takes seconds.

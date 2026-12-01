@@ -51,14 +51,21 @@ public struct TerminalScreenRules: Equatable, Sendable {
         }
     }
 
+    /// The program waits for the answer to its OSC 7501 question however late it comes, so where tmux dropped the
+    /// terminal's answer the app sends it once it knows the program, and the program reports from then on
+    /// (Antigravity: the VM, 2026-11-30, answered 3 s late, it reported within a millisecond). Not Claude Code, which
+    /// takes tmux's prompt answer to the DA1 it sends alongside as "no".
+    public var takesLateAnswer: Bool
+
     public init(app: String, needsYou: [String], working: [String], idleWhenNeither: Bool, rows: Int = 10,
-                helpers: Helpers? = nil) {
+                helpers: Helpers? = nil, takesLateAnswer: Bool = false) {
         self.app = app
         self.needsYou = needsYou
         self.working = working
         self.idleWhenNeither = idleWhenNeither
         self.rows = rows
         self.helpers = helpers
+        self.takesLateAnswer = takesLateAnswer
     }
 
     /// The state the screen shows; nil when the rules can't say. The program's own: helpers at work are counted apart
@@ -120,10 +127,13 @@ public extension TerminalScreenRules {
                          waitingAfter: " background agent"))
 
     /// Antigravity CLI 1.5 (the VM run, 2026-11-27): a command permission asks "Run this command?" under "Requesting
-    /// permission for:". Its working screen wasn't recorded, so neither means nothing here.
+    /// permission for:"; its folder-trust prompt asks "Do you trust the contents of this project?" (1.5.20's binary).
+    /// Its working screen wasn't recorded, so neither means nothing here. It reports for itself once answered, however
+    /// late, or with `AGY_CLI_OSC7501=on` (`MacLocalTerminalConfiguration.agentEnvironment`): then its screen isn't read.
     static let antigravity = TerminalScreenRules(
         app: "antigravity",
-        needsYou: ["Run this command?", "Requesting permission for:"],
+        needsYou: ["Run this command?", "Requesting permission for:", "Do you trust the contents of this project?"],
         working: [],
-        idleWhenNeither: false)
+        idleWhenNeither: false,
+        takesLateAnswer: true)
 }

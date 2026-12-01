@@ -532,3 +532,12 @@ These sit on top of the four core rules in [AGENTS.md](../AGENTS.md) and apply t
 67. **Ask before calling an uncommitted change the owner's.** Two stray edits — a README space and an agent's own UI
     probe — were carried for days as "the owner's" and worked around at every commit and test run, on a guess nobody
     checked (2026-10-13). Look at the change and its history (`git log`, the session record), then ask.
+68. **git-secrets guards every commit, message and push (2026-11-30, the owner's "make sure we use gitsecrets").**
+    `Tools/Secrets/install.sh` turns it on in a clone: the commit hooks and the push check (`Tools/Secrets/hook`,
+    copied into the hooks folder; a push checks the lines each pushed commit adds and its message, through
+    `Tools/Secrets/scan-commits.sh`), which refuse when they can't check, the public patterns
+    (`Tools/Secrets/patterns.txt`: keys and tokens) and, as a second provider, a file of private patterns kept outside
+    the repository (rule 61's names and addresses, made from live sources such as `tailscale status`, never a hand
+    list). Text that only looks like a secret is allowed in `.gitallowed`, with its reason; nothing private is ever
+    allowed there, since the file is public. Never `--no-verify`. The checks complement rule 61's review, they don't
+    replace it: an ordinary word that is also a machine's name can't be a pattern.

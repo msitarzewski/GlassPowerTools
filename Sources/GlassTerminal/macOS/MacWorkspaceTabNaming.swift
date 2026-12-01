@@ -29,6 +29,9 @@ nonisolated struct MacWorkspacePaneContext: Equatable, Sendable {
     /// 2026-10-14). Only tmux answers the first; nil everywhere else.
     var program: String? = nil
     var programArguments: String? = nil
+    /// When the foreground program started, from this Mac's process table (agent tabs, phase 3): an agent that started
+    /// before glass's tools were added to it doesn't have them (`MacGlassToolsNotice`). Nil for a shell at its prompt.
+    var programStarted: Date? = nil
     /// A bell rang in the pane's tmux session that no device has shown since (`TerminalTmux.bellOption`, 2026-11-15).
     var bell = false
     /// When tmux made the pane's session (`TerminalTmux.Session.created`, 2026-11-19): the pane keeps it, so a relaunch

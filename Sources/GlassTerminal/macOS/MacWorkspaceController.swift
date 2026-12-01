@@ -68,6 +68,12 @@ final class MacWorkspaceController {
     var agentRole = MacAgentTabRole()
     /// Told when this tab changes its own role (a person typed in a worker tab), so its window saves it.
     @ObservationIgnored var agentRoleChanged: (() -> Void)?
+    /// Agent tabs (phase 3): a pane's notice the person dismissed (`MacGlassToolsNotice`), until its program starts
+    /// again: when the dismissed one started (`MacWorkspacePaneContext.programStarted`; -1 for not known).
+    var glassNoticeDismissed: [UUID: TimeInterval] = [:]
+
+    /// What a pane's notice is keyed by: its program's start.
+    static func noticeKey(_ started: Date?) -> TimeInterval { started?.timeIntervalSince1970 ?? -1 }
     /// What each pane's terminal says about itself, for the automatic name.
     private(set) var paneContextByPaneID: [UUID: MacWorkspacePaneContext] = [:]
     /// The shortest time between two changes of the automatic name; zero applies every change.
@@ -758,7 +764,10 @@ final class MacWorkspaceController {
     private func observeOutput(of model: SwiftTermHostModel) {
         model.onOutputActivity = { [weak self] in self?.noteOutput() }
         // Agent tabs (phase 2): a person typing in a worker tab takes it over; the driver's sends wait.
-        model.onUserInput = { [weak self] in self?.personTyped() }
+        model.onUserInput = { [weak self, weak model] in
+            model?.readScreenNow()
+            self?.personTyped()
+        }
         // A pane made while its tab is in front is in sight from the start.
         model.bellNotice.isInSight = panesInSight
     }
@@ -802,6 +811,11 @@ final class MacWorkspaceController {
 
     private func personTyped() {
         guard agentRole.isWorker, !agentRole.takenOver else { return }
+        // Answering what its agent waits for (a folder's trust, a permission, a question) is what glass leaves to the
+        // person, so it isn't taking the tab over: the driver sends again once the agent is back at its prompt. (The
+        // owner, 2026-11-30: two workers taken over by answering their first-run trust prompts, then handed back by
+        // hand before their briefs could go.)
+        if programActivity?.needsYou == true { return }
         agentRole.takenOver = true
         MacAgentTabs.logger.info("a person took over \(self.agentRole.handle ?? "?", privacy: .public)")
         agentRoleChanged?()

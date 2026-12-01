@@ -124,6 +124,9 @@ Read this guide and the required Memory Bank files before implementation. A shor
 - **Status honesty**: Never present a stub, simulated production result, compile-only check, renderer flag, or documentation claim as a working feature. Test fixtures and explicit previews are allowed outside production behavior.
 - **External input**: Validate untrusted protocol data, lengths, dimensions, allocations and state transitions. Fix defects without hiding them behind silent fallback or swallowed errors.
 - **Secrets**: No passwords, private keys, tokens or credential dumps in code, logs, research, Memory Bank or agent handoffs.
+  git-secrets checks every commit, commit message and push (`Tools/Secrets/install.sh` turns it on in a clone; patterns
+  in `Tools/Secrets/patterns.txt`, exceptions in `.gitallowed`). Never bypass it with `--no-verify`; a finding is fixed
+  or, when it only looks like a secret, allowed in `.gitallowed` with the reason.
 - **Private infrastructure**: The repository is public. No real machine names, network addresses, device
   identifiers, database or client names, home paths or hosting details anywhere in tracked files — and no
   code names that stand in for them. Examples use neutral values (`alpha`, `example.com`, `192.0.2.x`).

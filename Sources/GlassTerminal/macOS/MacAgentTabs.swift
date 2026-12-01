@@ -13,8 +13,11 @@
 //    when the worker is at rest: never into a dialog (in the VM runs a blind Enter took dialogs' defaults, once an
 //    `rm -rf`), never over a person who took the tab over by typing in it;
 //  - every message says who sent it; the app never answers a worker's prompts; every action is logged.
-//  The caller is known by the process that connected, through its parents, up to a tab's pane; OpenCode's commands
-//  run under its shared server, so for them the pane the command names is taken, when it is one of these tabs.
+//  The caller is known by the process that connected, through its parents, up to a tab's pane. An agent's shared
+//  server runs every tab's commands, so where the walk meets one it stops, and the agent's own word names the tab:
+//  for OpenCode the pane its command names; for Codex, whose background service hands its commands the service's own
+//  `TMUX_PANE` (the tab it was started from, days before: the owner's Mac, 2026-11-30, where a Codex in an allowed tab
+//  was refused as that other tab), the one Codex tab whose title names the command's thread.
 //
 
 #if os(macOS)
@@ -50,6 +53,14 @@ final class MacAgentTabs {
         MacLocalTmux.server.executablePath().flatMap { MacLocalTmux.run($0, ["-u"] + arguments) }
     }
     var lineage: (pid_t) -> [pid_t] = { TerminalProcessTable.lineage(of: $0) }
+    /// Whether a process is an agent's shared server, which runs commands for every tab of that agent.
+    var isSharedServer: (pid_t) -> Bool = { pid in
+        TerminalProcessTable.arguments(of: pid).map(MacAgentTabs.isSharedServer(arguments:)) ?? false
+    }
+    /// `~/.codex`, or where `CODEX_HOME` puts it.
+    var codexHome: () -> URL = { CodexSubagents.home() }
+    /// How long a Codex command whose thread Codex hasn't named yet waits for the name (`CodexSubagents.isNamed`).
+    var codexNameWait: Duration = .seconds(30)
     var pause: (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     var makeHandle: () -> String = {
         "w" + String((0..<4).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement()! })
@@ -96,12 +107,60 @@ final class MacAgentTabs {
     static let notATab = "glass works only from a terminal tab of Glass Power Tools on this Mac, kept in tmux."
     static let worker = "This tab was opened by another tab's agent, so it can't open or drive tabs (one level only)."
     static let notAllowed = "This tab isn't allowed to coordinate. Turn on Allow Coordination in its right-click menu or Get Info."
+    static let codexUnknown = """
+        glass can't tell which tab this Codex is in. Codex runs its commands in its background service, so glass goes \
+        by the thread's name in the tab's title, and no single Codex tab shows this thread's. Give the thread a name of \
+        its own with /rename in Codex and try again, or start Codex with --no-daemon.
+        """
+    /// More than one tab shows the asking process's tmux session. Which is the user's to say.
+    static func sessionInTabs(_ tabs: Int) -> String {
+        """
+        \(tabs) tabs are showing this tmux session, so glass can't tell which one is asking. Close the ones you don't \
+        need (the session keeps running) and try again.
+        """
+    }
+    /// The thread is open in more than one tab's session, each its own Codex: a new name would show in each, and
+    /// which to keep is the user's to say.
+    static func codexOpenTwice(_ name: String, tabs: Int) -> String {
+        """
+        This Codex thread, "\(name)", is open in \(tabs) tabs, each running its own Codex. Codex runs their commands in \
+        its background service, so glass goes by the thread's name in the tab's title, and can't tell which tab is \
+        asking. Close the tabs you don't need (their sessions keep running in Active), or quit Codex in them, and try \
+        again.
+        """
+    }
+    /// Another thread has the same name, and more than one tab shows it.
+    static func codexNameShared(_ name: String) -> String {
+        """
+        glass can't tell which tab this Codex is in: another Codex thread is also named "\(name)", and more than one tab \
+        shows that name. Codex runs its commands in its background service, so glass goes by the thread's name in the \
+        tab's title. Give this thread a name of its own with /rename in Codex and try again, or start Codex with \
+        --no-daemon.
+        """
+    }
+    static let codexUnnamed = """
+        glass can't tell which tab this Codex is in yet. Codex runs its commands in its background service, so glass \
+        goes by the thread's name in the tab's title, and Codex hasn't named this thread. Try again in a moment, or \
+        name it with /rename in Codex, or start Codex with --no-daemon.
+        """
 
     // MARK: The requests
 
     func reply(to request: AgentTabs.Request, from pid: pid_t) async -> AgentTabs.Reply {
         guard isEnabled() else { return .refused(Self.off) }
-        guard let caller = caller(pid: pid, pane: request.tmuxPane) else { return .refused(Self.notATab) }
+        let pane = request.openCodeSession == nil ? nil : request.tmuxPane
+        var found = caller(pid: pid, pane: pane, codexThread: request.codexThread)
+        // A Codex command early in a new thread's first turn: Codex names the thread a moment later.
+        let waitUntil = now() + codexNameWait
+        while case .refused = found, let thread = request.codexThread, !codexThreadNamed(thread), now() < waitUntil {
+            await pause(.milliseconds(500))
+            found = caller(pid: pid, pane: pane, codexThread: thread)
+        }
+        let caller: Place
+        switch found {
+        case .tab(let place): caller = place
+        case .refused(let why): return .refused(why)
+        }
         guard !caller.tab.agentRole.isWorker else { return .refused(Self.worker) }
         guard caller.tab.agentRole.allowsCoordination else { return .refused(Self.notAllowed) }
         let reply: AgentTabs.Reply
@@ -135,26 +194,115 @@ final class MacAgentTabs {
         }
     }
 
-    /// The tab the connecting process runs in: the first of its ancestors that is a pane's own process; else, for a
-    /// program whose commands run outside its tab (OpenCode), the pane it names, when that is one of these tabs.
-    func caller(pid: pid_t, pane: String?) -> Place? {
+    /// The tab the connecting process runs in: the first of its ancestors that is a pane's own process, unless an
+    /// agent's shared server comes first (it runs every tab's commands, and may itself have begun in some tab). Else,
+    /// for a Codex command (`codexThread`), the one Codex tab showing its thread; else, for OpenCode's, the pane it
+    /// names (`pane`, given only for OpenCode), when that is one of these tabs.
+    /// The tab asking, or why glass can't name one.
+    enum Asker {
+        case tab(Place)
+        case refused(String)
+    }
+
+    /// The one tab showing the session, or, with more than one, a refusal: which is the user's to say.
+    private func tab(showing session: String, among all: [Place]) -> Asker? {
+        let showing = all.filter { $0.session == session }
+        switch showing.count {
+        case 0: return nil
+        case 1: return .tab(showing[0])
+        default: return .refused(Self.sessionInTabs(showing.count))
+        }
+    }
+
+    func caller(pid: pid_t, pane: String?, codexThread: String? = nil) -> Asker {
         let all = places()
-        guard !all.isEmpty else { return nil }
+        let panes = all.isEmpty ? Panes() : self.panes()
+        for process in all.isEmpty ? [] : lineage(pid) {
+            if let session = panes.sessionByProcess[process], let asker = tab(showing: session, among: all) { return asker }
+            if isSharedServer(process) { break }
+        }
+        if let codexThread {
+            let tabs = codexTabs(thread: codexThread, among: all, shown: panes.shown)
+            return tabs.count == 1 ? .tab(tabs[0].place) : .refused(codexRefusal(thread: codexThread, tabs: tabs))
+        }
+        if let pane, let session = panes.sessionByPane[pane], let asker = tab(showing: session, among: all) { return asker }
+        return .refused(Self.notATab)
+    }
+
+    /// Every tmux pane, as tmux has it now.
+    struct Panes {
         var sessionByProcess: [pid_t: String] = [:]
         var sessionByPane: [String: String] = [:]
-        for line in (tmux(["list-panes", "-a", "-F", "#{session_name}\t#{pane_pid}\t#{pane_id}"]) ?? "").split(separator: "\n") {
-            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            guard fields.count == 3, let process = pid_t(fields[1]) else { continue }
-            sessionByProcess[process] = fields[0]
-            sessionByPane[fields[2]] = fields[0]
+        var shown: [String: Shown] = [:]
+    }
+
+    func panes() -> Panes {
+        var panes = Panes()
+        let format = "#{session_name}\t#{pane_pid}\t#{pane_id}\t#{pane_current_command}\t#{pane_title}"
+        for line in (tmux(["list-panes", "-a", "-F", format]) ?? "").split(separator: "\n") {
+            // The title last, whole: a program may put a tab in it.
+            let fields = line.split(separator: "\t", maxSplits: 4, omittingEmptySubsequences: false).map(String.init)
+            guard fields.count >= 3, let process = pid_t(fields[1]) else { continue }
+            panes.sessionByProcess[process] = fields[0]
+            panes.sessionByPane[fields[2]] = fields[0]
+            if fields.count == 5 { panes.shown[fields[0]] = Shown(program: fields[3], title: fields[4]) }
         }
-        for process in lineage(pid) {
-            if let session = sessionByProcess[process], let place = all.first(where: { $0.session == session }) {
-                return place
-            }
+        return panes
+    }
+
+    /// A session's pane as tmux has it now: its program and the title it set. The app's own copy of a title is read
+    /// when the terminal comes to rest, which a working Codex's spinner doesn't let it do; tmux's is current.
+    struct Shown {
+        var program: String
+        var title: String
+    }
+
+    /// The Codex tabs whose thread is `thread` (or, for a sub-agent's, the thread that spawned it), with the name their
+    /// titles show: the title Codex sets names its thread (`CodexSubagents.threadName(fromTitle:)`), and Codex's index
+    /// gives that name's newest thread. The caller only when there is exactly one.
+    func codexTabs(thread: String, among all: [Place], shown: [String: Shown]) -> [(place: Place, name: String)] {
+        let home = codexHome()
+        let root = CodexSubagents.rootThread(of: thread, sessions: home.appendingPathComponent("sessions"))
+        guard let index = CodexSubagents.readTail(of: home.appendingPathComponent("session_index.jsonl"), bytes: 256 * 1024)
+        else { return [] }
+        return all.compactMap { place in
+            guard let pane = shown[place.session],
+                  pane.program.lowercased().hasPrefix("codex") || place.tab.agent(for: place.paneID) == .codex,
+                  let name = CodexSubagents.threadName(fromTitle: pane.title),
+                  CodexSubagents.threadID(named: name, inIndex: index) == root else { return nil }
+            return (place, name)
         }
-        if let pane, let session = sessionByPane[pane] { return all.first { $0.session == session } }
-        return nil
+    }
+
+    /// Why a Codex command has no one tab, and what to do, given the tabs showing its thread's name (not one): no
+    /// name yet; none showing it; one session shown in more than one tab; another thread of the same name shown too
+    /// (a name of its own will do); or the thread open in more than one tab's session (a new name would show in each).
+    func codexRefusal(thread: String, tabs: [(place: Place, name: String)]) -> String {
+        guard codexThreadNamed(thread) else { return Self.codexUnnamed }
+        guard let name = tabs.first?.name else { return Self.codexUnknown }
+        let sessions = Set(tabs.map(\.place.session)).count
+        if sessions == 1 { return Self.sessionInTabs(tabs.count) }
+        let index = CodexSubagents.readTail(of: codexHome().appendingPathComponent("session_index.jsonl"), bytes: 256 * 1024)
+        if let index, CodexSubagents.threadCount(named: name, inIndex: index) > 1 { return Self.codexNameShared(name) }
+        return Self.codexOpenTwice(name, tabs: sessions)
+    }
+
+    /// Whether Codex has named the thread `thread` belongs to (itself, or for a sub-agent's, the one that spawned it).
+    func codexThreadNamed(_ thread: String) -> Bool {
+        let home = codexHome()
+        let root = CodexSubagents.rootThread(of: thread, sessions: home.appendingPathComponent("sessions"))
+        return CodexSubagents.readTail(of: home.appendingPathComponent("session_index.jsonl"), bytes: 256 * 1024)
+            .map { CodexSubagents.isNamed(root, inIndex: $0) } ?? false
+    }
+
+    /// Whether a process's arguments are an agent's shared server: Codex's background service (`codex app-server …`,
+    /// and its `daemon` keeper) or OpenCode's (`opencode serve`). The program or, run by an interpreter, its script.
+    nonisolated static func isSharedServer(arguments: [String]) -> Bool {
+        let programs = arguments.prefix(2).map { ($0 as NSString).lastPathComponent.lowercased() }
+        let rest = Set(arguments.dropFirst())
+        if programs.contains(where: { $0.hasPrefix("codex") }) { return rest.contains("app-server") }
+        if programs.contains(where: { $0.hasPrefix("opencode") }) { return rest.contains("serve") }
+        return false
     }
 
     // MARK: Tabs that began without the command
@@ -177,6 +325,20 @@ final class MacAgentTabs {
             Self.hasCommand(tmux(["show-environment", "-t", "=" + place.session])) == false
         }
     }
+
+    /// The same for one session, for a tab's notice (`MacGlassToolsNotice.noCommand`), drawn often: tmux is asked once a
+    /// session, whose environment is set as it is made and never changes.
+    /// By its name and when it was made: a name is taken again by a later session.
+    func lacksCommand(session: String?, created: Int?,
+                      installed: Bool = MacGlassCommandInstall.state() == .installed) -> Bool {
+        guard let session, !installed, sessionsKeepEnvironment() else { return false }
+        let key = "\(session)|\(created.map(String.init) ?? "?")"
+        if created != nil, let known = sessionHasCommand[key] { return !known }
+        guard let has = Self.hasCommand(tmux(["show-environment", "-t", "=" + session])) else { return false }
+        if created != nil { sessionHasCommand[key] = has }
+        return !has
+    }
+    private var sessionHasCommand: [String: Bool] = [:]
 
     /// Whether a session's own environment, as `show-environment -t` lists it, has the command; nil when tmux didn't
     /// answer (the session gone).
@@ -260,7 +422,7 @@ final class MacAgentTabs {
         }
         var handle = makeHandle()
         while existing.contains(where: { $0.tab.agentRole.handle == handle }) { handle = makeHandle() }
-        let directory = request.directory ?? caller.tab.paneContextByPaneID[caller.paneID]?.directory
+        let directory = Self.folder(request.directory, tab: caller.tab.paneContextByPaneID[caller.paneID]?.directory)
         let role = MacAgentTabRole(driver: caller.tab.workspaceID, handle: handle)
         guard let tab = caller.window.addWorkerTab(after: caller.tab, directory: directory, label: request.name,
                                                    role: role) else {
@@ -297,8 +459,16 @@ final class MacAgentTabs {
         return AgentTabs.Reply(ok: true, text: handle)
     }
 
+    /// The folder a new tab starts in: the one asked for, a relative one taken from the asking tab's (`glass mcp` passes
+    /// it as given: the server may run anywhere, Codex's in its service); else the asking tab's.
+    nonisolated static func folder(_ asked: String?, tab: String?) -> String? {
+        guard let asked else { return tab }
+        guard !asked.hasPrefix("/"), let tab else { return asked }
+        return URL(fileURLWithPath: asked, relativeTo: URL(fileURLWithPath: tab, isDirectory: true)).standardizedFileURL.path
+    }
+
     /// A word as a shell reads it back unchanged.
-    static func shellQuoted(_ word: String) -> String {
+    nonisolated static func shellQuoted(_ word: String) -> String {
         if !word.isEmpty, word.allSatisfy({ $0.isLetter || $0.isNumber || "._+-/=:@,%".contains($0) }) { return word }
         return "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
@@ -431,7 +601,7 @@ final class MacAgentTabs {
         }
     }
 
-    static let shells: Set<String> = ["zsh", "bash", "fish", "sh", "dash", "ksh", "tcsh", "nu"]
+    nonisolated static let shells: Set<String> = ["zsh", "bash", "fish", "sh", "dash", "ksh", "tcsh", "nu"]
 
     /// Whether `now` answers `until`, given what was seen since the call: work under way at some point (`sawUnderway`),
     /// a turn that ended (`ended`; OpenCode's working then idle, which a tab in sight never shows as done).
@@ -483,7 +653,9 @@ final class MacAgentTabs {
             await pause(.milliseconds(500))
         }
         let states = watched.map { "\($0.handle): \(Self.word(phase(of: $0.place)))" }.joined(separator: ", ")
-        return .refused("Timed out waiting (\(states)).")
+        var reply = AgentTabs.Reply.refused("Timed out waiting (\(states)).")
+        reply.stillWaiting = states
+        return reply
     }
 
     static func word(_ phase: Phase) -> String {

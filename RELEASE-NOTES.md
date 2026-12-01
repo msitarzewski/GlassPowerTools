@@ -135,6 +135,51 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.671 (30 November 2026)
+- **A new icon.** A hex nut with a dial for its face, three red marks and DEV on it: dark on a light plate, or light
+  on a dark one in dark mode, and on Vision Pro a silver nut on red glass in a silver ring. It is the app's icon on
+  every device, and it shows on the Connections orb (in the Mac's dock and on Vision Pro), in Settings ▸ About on the
+  Mac, and on the website and its help.
+
+### 0.4.670 (30 November 2026)
+- **Agents get glass as tools of their own.** Settings ▸ Connections ▸ Agents lists Claude Code, Codex, Antigravity
+  and Pi, each with **Add** and **Remove**. Add gives that agent glass's tools (an MCP server) by the agent's own
+  `mcp add`, naming glass inside the app, so the agent can open, list, send to, read, wait for and close tabs with no
+  `glass` command on its PATH and nothing outside its sandbox. Outside a tab you allowed, every tool refuses and says
+  why. Nothing is added to an agent until you choose Add. OpenCode keeps the `glass` command: its background service
+  starts tools for every tab alike, so they couldn't tell which tab is asking.
+- **A tab that can't use glass says so.** In a tab with **Allow Coordination** on, a banner across the top says when
+  its agent can't open or drive tabs yet: with **Add glass's Tools** when the agent doesn't have them, or, when the
+  agent started before they were added, that it needs quitting and starting again in that tab. It goes once the agent
+  can use them; **Dismiss** hides it until the agent next starts. Allowing an older tab no longer opens its Get Info.
+- **A long wait answers in time.** An agent gives each tool only so long, so `wait_for_tabs` says "still waiting"
+  before that and the agent asks again.
+
+### 0.4.669 (30 November 2026)
+- **Answering a worker's question doesn't take its tab over.** Keys typed while a tab an agent opened needs you (a
+  folder-trust prompt, a sign-in) answer it and leave it with its lead; typing at any other time still takes it over.
+- **Antigravity says what it's doing on its tab.** New tabs turn its report on (`AGY_CLI_OSC7501=on`), and an
+  Antigravity in an older tab is answered when it asks, so its tab shows it working, waiting for you or done. Its
+  folder-trust question is read from its screen too.
+- **Hand Back names the lead** by the lead tab's own name, or its agent ("Hand Back to Codex"), not its whole title.
+
+### 0.4.668 (30 November 2026)
+- **An agent whose session is open in two tabs is told so.** When two tabs show the session asking glass for
+  something, glass refuses and says to close the ones you don't need (the session keeps running), where it used to
+  take the first. For Codex it also says when two tabs each run the same thread, or two threads share a name
+  (`/rename` one).
+
+### 0.4.667 (30 November 2026)
+- **Carousels and callouts in the editor's Markdown preview.** A ````carousel block, as Antigravity writes them
+  with `<!-- slide -->` between slides, shows as slides side by side that scroll a slide at a time, the next one
+  showing at the edge. GitHub's `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]` quotes show as
+  callouts in their colours.
+
+### 0.4.666 (30 November 2026)
+- **Codex in an allowed tab works when Codex runs as a background service.** With Codex's desktop app keeping one
+  service for every Codex, glass took Codex's commands for the tab the service began in, and refused them. Codex is
+  now matched to its tab by its thread (the tab whose title names it), waiting for a new thread's name.
+
 ### 0.4.665 (29 November 2026)
 - **Mac release, 29 November 2026.** Includes everything since 0.4.650: Open Folder in Editor from a tab running ssh
   (0.4.651–0.4.653), a coding agent's state on its tab (0.4.654–0.4.662), agent tabs in beta (0.4.655 on), Tailscale

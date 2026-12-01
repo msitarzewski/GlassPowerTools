@@ -90,3 +90,28 @@
   seventeenth release (notarized, GitHub v0.4.665 Latest, downloads byte-identical); the site live, 112 of 112 files
   checked, the feed's zip and EdDSA signature verified; TestFlight 665 iOS and visionOS in Testers, waiting for beta
   review. An independent agent check from the raw sources agreed.
+- 2026-11-30 — **Codex's background service and `glass`** (`2026-11-27_agent-tabs.md`, its last section): a Codex in an
+  allowed tab was refused as another tab, the one Codex's shared service began in (its `TMUX_PANE`). Fixed: the walk
+  stops at an agent's shared server; Codex commands go by their thread, matched to the one tab whose title names it
+  (waiting up to 30 s for a new thread's name); `TMUX_PANE` only for OpenCode. Tested (8 parts each shown to bite;
+  VM with Codex 0.172's service). A local notarized 0.4.666 (666), not released, installed on his Mac. Committed and pushed 2026-12-01.
+- 2026-11-30 — **Carousels and callouts in the editor's preview** (`2026-11-30_editor-carousel.md`): Antigravity's
+  ````carousel fence, documented only inside its CLI, drawn as slides side by side; GitHub's `[!NOTE]` alerts as
+  callouts. Tested, VM-checked. In the local notarized 0.4.667, not released; committed and pushed 2026-12-01.
+- 2026-11-30 — **One session in two tabs; answering isn't taking over** (`2026-11-27_agent-tabs.md`): `glass` refuses
+  when two tabs show the asking session, and says which to close; a key answering a worker's prompt leaves it with its
+  lead; Antigravity reports its own state (`AGY_CLI_OSC7501=on`, or a late answer). Tested, VM-checked. Local
+  notarized 0.4.668 and 0.4.669, not released. Committed and pushed 2026-12-01.
+- 2026-11-30 — **glass's tools (agent tabs, phase 3)** (`2026-11-27_agent-tabs.md`, "Phase 3"): `glass mcp`, the six
+  verbs as MCP tools; Settings adds it to Claude Code, Codex, Antigravity and Pi by their own `mcp add`; an allowed
+  tab's banner when its agent can't use glass (his pick). Tested (11 rules each shown to bite); VM with the real Claude
+  Code calling the tools and Antigravity's banner. Local notarized 0.4.670 (670), not released, installed on his Mac
+  (nothing added to his agents). Committed and pushed 2026-12-01, not released.
+- 2026-11-30 — **The new icon, everywhere** (`2026-11-30_new-icon.md`, D116): icon-lab's suite release synced into the
+  app (Liquid Glass and visionOS), and from it the Connections orbs' pictures (Mac, light and dark; Vision Pro) and
+  the site's and help's icons; About follows the app. In the local notarized 0.4.671. Committed and pushed 2026-12-01, not released.
+- 2026-11-30 — **git-secrets** (`2026-11-30_git-secrets.md`, D117, rule 68): commit, message and push checks
+  (`Tools/Secrets/`, `.gitallowed`), public patterns in the repository and private ones outside it; each pattern and
+  hook shown to bite; today's tree and main's published history clean. Hooks on in this clone. Committed and pushed 2026-12-01, not released.
+- 2026-11-30 — **Docs brought current:** README (agent tabs and glass's tools, the help link, the secret checks),
+  CONTRIBUTING, AGENTS.md, the home page's agents band, and release notes for 0.4.666–0.4.671. Committed and pushed 2026-12-01, not released.

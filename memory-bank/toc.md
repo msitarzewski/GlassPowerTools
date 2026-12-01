@@ -165,6 +165,9 @@ source applications are obsolete and no longer compile.
 | [The Dock counts the terminals that rang out of sight](tasks/2026-11/2026-11-10_dock-bell-count.md) | Dock count, notification or both (his choice, in Settings); the notification permission asked at launch; 0.4.615 |
 | [Moving along the command line as a Mac moves along text](tasks/2026-11/2026-11-10_mac-line-editing-keys.md) | ⌥/⌘ arrows, ⌥⌫/⌥⌦/⌘⌫ and ⌥-click on the Mac (SwiftTerm S5); before, ⌥ arrows sent nothing; 0.4.616 |
 | [Claude Code from npm gets its agent mark](tasks/2026-11/2026-11-12_npm-claude-agent-mark.md) | npm's program is `bin/claude.exe`; `.exe` names and a program inside an agent's package are told; local terminals read correctly all along (live PTY test); 0.4.617 |
+| [Agent tabs](tasks/2026-11/2026-11-27_agent-tabs.md) | An agent in a tab opens tabs, starts other agents and types to them (beta on the Mac): the study, phases 0–3 (state on tabs, the `glass` command, glass's tools as an MCP server, the allowed tab's banner), every VM run and fix; 0.4.654–0.4.670 |
+| [The new icon, everywhere](tasks/2026-11/2026-11-30_new-icon.md) | icon-lab's suite release in the app, the Connections orbs, the site and help (D116); the case-only rename a commit must carry; 0.4.671 |
+| [git-secrets](tasks/2026-11/2026-11-30_git-secrets.md) | Commit, message and push checks, public patterns here and private ones outside, `.gitallowed`, the bite checks and the history scan (D117, rule 68) |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

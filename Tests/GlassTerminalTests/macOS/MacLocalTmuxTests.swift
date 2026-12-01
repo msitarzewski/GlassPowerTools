@@ -182,16 +182,21 @@ struct MacLocalTmuxTests {
     /// Agent tabs (phase 1): Pi reports its state (OSC 7501) only where the terminal answered its question first, and in
     /// tmux tmux answers before the app can; `PI_PROGRAM_STATUS=1` is Pi's own switch to report anyway. Given to the tab's
     /// session, never the tmux server, whose environment sessions made from other terminals would inherit.
-    @Test("Pi's switch to report its state: in a new tab's session environment, not the server's; a value set already is kept")
+    @Test("Pi's and Antigravity's switches to report their state: in a new tab's session environment, not the server's; a value set already is kept")
     func agentEnvironment() {
-        #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["PATH=/bin"]) == ["PI_PROGRAM_STATUS=1"])
-        #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["PI_PROGRAM_STATUS=0"]).isEmpty,
-                "someone who turned it off on this Mac keeps that")
+        #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["PATH=/bin"]) == ["PI_PROGRAM_STATUS=1", "AGY_CLI_OSC7501=on"])
+        #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["PI_PROGRAM_STATUS=0"]) == ["AGY_CLI_OSC7501=on"],
+                "someone who turned Pi's off on this Mac keeps that")
+        #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["AGY_CLI_OSC7501=off"]) == ["PI_PROGRAM_STATUS=1"],
+                "and Antigravity's")
         let launch = MacLocalTerminalConfiguration.tmuxLaunch(shell: nil, directory: "/tmp")
         #expect(launch.sessionEnvironment.contains("PI_PROGRAM_STATUS=1"))
-        #expect(!launch.environment.contains { $0.hasPrefix("PI_PROGRAM_STATUS=") }, "not the server's")
+        #expect(launch.sessionEnvironment.contains("AGY_CLI_OSC7501=on"))
+        #expect(!launch.environment.contains { $0.hasPrefix("PI_PROGRAM_STATUS=") || $0.hasPrefix("AGY_CLI_OSC7501=") },
+                "not the server's")
         let plain = MacLocalTerminalConfiguration.resolve(shell: "/bin/zsh", directory: "/tmp")
         #expect(plain.environment?.contains("PI_PROGRAM_STATUS=1") == true, "a terminal without tmux: its shell's own")
+        #expect(plain.environment?.contains("AGY_CLI_OSC7501=on") == true)
     }
 
     @Test("the launch: tmux attaches to the session or creates it where the pane opens")
@@ -202,8 +207,10 @@ struct MacLocalTmuxTests {
         let tmux = MacLocalTerminalConfiguration.resolve(shell: nil, directory: "/tmp", tmuxSession: "glass-3",
                                                          tmux: "/opt/homebrew/bin/tmux")
         #expect(tmux.executable == "/opt/homebrew/bin/tmux")
-        // Agent tabs (phase 1): Pi's switch to report its state goes in the session's environment, where tmux takes one.
-        let agent = MacLocalTmux.takesSessionEnvironment("/opt/homebrew/bin/tmux") ? ["-e", "PI_PROGRAM_STATUS=1"] : []
+        // Agent tabs (phase 1): Pi's and Antigravity's switches to report their state go in the session's environment,
+        // where tmux takes one.
+        let agent = MacLocalTmux.takesSessionEnvironment("/opt/homebrew/bin/tmux")
+            ? ["-e", "PI_PROGRAM_STATUS=1", "-e", "AGY_CLI_OSC7501=on"] : []
         #expect(tmux.arguments == ["-u", "-T", "sync,RGB", "new-session", "-A", "-s", "glass-3", "-c", "/tmp"] + agent,
                 "tmux is told this terminal draws synchronized frames and 24-bit colour")
         #expect(tmux.currentDirectory == "/tmp")

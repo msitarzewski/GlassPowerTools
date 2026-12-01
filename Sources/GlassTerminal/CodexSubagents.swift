@@ -45,18 +45,45 @@ nonisolated enum CodexSubagents {
         return name.isEmpty ? nil : name
     }
 
-    /// The newest thread so named in `session_index.jsonl` (its last lines read); a name cut short in the title ("…")
-    /// matches a longer one that begins the same.
+    /// The newest thread so named in `session_index.jsonl` (its last lines read); a name cut short in the title
+    /// matches a longer one that begins the same. Codex 0.172's title keeps 45 characters of a longer name and adds
+    /// "..." (`truncate_terminal_title_part`, seen in the VM 2026-11-30: "Run the shell command glass list and tell
+    /// me ..."); a name Codex itself cut ends "…".
     static func threadID(named name: String, index: URL, tail: Int = 256 * 1024) -> String? {
-        guard let text = readTail(of: index, bytes: tail) else { return nil }
-        let cut = name.hasSuffix("…") ? String(name.dropLast()) : nil
+        readTail(of: index, bytes: tail).flatMap { threadID(named: name, inIndex: $0) }
+    }
+
+    /// The same, in the index's text already read.
+    static func threadID(named name: String, inIndex text: String) -> String? {
         for line in text.split(separator: "\n").reversed() {
-            guard line.contains("\"thread_name\""),
-                  let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  let id = object["id"] as? String, let named = object["thread_name"] as? String else { continue }
-            if named == name || cut.map({ !$0.isEmpty && named.hasPrefix($0) }) == true { return id }
+            guard let (id, named) = entry(line) else { continue }
+            if title(name, shows: named) { return id }
         }
         return nil
+    }
+
+    /// How many threads the index has by this name now (each thread's newest line), matched as `threadID` matches.
+    /// More than one, and two tabs can show the name of different threads; one, and two tabs showing it show the same.
+    static func threadCount(named name: String, inIndex text: String) -> Int {
+        var current: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            if let (id, named) = entry(line) { current[id] = named }
+        }
+        return current.values.filter { title(name, shows: $0) }.count
+    }
+
+    /// An index line's thread and name.
+    private static func entry(_ line: Substring) -> (id: String, name: String)? {
+        guard line.contains("\"thread_name\""),
+              let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              let id = object["id"] as? String, let named = object["thread_name"] as? String else { return nil }
+        return (id, named)
+    }
+
+    /// Whether a name read from a title is `named`, whole or cut short.
+    private static func title(_ name: String, shows named: String) -> Bool {
+        let cut = name.hasSuffix("...") ? String(name.dropLast(3)) : name.hasSuffix("…") ? String(name.dropLast()) : nil
+        return named == name || cut.map { !$0.isEmpty && named.hasPrefix($0) } == true
     }
 
     /// A session file's spawn: the thread whose agent spawned it; nil for a thread a person started, or Codex's own
@@ -153,6 +180,51 @@ nonisolated enum CodexSubagents {
         guard let name = threadName(fromTitle: title),
               let thread = threadID(named: name, index: home.appendingPathComponent("session_index.jsonl")) else { return 0 }
         return working(under: thread, sessions: home.appendingPathComponent("sessions"), memory: memory, now: now)
+    }
+
+    // MARK: The thread a tab shows
+
+    /// Whether Codex's index has named `thread`. Codex names a new thread with a model call of its own once its first
+    /// turn is under way, so a command early in that turn comes before the name (the VM on a local model,
+    /// 2026-11-30: a command 3 s into the turn, the name 27 s after it).
+    static func isNamed(_ thread: String, inIndex text: String) -> Bool {
+        text.split(separator: "\n").contains { line in
+            guard line.contains(thread),
+                  let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return false }
+            return object["id"] as? String == thread && (object["thread_name"] as? String)?.isEmpty == false
+        }
+    }
+
+    /// The thread a person started that `thread` belongs to: itself, or for a sub-agent's, the thread that spawned it
+    /// (and so on up), by the spawns its session files record. A thread whose file isn't among the last `days` days'
+    /// is taken as the top.
+    static func rootThread(of thread: String, sessions: URL, days: Int = 7, depth: Int = 8) -> String {
+        var current = thread
+        var seen: Set<String> = [thread]
+        for _ in 0..<depth {
+            guard let file = sessionFile(of: current, in: sessions, days: days),
+                  let line = firstLine(of: file), let parent = parent(ofSessionMeta: line), seen.insert(parent).inserted
+            else { break }
+            current = parent
+        }
+        return current
+    }
+
+    /// The session file of `thread`: `rollout-<when>-<thread>.jsonl` in one of the last `days` days' folders.
+    static func sessionFile(of thread: String, in sessions: URL, days: Int, calendar: Calendar = .current) -> URL? {
+        guard !thread.isEmpty else { return nil }
+        let suffix = "-" + thread + ".jsonl"
+        for offset in 0..<max(1, days) {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: .now) else { continue }
+            let parts = calendar.dateComponents([.year, .month, .day], from: day)
+            guard let year = parts.year, let month = parts.month, let date = parts.day else { continue }
+            let folder = sessions.appendingPathComponent(String(format: "%04d/%02d/%02d", year, month, date), isDirectory: true)
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            if let name = names.first(where: { $0.hasPrefix("rollout-") && $0.hasSuffix(suffix) }) {
+                return folder.appendingPathComponent(name)
+            }
+        }
+        return nil
     }
 
     // MARK: Files

@@ -27,6 +27,9 @@ nonisolated enum UserDefaultsKeys {
     /// Agent tabs (phase 2): agents in a tab allowed to coordinate may open and drive tabs (`glass`). Off until turned on
     /// (the owner, 2026-11-27: "I don't want to 'Force' ai on anyone"); this Mac's own, never synced.
     static let agentTabs = "agentTabs"
+    /// Agent tabs (phase 3): when this app added glass's MCP server to each agent, by the agent's command
+    /// (`["agy": date]`), so a tab can say its agent started before then (`MacGlassAgentTools`). This Mac's own.
+    static let glassToolsAdded = "glassToolsAdded"
     /// Workgroups deleted on this device, so the deletion reaches the others (2026-10-08).
     static let layoutPresetTombstones = "layoutPresetTombstones"
     static let bellEnabled = "bellEnabled"

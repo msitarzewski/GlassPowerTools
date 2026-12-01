@@ -450,8 +450,36 @@ public final class SwiftTermHostModel: ObservableObject {
         didSet {
             guard screenRules != oldValue else { return }
             readScreenRules()
+            // Known now: an agent that takes a late answer gets the one tmux dropped; any other won't use it.
+            if screenRules?.takesLateAnswer == true { answerProgramLate() } else if screenRules != nil { programAskedUnanswered = false }
         }
     }
+
+    /// The program in front asked whether the terminal reports OSC 7501 while tmux stood between, so the answer the
+    /// terminal made was dropped (tmux has answered the DA1 sent after it). Sent later to an agent whose rules say it
+    /// takes a late answer (`TerminalScreenRules.takesLateAnswer`): Antigravity then reports for itself, in tabs
+    /// opened before its switch was set (`AGY_CLI_OSC7501=on`) too.
+    private var programAskedUnanswered = false
+    /// Where a late answer goes: the terminal's engine; a test's stand-in.
+    var answersProgram: ((String) -> Void)?
+
+    func heardProgramReport(_ body: ArraySlice<UInt8>) {
+        guard programStatus.receive(body) == .query, isTmuxControlClient else { return }
+        programAskedUnanswered = true
+        // After the output being read: an answer sent while tmux's drawing is read would be taken for one tmux made.
+        Task { @MainActor [weak self] in self?.answerProgramLate() }
+    }
+
+    private func answerProgramLate() {
+        guard programAskedUnanswered, screenRules?.takesLateAnswer == true else { return }
+        programAskedUnanswered = false
+        if let answersProgram { answersProgram(TerminalProgramStatusReader.queryAnswer) }
+        else { terminalEngine?.answerProgram(TerminalProgramStatusReader.queryAnswer) }
+    }
+
+    /// Reads the screen by `screenRules` now, rather than when output next settles: a key just pressed may answer a
+    /// prompt drawn a moment ago.
+    public func readScreenNow() { readScreenRules() }
 
     private func readScreenRules() {
         guard let screenRules else {
@@ -844,10 +872,12 @@ public final class SwiftTermHostModel: ObservableObject {
         engine.promptTracker.onCommandFinished = { [weak self] in
             // The program that reported its state ended: what it said of its work goes (the spec's lifetime rule).
             self?.programStatus.programEnded()
+            // And a question it asked is no longer anyone's.
+            self?.programAskedUnanswered = false
             self?.onTerminalCommandFinished?($0)
         }
         engine.onOutputRead = { [weak self] in self?.typeAheadScreenChanged() }
-        engine.programStatusReader.onReport = { [weak self] body in self?.programStatus.receive(body) }
+        engine.programStatusReader.onReport = { [weak self] body in self?.heardProgramReport(body) }
     }
 
     /// Explicit terminal-close authority releases the renderer and its complete
@@ -1967,6 +1997,10 @@ private protocol TerminalEngine: AnyObject {
     var promptTracker: TerminalPromptTracker { get }
     /// Agent tabs (phase 1): what the program says it is doing (OSC 7501), heard as output is read.
     var programStatusReader: TerminalProgramStatusReader { get }
+    /// An answer to the program's own question, sent after the fact: where tmux stands between, the answer the
+    /// terminal made as the question was read was dropped. Straight to the program, never as typing. Nothing where no
+    /// tmux stands between (the terminal answered in time).
+    func answerProgram(_ text: String)
     /// After each chunk of output has been read.
     var onOutputRead: (() -> Void)? { get set }
     /// The grey text after the cursor; nil hides it.
@@ -4139,6 +4173,9 @@ private final class SwiftTermEngine: TerminalEngine {
         terminalView.showTypeAheadGhost(text, columnsLeft: columnsLeft)
     }
 
+    /// No tmux stands between: the terminal answered as the question was read.
+    func answerProgram(_ text: String) {}
+
     func typeText(_ text: String) {
         let bytes = Array(text.utf8)
         guard !bytes.isEmpty else { return }
@@ -4868,6 +4905,10 @@ private protocol TerminalEngine: AnyObject {
     var promptTracker: TerminalPromptTracker { get }
     /// Agent tabs (phase 1): what the program says it is doing (OSC 7501), heard as output is read.
     var programStatusReader: TerminalProgramStatusReader { get }
+    /// An answer to the program's own question, sent after the fact: where tmux stands between, the answer the
+    /// terminal made as the question was read was dropped. Straight to the program, never as typing. Nothing where no
+    /// tmux stands between (the terminal answered in time).
+    func answerProgram(_ text: String)
     /// After each chunk of output has been read.
     var onOutputRead: (() -> Void)? { get set }
     /// The grey text after the cursor; nil hides it.
@@ -5192,6 +5233,9 @@ private final class MacSwiftTermEngine: TerminalEngine {
     func showTypeAheadGhost(_ text: String?, columnsLeft: Int) {
         terminalView.showTypeAheadGhost(text, columnsLeft: columnsLeft)
     }
+
+    /// No tmux stands between: the terminal answered as the question was read.
+    func answerProgram(_ text: String) {}
 
     func typeText(_ text: String) {
         let bytes = Array(text.utf8)
@@ -6455,6 +6499,13 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
 
     func typeText(_ text: String) {
         sendUserInput(ArraySlice(text.utf8))
+    }
+
+    /// To the pane through tmux, as typing goes, but not as typing: no person typed it (`onUserInput`), and it isn't
+    /// the line the shell's prompt follows. Without tmux the terminal answered as the question was read.
+    func answerProgram(_ text: String) {
+        guard isProcessRunning, let actions = terminalView.tmuxControl?.input(Data(text.utf8)) else { return }
+        sendToTmux(actions)
     }
 
     func recordInput(byteCount: Int) {

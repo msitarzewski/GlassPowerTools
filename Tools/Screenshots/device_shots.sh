@@ -86,7 +86,7 @@ shot vision-editor-git "${VISION_APP:-}" "$VISION" editor-git 32 "$GLASS --demo-
 shot vision-carousel "${VISION_APP:-}" "$VISION" terminal-carousel 42 "$GLASS --demo-close-connections --demo-carousel --demo-visit-tabs"
 shot vision-dock "${VISION_APP:-}" "$VISION" dock 45 "$GLASS --demo-close-connections --demo-dock-below --demo-library-size 1000x200"
 shot vision-dock-name "${VISION_APP:-}" "$VISION" dock 40 "$GLASS --demo-close-connections --demo-dock-alone" \
-  "✳ Storefront checkout redesign"
+  "Storefront checkout redesign"
 # Focus Mode in rooms of one's own (D89; the owner, 2026-10-30, "screen shots for the site"): the loft, Midtown out of
 # its windows, its sounds and events beside it; and the ridge studio, glass walls over a meadow. The rooms are the
 # owner's (made in the GlassSpaceMaker session), not in this repository: ENVIRONMENTS_DIR is the folder that holds

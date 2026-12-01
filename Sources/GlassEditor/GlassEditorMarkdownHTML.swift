@@ -54,14 +54,115 @@ struct GlassEditorMarkdownHTML: MarkupWalker {
     // MARK: Blocks
 
     mutating func visitBlockQuote(_ blockQuote: BlockQuote) {
+        if let alert = Self.alert(in: blockQuote) {
+            result += "<div class=\"markdown-alert markdown-alert-\(alert.kind)\">\n"
+            result += "<p class=\"markdown-alert-title\">\(alert.title)</p>\n"
+            if !alert.rest.isEmpty {
+                result += "<p>"
+                for inline in alert.rest { visit(inline) }
+                result += "</p>\n"
+            }
+            for block in blockQuote.children.dropFirst() { visit(block) }
+            result += "</div>\n"
+            return
+        }
         result += "<blockquote>\n"
         descendInto(blockQuote)
         result += "</blockquote>\n"
     }
 
+    // MARK: Alerts
+
+    /// GitHub's alerts (the owner, 2026-11-30: "do the callouts too", after the carousel; Antigravity's CLI renders
+    /// them in its artifacts since 1.1.12): a quote whose first line is `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+    /// `[!WARNING]` or `[!CAUTION]`, alone on it, any case, drawn as a callout with its title. A marker with text after
+    /// it on its line, or a name not one of the five, leaves the quote a quote, as on GitHub.
+    struct Alert {
+        var kind: String
+        var title: String
+        /// The first paragraph's text after the marker's line.
+        var rest: [Markup]
+    }
+
+    static let alertTitles = ["note": "Note", "tip": "Tip", "important": "Important", "warning": "Warning", "caution": "Caution"]
+
+    static func alert(in blockQuote: BlockQuote) -> Alert? {
+        guard let first = blockQuote.child(at: 0) as? Paragraph else { return nil }
+        let inlines = Array(first.children)
+        let lineEnd = inlines.firstIndex { $0 is SoftBreak || $0 is LineBreak } ?? inlines.endIndex
+        var marker = ""
+        for inline in inlines[..<lineEnd] {
+            guard let text = inline as? Text else { return nil }
+            marker += text.string
+        }
+        let trimmed = marker.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("[!"), trimmed.hasSuffix("]"),
+              let title = alertTitles[String(trimmed.dropFirst(2).dropLast()).lowercased()] else { return nil }
+        let rest = lineEnd < inlines.endIndex ? Array(inlines[(lineEnd + 1)...]) : []
+        return Alert(kind: title.lowercased(), title: title, rest: rest)
+    }
+
     mutating func visitCodeBlock(_ codeBlock: CodeBlock) {
+        if codeBlock.language?.lowercased() == "carousel" {
+            result += Self.carousel(codeBlock.code)
+            return
+        }
         let language = codeBlock.language.map { " class=\"language-\(Self.escaped($0, attribute: true))\"" } ?? ""
         result += "<pre><code\(language)>\(Self.escaped(codeBlock.code))</code></pre>\n"
+    }
+
+    // MARK: Carousels
+
+    /// Antigravity's carousel, a fence its agent writes in artifacts (the owner, 2026-11-30, its slides shown as a code
+    /// block: "side by side carousel"). Documented only in what `agy` tells its model — "Use ````carousel syntax with
+    /// `<!-- slide -->` HTML comments to display related markdown snippets sequentially", four backticks so a slide
+    /// can hold a fenced block — and in its changelog (1.1.12); not in its public docs. Each slide is Markdown of its
+    /// own, an image or a code block, drawn side by side in a strip that scrolls sideways a slide at a time.
+    static func carousel(_ code: String) -> String {
+        let slides = slides(in: code)
+        guard !slides.isEmpty else { return "" }
+        var html = "<div class=\"carousel\" role=\"group\" aria-roledescription=\"carousel\">\n"
+        for (index, slide) in slides.enumerated() {
+            html += "<div class=\"slide\" role=\"group\" aria-roledescription=\"slide\" "
+                + "aria-label=\"\(index + 1) of \(slides.count)\">\n"
+            html += format(slide)
+            html += "</div>\n"
+        }
+        return html + "</div>\n"
+    }
+
+    /// A carousel's slides: its text split at `<!-- slide -->` lines, but not inside a fenced block a slide holds;
+    /// empty slides left out.
+    static func slides(in code: String) -> [String] {
+        var slides: [String] = []
+        var current: [Substring] = []
+        var fence: (character: Character, length: Int)?
+        for line in code.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if let run = Self.fenceRun(trimmed) {
+                if let open = fence {
+                    // A closing fence: the same character, at least as long, and nothing after it.
+                    if run.character == open.character, run.length >= open.length,
+                       trimmed.allSatisfy({ $0 == open.character }) { fence = nil }
+                } else {
+                    fence = run
+                }
+            } else if fence == nil, trimmed == "<!-- slide -->" {
+                slides.append(current.joined(separator: "\n"))
+                current = []
+                continue
+            }
+            current.append(line)
+        }
+        slides.append(current.joined(separator: "\n"))
+        return slides.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// A line opening or closing a fence: three or more backticks or tildes at its start.
+    private static func fenceRun(_ line: String) -> (character: Character, length: Int)? {
+        guard let first = line.first, first == "`" || first == "~" else { return nil }
+        let length = line.prefix { $0 == first }.count
+        return length >= 3 ? (first, length) : nil
     }
 
     mutating func visitHeading(_ heading: Heading) {

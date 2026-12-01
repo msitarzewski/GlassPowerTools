@@ -2507,3 +2507,32 @@ whole-app copies among them, are removed as before.
 **Seen in the VM** (`tasks/2026-11/2026-11-23_tmux-host-after-update.md`, "The small helper built (0.4.648)").
 **Not seen:** a Developer ID build of the helper (release builds re-sign nested code with the distribution identity;
 notarization of a nested app sharing the app's bundle ID is unproven until the next release).
+
+## D116 — The app's icon is the Glass suite's, taken from icon-lab's release — Approved 2026-11-30, implemented (0.4.671, not released)
+**Why.** The owner, 2026-11-30: "see <icon-lab>/current for your new build icons. replace the current icon
+everywhere including help and about!" (icon-lab: the family's icon workshop, outside this repository) The suite's icons (the family restyle parked on 2026-10-28,
+`tasks/2026-10/2026-10-28_icon-suite-exploration.md`) are now designed and released outside this repository, one release
+for every app, each format compiled by `actool` for five platforms before it is kept.
+**Decided.** The icon arrives as a committed copy, never a link: icon-lab's `sync.py powertools` replaces
+`App/GlassPowerTools.icon` (Liquid Glass: Nut, Face, Marks, Letters, Grain) and
+`App/Assets.xcassets/GlassPowerTools.solidimagestack` (visionOS: red glass, the nut, a silver ring), and writes
+`.icon-release.json` (the release and a hash of every file). The pictures made from it are derived from the same
+release, in the old files' sizes and framing: the site's four icons (the README, the help and the site share them),
+the Mac dock's Connections mark (the glyph without its plate, light and dark), Vision Pro's Connections orb (the three
+layers flattened). Settings ▸ About on the Mac draws the app's own icon, so it follows. A change to the icon is made in
+icon-lab and synced again, not edited here. Brand colour on the site unchanged (#E7090A), only its comment.
+**Seen:** `tasks/2026-11/2026-11-30_new-icon.md`.
+
+## D117 — git-secrets checks every commit, commit message and push — Approved 2026-11-30, implemented
+**Why.** The owner, 2026-11-30: "make sure we use gitsecrets". Rule 61 relied on review and occasional scans; a
+secret or a private name that slipped past a review was published by the next push.
+**Decided.** `Tools/Secrets/install.sh` turns it on in a clone: git-secrets' commit hooks (staged files, commit
+messages), AWS's patterns, `Tools/Secrets/patterns.txt` (private keys, GitHub, GitLab, npm, Hugging Face, Anthropic,
+OpenAI, Google, Slack, Stripe and Tailscale keys, signed JWTs, Apple app-specific passwords) and, as a second provider,
+a private pattern file the clone's owner keeps outside the repository. A push runs `Tools/Secrets/scan-commits.sh`
+over what it sends: the lines each commit adds, named by file and line so `.gitallowed` applies as it does to a commit,
+and each message. The hooks are copies of `Tools/Secrets/hook` in the hooks folder, and refuse when they can't check
+(git-secrets not found, a pattern file gone). `.gitallowed` holds only text that looks like a secret and isn't, each
+as narrow as its text, with its reason: a test's token of x's, a key's first line closed at once in code and help,
+test fixtures. An independent check found the first allowances too wide; narrowed (the task note). Rule 68.
+**Seen:** `tasks/2026-11/2026-11-30_git-secrets.md`.

@@ -1673,7 +1673,7 @@ struct GlassOrbDockNameTag: View {
 /// First, and larger; its middle on the line the other orbs' middles are on. It was Vision Pro's white circle
 /// (the owner, 2026-11-02: "follow the vision model (all white circle, connection count and centered with the
 /// other orbs"), until the dock became Liquid Glass ("Give the Connections orb the same liquid glass treatment?"):
-/// the icon's own layers (`GlassPowerToolsMark`), without the white they stand on in the app's icon.
+/// the icon's own layers (`GlassPowerToolsMark`), without the plate they stand on in the app's icon.
 struct GlassMacConnectionsOrb<Items: View>: View {
     let model: GlassShellModel
     let scale: CGFloat

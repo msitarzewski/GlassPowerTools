@@ -41,14 +41,27 @@ public nonisolated enum GlassSpawn {
     /// with status 0. `posix_spawn` and `waitpid` rather than `Process`: `waitUntilExit` spins the caller's run loop,
     /// and the app asks tmux this way on the main thread while a tab is set up. tmux answers in milliseconds.
     public static func output(of executable: String, _ arguments: [String], environment: [String]) -> String? {
+        let run = run(executable, arguments, environment: environment, errors: false, timeout: nil)
+        return run.status == 0 ? run.output : nil
+    }
+
+    /// Runs `executable` as `output(of:)` does, and returns what it printed (with its errors, when `errors`) and how it
+    /// ended: its exit status, or nil when it couldn't start or was stopped after `timeout` seconds. For programs not
+    /// the app's own (an agent's `mcp add`, agent tabs phase 3), whose words say what went wrong.
+    public static func run(_ executable: String, _ arguments: [String], environment: [String], errors: Bool,
+                           timeout: TimeInterval?) -> (output: String, status: Int32?) {
         var output: [Int32] = [-1, -1]
-        guard pipe(&output) == 0 else { return nil }
+        guard pipe(&output) == 0 else { return ("", nil) }
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
         posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
         posix_spawn_file_actions_adddup2(&actions, output[1], STDOUT_FILENO)
-        posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
+        if errors {
+            posix_spawn_file_actions_adddup2(&actions, output[1], STDERR_FILENO)
+        } else {
+            posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
+        }
         posix_spawn_file_actions_addclose(&actions, output[0])
         posix_spawn_file_actions_addclose(&actions, output[1])
         // Nothing else of the caller's: a claim can start the tmux server, which keeps whatever its
@@ -66,11 +79,47 @@ public nonisolated enum GlassSpawn {
         let spawned = posix_spawn(&pid, executable, &actions, &attributes, argv, envp)
         close(output[1])
         let reader = FileHandle(fileDescriptor: output[0], closeOnDealloc: true)
-        guard spawned == 0 else { return nil }
+        guard spawned == 0 else { return ("", nil) }
+        // Stopped once its time is up, unless it has ended (and been reaped) by then: never another process that took
+        // its number since.
+        let ended = Ended()
+        if let timeout {
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [pid] in
+                ended.unlessEnded { kill(pid, SIGKILL) }
+            }
+        }
         let data = reader.readDataToEndOfFile()
+        // Ended, but not yet reaped (its number not free for another), when the timeout is told so.
+        var info = siginfo_t()
+        while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1, errno == EINTR {}
+        let stopped = ended.end()
         var status: Int32 = 0
         while waitpid(pid, &status, 0) == -1, errno == EINTR {}
-        return status == 0 ? String(decoding: data, as: UTF8.self) : nil
+        let words = String(decoding: data, as: UTF8.self)
+        // A normal exit's status; a signal (or the timeout's) is no status.
+        guard !stopped, status & 0x7f == 0 else { return (words, nil) }
+        return (words, (status >> 8) & 0xff)
+    }
+
+    /// Whether a child has ended, and whether its timeout stopped it first.
+    private final class Ended: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        private var stopped = false
+
+        func unlessEnded(_ stop: () -> Void) {
+            lock.lock(); defer { lock.unlock() }
+            guard !done else { return }
+            stopped = true
+            stop()
+        }
+
+        /// Marks it ended; true when the timeout stopped it.
+        func end() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            done = true
+            return stopped
+        }
     }
 }
 #endif

@@ -165,6 +165,23 @@ public enum GlassEditorPreviewPage {
     li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.3em; }
     li > input[type=checkbox] { margin: 0 .45em 0 0; vertical-align: middle; }
     li > input[type=checkbox] + p { display: inline; margin: 0; }
+    .markdown-alert { margin: 1em 0; padding: .5em 1em; border-left: 4px solid var(--alert); }
+    .markdown-alert > :first-child { margin-top: 0; }
+    .markdown-alert > :last-child { margin-bottom: 0; }
+    .markdown-alert-title { margin: 0 0 .35em; font-weight: 600; color: var(--alert); }
+    .markdown-alert-title + * { margin-top: 0; }
+    .markdown-alert-note { --alert: #0969da; } .markdown-alert-tip { --alert: #1a7f37; } .markdown-alert-important { --alert: #8250df; }
+    .markdown-alert-warning { --alert: #9a6700; } .markdown-alert-caution { --alert: #cf222e; }
+    @media (prefers-color-scheme: dark) {
+      .markdown-alert-note { --alert: #4493f8; } .markdown-alert-tip { --alert: #3fb950; } .markdown-alert-important { --alert: #ab7df8; }
+      .markdown-alert-warning { --alert: #d29922; } .markdown-alert-caution { --alert: #f85149; }
+    }
+    .carousel { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 1em 0; padding-bottom: 6px; }
+    .carousel > .slide { flex: 0 0 85%; box-sizing: border-box; scroll-snap-align: start; min-width: 0; padding: 12px; border: 1px solid var(--rule); border-radius: 10px; overflow: auto; }
+    .carousel > .slide:only-child { flex-basis: 100%; }
+    .carousel > .slide > :first-child { margin-top: 0; }
+    .carousel > .slide > :last-child { margin-bottom: 0; }
+    .carousel > .slide img { display: block; margin: 0 auto; max-height: 60vh; }
     .mermaid { text-align: center; margin: 1em 0; }
     .mermaid-error { color: #d70015; font-size: .9em; }
     .svg { display: flex; justify-content: center; align-items: center; min-height: 80vh; }

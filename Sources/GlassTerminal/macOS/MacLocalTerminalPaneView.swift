@@ -30,6 +30,12 @@ struct MacLocalTerminalPaneView: View {
     var onContextChange: (_ title: String?, _ directory: String?) -> Void = { _, _ in }
     /// The coding agent the pane runs, for a look that shows it (D84); asked only when one does.
     var agent: () -> TerminalAgent? = { nil }
+    /// Agent tabs (phase 3): what the tab says when its agent can't use glass, a strip across the top (the owner's
+    /// pick, 2026-11-30); and whether glass's tools are being added from it.
+    var glassNotice: MacGlassToolsNotice? = nil
+    var glassNoticeAdding = false
+    var onAddGlassTools: () -> Void = {}
+    var onDismissGlassNotice: () -> Void = {}
 
     @Environment(SettingsManager.self) private var settingsManager
     /// The library's machines, for type-ahead's `ssh` and `scp` (D102); absent where a pane is shown alone.
@@ -82,6 +88,12 @@ struct MacLocalTerminalPaneView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Above the terminal, not over it: the agent's screen keeps every row, a row shorter.
+            if let glassNotice {
+                MacGlassToolsBanner(notice: glassNotice, adding: glassNoticeAdding,
+                                    add: onAddGlassTools, dismiss: onDismissGlassNotice)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             SwiftTermLocalProcessHostView(
                 runtime: runtime,
                 configuration: localConfiguration,
@@ -937,12 +949,16 @@ enum MacLocalTerminalConfiguration {
         return (updated, ["GLASS_AGENT_SOCKET=" + folder.appendingPathComponent("control.sock").path])
     }
 
-    /// Agent tabs (phase 1): what makes an agent report its state (OSC 7501) without asking the terminal first. Pi asks,
-    /// and in tmux its question goes unanswered (tmux answers the DA1 sent after it before the app can), so it would
-    /// stay silent; `PI_PROGRAM_STATUS=1` is its documented switch to report anyway. A value the Mac's own environment
-    /// sets is left alone.
+    /// Agent tabs (phase 1): what makes an agent report its state (OSC 7501) without asking the terminal first. Pi and
+    /// Antigravity ask, and in tmux the question goes unanswered (tmux answers the DA1 sent after it before the app
+    /// can), so they would stay silent. Each has a documented switch to report anyway: Pi's `PI_PROGRAM_STATUS=1`;
+    /// Antigravity's `AGY_CLI_OSC7501=on`, "for a terminal that supports it but doesn't answer the check" (agy 1.5's
+    /// release notes). Claude Code has none. A value the Mac's own environment sets is left alone.
     static func agentEnvironment(besides environment: [String]) -> [String] {
-        environment.contains { $0.hasPrefix("PI_PROGRAM_STATUS=") } ? [] : ["PI_PROGRAM_STATUS=1"]
+        ["PI_PROGRAM_STATUS=1", "AGY_CLI_OSC7501=on"].filter { item in
+            let name = item.prefix { $0 != "=" } + "="
+            return !environment.contains { $0.hasPrefix(name) }
+        }
     }
 
     /// The environment a local terminal starts with: the Mac's own, as Terminal.app passes it —
