@@ -450,6 +450,12 @@ public protocol GlassCapability: AnyObject {
     /// none, ready. A requirement for the same reason as `openSessions()`.
     func layoutSnapshot() -> GlassLayoutSnapshot?
 
+    /// This device's windows in the shared layout changed (or were first known): `windows` are the ids it has open,
+    /// `device` its id there. A Mac's terminal keeps them on its own machine, where every device that asks the machine
+    /// what runs there reads them, so a window is listed as open only while the Mac's app holds it (2026-12-02).
+    /// Default: nothing. A requirement for the same reason as `openSessions()`.
+    func layoutPresenceChanged(device: String, windows: [UUID])
+
     /// Gathers windows here, by their `GlassOpenSession.tabGroupID`, into one: `destination`, one of its
     /// `tabGroups()`, or else the first of them; and shows it. Nil when none of them is this capability's. Default:
     /// nil. A requirement for the same reason as `openSessions()`.
@@ -586,6 +592,22 @@ public struct GlassCapabilitySettingsPage: Identifiable, Sendable {
     }
 }
 
+/// Something the library's + makes besides a host (`GlassCapabilityRegistry.registerNewItem`): the editor's New
+/// Document is the case. `make` is handed the window's `openWindow`, which a registration made at launch cannot hold.
+public struct GlassLibraryNewItem: Identifiable {
+    public let id: String
+    public let title: String
+    public let systemImage: String
+    public let make: @MainActor (OpenWindowAction) -> Void
+
+    public init(id: String, title: String, systemImage: String, make: @escaping @MainActor (OpenWindowAction) -> Void) {
+        self.id = id
+        self.title = title
+        self.systemImage = systemImage
+        self.make = make
+    }
+}
+
 /// Presentation symbols for service kinds, used by the row accessory, the
 /// picker and the placeholder. One place so no capability invents its own.
 public enum GlassServicePresentation {
@@ -676,6 +698,16 @@ public final class GlassCapabilityRegistry {
     /// The standalone half of `openSessions()`, which lives beside the rest of that feature.
     func standaloneSessions() -> [GlassOpenSession] {
         sessionProviders.flatMap { $0.provide() }
+    }
+
+    /// What the library's + offers after Add Host — the editor, for the fourth time and the same reason. Off the Mac a
+    /// new document could be had only from Projects' own +, which nobody wanting a blank page would look in (the owner,
+    /// 2026-12-04, on his Duo with no keyboard: "there's no GUI way to create a new editor").
+    public private(set) var newItems: [GlassLibraryNewItem] = []
+
+    public func registerNewItem(_ item: GlassLibraryNewItem) {
+        newItems.removeAll { $0.id == item.id }
+        newItems.append(item)
     }
 
     /// Every capability's built-in local services (D8), in kind order, with any capability that

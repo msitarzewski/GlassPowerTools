@@ -125,6 +125,10 @@ enum GlassDemoMode {
         if ProcessInfo.processInfo.arguments.contains("--demo-spread") {
             GlassPageFocus.shared.useBothPages(GlassPageFocus.shared.focused)
         }
+        // An iPhone Duo's pages are measured in the window's first layout, and what is asked for before then goes to
+        // the first page whatever they would say (the library's page, not the one beside it). No person asks that
+        // soon.
+        if GlassWindowPresentation.presentsInPages { try? await Task.sleep(for: .seconds(1)) }
         #endif
         // `--demo-look <look>` and `--demo-picture <file>` (D84): the terminal window's look — one of
         // This Window's Start From looks (`digitalRain`, `synthwave`, `amberPhosphor`,
@@ -280,6 +284,11 @@ enum GlassDemoMode {
             // is connected to nothing, so its preview says it can't read the file.
             let row = Array(repeating: "/home/ann/shop/README.md", count: 8).joined(separator: " ")
             terminal.requestDemoReplay(name: "alpha", output: Data((Array(repeating: row, count: 44).joined(separator: "\r\n")).utf8))
+        case "terminal-history":
+            // 2026-12-03: numbered lines, more than any screen holds, for scrolling back through them with a finger
+            // (the owner, of a terminal on an iPhone Duo's second page: he couldn't).
+            let rows = (1...200).map { String(format: "line %03d of the history", $0) }
+            terminal.requestDemoReplay(name: "alpha", output: Data(rows.joined(separator: "\r\n").utf8))
         case "terminal-move":
             // Two windows of one terminal each (W26): the tools menu's Move Tab To lists the other,
             // and either title drags into the other window.
@@ -340,6 +349,11 @@ enum GlassDemoMode {
                                      output: Data(terminalTranscript.utf8), grid: false, windowSettings: demoLook)
             try? await Task.sleep(for: .seconds(3))
             terminal.demoAgentTree()
+        case "many-tabs":
+            // More tabs than a phone's tab list has room for with the keyboard up, to scroll through (2026-12-07, the
+            // owner's Duo: "the tab switcher needs to scroll properly").
+            terminal.requestDemoTabs(names: (1...12).map { "Task \($0)" }, output: Data(terminalTranscript.utf8),
+                                     grid: false, windowSettings: demoLook)
         case "dock-alone":
             // The dock with nothing else open (2026-11-28, the owner's picture of Connections alone in it, off its
             // middle): the dock on, and Connections left in it, so the run's next launch puts Connections back in the
@@ -407,12 +421,11 @@ enum GlassDemoMode {
             terminal.requestDemoFiles(name: "alpha", path: "/home/ann/shop")
         #if os(iOS)
         case "pages", "pages-desktop", "pages-editor":
-            // Two services side by side on an iPhone Duo held like a book (D93): the monitor in one
-            // page, then in the other the shop's database, a remote desktop, or the shop's code.
+            // Two services side by side on an iPhone Duo held like a book (D93): the monitor on the
+            // page beside the library, then, over the library, the shop's database, a remote desktop,
+            // or the shop's code, as two opened from the library go (2026-12-03).
             terminal.requestDemoScreen(name: "alpha", draw: GlassDemoBtop.screen(rows:columns:), windowSettings: demoLook)
             try? await Task.sleep(for: .seconds(3))
-            GlassPageFocus.shared.focusOtherPage()
-            try? await Task.sleep(for: .milliseconds(500))
             switch surface {
             case "pages-desktop":
                 let renderer = ImageRenderer(content: DemoRemoteScreen())
@@ -573,6 +586,7 @@ enum GlassDemoMode {
         shell.demoOtherDevices([("Studio Mac", [("alpha", .ssh, 3, 120), ("build", .ssh, 2, 40)]),
                                 ("Vision Pro (Lab)", [("bravo", .rdp, 2, 60), ("alpha", .database, 1, 20)])])
         shell.demoRunningSessions(runningSessions(in: shell))
+        shell.demoWindowsElsewhere(windowsElsewhere(in: shell))
         if let alpha = terminalService("alpha", in: shell), let build = terminalService("build", in: shell),
            let nas = terminalService("nas", in: shell), let staging = terminalService("staging", in: shell),
            let db = terminalService("db", in: shell) {
@@ -599,7 +613,7 @@ enum GlassDemoMode {
         if let alpha = terminalService("alpha", in: shell)?.endpointID {
             // A coding agent in two of them, as the machines' listings say (2026-11-16).
             sessions += GlassTerminalCapability.demoRunningSessions(on: alpha, [
-                ("glass-1", nil, "shop", "shop", "main", 1, 1, "claude"),
+                ("glass-1", nil, "shop", "shop", "main", 2, 1, "claude"),
                 ("glass-2", "jobs", "shop", "shop", "main", 0, 35, nil),
             ])
         }
@@ -614,6 +628,30 @@ enum GlassDemoMode {
             ])
         }
         return sessions
+    }
+
+    /// The other devices' windows holding some of those sessions, so Active shows an icon for each device one is open
+    /// on (2026-12-02): the Studio Mac's window of two machines' sessions, and the headset showing one of them too.
+    private static func windowsElsewhere(in shell: GlassShellModel) -> [GlassLayoutWindowElsewhere] {
+        guard let alpha = terminalService("alpha", in: shell)?.endpointID,
+              let build = terminalService("build", in: shell)?.endpointID else { return [] }
+        func window(_ name: String, on device: String, _ deviceName: String, _ kind: GlassDeviceKind,
+                    _ tabs: [(EndpointID, String, String)]) -> GlassLayoutWindowElsewhere {
+            let id = UUID()
+            return GlassLayoutWindowElsewhere(
+                window: GlassLayoutWindow(id: id, name: name, device: device, deviceName: deviceName,
+                                          deviceKind: kind.rawValue, updatedAt: .now),
+                tabs: tabs.enumerated().map { index, tab in
+                    GlassLayoutTab(id: UUID(), windowID: id, position: Double(index), title: tab.2, endpointID: tab.0,
+                                   tmuxSession: tab.1, tmuxCreated: nil, shellDevice: nil, shellDeviceName: nil,
+                                   splitGroup: nil, updatedAt: .now)
+                })
+        }
+        return [
+            window("Shop", on: "demo-studio", "Studio Mac", .macDesktop,
+                   [(alpha, "glass-1", "shop"), (build, "glass-1", "release")]),
+            window("Lab", on: "demo-headset", "Vision Pro (Lab)", .visionPro, [(alpha, "glass-1", "shop")]),
+        ]
     }
 
     /// A believable few minutes in a shell on `alpha`: invented repository, invented containers.

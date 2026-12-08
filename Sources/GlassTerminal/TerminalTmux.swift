@@ -61,6 +61,11 @@ enum TerminalTmux {
         /// Agent tabs: the session whose agent opened this one's tab, by name and when it was made (`driverOption`).
         /// Every device lists it under that one, and opens it with it (the owner, 2026-11-28).
         var driver: Lead? = nil
+        /// The window it is in and its place there, as kept on it (`windowOption`, D113 phase 2); nil where none was
+        /// kept yet.
+        var window: WindowPlace? = nil
+        /// The name that window was given (`windowNameOption`); nil for none.
+        var windowName: String? = nil
         var id: String { name }
         var isGlass: Bool { TerminalTmux.glassNumber(name) != nil }
 
@@ -146,6 +151,71 @@ enum TerminalTmux {
     /// Starts the line after a listing that says whose home the listing ran in: `sh` knows it, and
     /// tmux formats cannot read the environment.
     private nonisolated static let homeMarker = "__glass_home__"
+    /// Starts the line after a listing that says what a Mac's Glass app keeps on its own machine (`appFile`): its
+    /// process, its device in the shared layout, its executable's name and the windows it holds; then what that process
+    /// runs now, as `ps` says, so an app that quit or crashed is told from one that runs (2026-12-02).
+    nonisolated static let appMarker = "__glass_app__"
+
+    /// The file, in the home folder, a Mac's Glass app keeps itself in (2026-12-02): every device that asks the machine
+    /// what runs there reads which of the shared layout's windows the app holds, and a window it doesn't hold — or whose
+    /// app no longer runs — isn't listed as open (the owner, 2026-12-01, of windows a crash left listed: "we need to make
+    /// sure they're short lived"). A file, not a tmux option: a Mac whose terminals aren't kept in tmux runs no tmux
+    /// server to hold one, and a server that ends with its last session would take it along.
+    nonisolated static let appFile = "Library/Application Support/Glass Power Tools/Open Windows"
+
+    /// What a Mac's app keeps on its machine (`appFile`), as a listing read it.
+    nonisolated struct App: Equatable, Sendable {
+        var pid: Int
+        /// Its device in the shared layout.
+        var device: String
+        /// Its executable's file name.
+        var executable: String
+        /// The layout's windows it holds.
+        var windows: [UUID]
+        /// What that process runs now, as `ps` said: nil when no process has that id.
+        var running: String?
+
+        /// The app that kept it still runs: its process runs the same executable, not another that took its id. macOS's
+        /// `ps` says the executable's whole path; a name it cut to the kernel's 16 bytes still counts.
+        nonisolated var isRunning: Bool {
+            guard let running else { return false }
+            let name = (running as NSString).lastPathComponent
+            return name == executable || (name.utf8.count >= 15 && !running.contains("/") && executable.hasPrefix(name))
+        }
+
+        /// `appFile`'s contents: `pid device executable windows`, the executable's name percent-encoded so it holds no
+        /// space, the windows' ids joined by commas. Nil for a device id `sh` would split.
+        nonisolated var fileContents: String? {
+            guard pid > 0, !device.isEmpty, !device.contains(where: { $0.isWhitespace || !$0.isASCII }),
+                  let name = executable.addingPercentEncoding(withAllowedCharacters: .alphanumerics), !name.isEmpty
+            else { return nil }
+            return "\(pid) \(device) \(name) " + windows.map(\.uuidString).joined(separator: ",") + "\n"
+        }
+    }
+
+    /// The app a listing says its machine keeps (`appMarker`); nil when none does, or its line doesn't read.
+    nonisolated static func parseApp(_ output: String) -> App? {
+        for line in output.split(whereSeparator: \.isNewline) where line.hasPrefix(appMarker + "\t") {
+            let fields = line.dropFirst(appMarker.count + 1)
+                .split(separator: "\t", maxSplits: 4, omittingEmptySubsequences: false).map(String.init)
+            guard fields.count == 5, let pid = Int(fields[0]), pid > 0, !fields[1].isEmpty,
+                  let executable = fields[2].removingPercentEncoding, !executable.isEmpty else { return nil }
+            let running = fields[4].trimmingCharacters(in: .whitespaces)
+            return App(pid: pid, device: fields[1], executable: executable,
+                       windows: fields[3].split(separator: ",").compactMap { UUID(uuidString: String($0)) },
+                       running: running.isEmpty ? nil : running)
+        }
+        return nil
+    }
+
+    /// The app its machine keeps (`appFile`), if a number starts it, and what its process runs now. Run with a listing
+    /// and when no server runs: a Mac with no tmux session can still hold windows.
+    nonisolated static var appScript: String {
+        "set -- $(cat \"$HOME/\(appFile)\" 2>/dev/null); "
+            + "case \"$1\" in ''|*[!0-9]*) ;; *) printf '\(appMarker)\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "
+            + "\"$1\" \"$2\" \"$3\" \"$4\" \"$(ps -p \"$1\" -o comm= 2>/dev/null)\" ;; esac"
+    }
+
     /// Starts a line after a listing with one session's front program's command line: the session's name, then the line
     /// (`programsScript`).
     nonisolated static let sessionProgramMarker = "__glass_session_program__"
@@ -172,6 +242,104 @@ enum TerminalTmux {
     /// every device's Active lists the worker under its driver while the driver runs, and opening the driver opens it
     /// too (the owner, 2026-11-28: the Vision Pro's "main tab didn't spawn its kids automatically").
     nonisolated static let driverOption = "@glass-driver"
+
+    /// Windows that follow each other (D113 phase 2; the owner, 2026-12-02: "more the tmux host leads"): the window a
+    /// session is in, kept on the session, so every device showing it reads one answer from the machine it runs on —
+    /// a Mac's own tmux or any server's — and none needs another device or iCloud to agree. `<window id>:<place>`, or
+    /// `none` for a session closed out of every window (it keeps running, under Active's "Not in a Window").
+    nonisolated static let windowOption = "@glass-window"
+    /// The name the window was given, on each of its sessions; unset for none.
+    nonisolated static let windowNameOption = "@glass-window-name"
+
+    /// What a session's `windowOption` says.
+    nonisolated enum WindowPlace: Equatable, Hashable, Sendable {
+        /// In this window, at this place (lower first).
+        case window(UUID, place: Int)
+        /// Closed out of every window: its session runs on, in none. (Not `none`, which an optional place would read
+        /// as no place at all.)
+        case noWindow
+
+        nonisolated static let noneValue = "none"
+
+        /// Reads the option; nil for an empty value or one Glass didn't write.
+        nonisolated init?(optionValue value: String) {
+            let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text == Self.noneValue {
+                self = .noWindow
+                return
+            }
+            let parts = text.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, let id = UUID(uuidString: String(parts[0])), let place = Int(parts[1]),
+                  (0...9_999).contains(place) else { return nil }
+            self = .window(id, place: place)
+        }
+
+        nonisolated var optionValue: String {
+            switch self {
+            case .window(let id, let place): "\(id.uuidString.lowercased()):\(place)"
+            case .noWindow: Self.noneValue
+            }
+        }
+
+        /// The window, for one in a window.
+        nonisolated var windowID: UUID? {
+            if case .window(let id, _) = self { id } else { nil }
+        }
+    }
+
+    /// One session's window to keep on it.
+    nonisolated struct WindowKeep: Equatable, Sendable {
+        var session: String
+        var place: WindowPlace
+        /// The window's given name; nil takes any away. Not written with `onlyIfUnset`.
+        var name: String?
+        /// Kept only where no window is kept yet: a session claimed for the first time, which a device that got there
+        /// first may have claimed already.
+        var onlyIfUnset = false
+
+        nonisolated init(session: String, place: WindowPlace, name: String?, onlyIfUnset: Bool = false) {
+            self.session = session
+            self.place = place
+            self.name = name
+            self.onlyIfUnset = onlyIfUnset
+        }
+    }
+
+    /// tmux's argv keeping each session's window on it, in one run: nil when none is a name tmux would take. A name
+    /// is held to one line, as a tab's is. A claim made only where none is kept goes through `if-shell -F`, whose
+    /// command tmux reads again, so only for a session whose name needs no quoting there; another is claimed outright.
+    nonisolated static func windowArguments(_ keeps: [WindowKeep]) -> [String]? {
+        var commands: [[String]] = []
+        for keep in keeps where isValidSessionName(keep.session) {
+            let target = "=" + keep.session + ":"
+            let value = keep.place.optionValue
+            if keep.onlyIfUnset, keep.session.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) {
+                commands.append(["if-shell", "-F", "-t", target, "#{?\(windowOption),0,1}",
+                                 "set-option -t \(target) \(windowOption) \(value)"])
+                continue
+            }
+            commands.append(["set-option", "-t", target, windowOption, value])
+            if keep.onlyIfUnset { continue }
+            if keep.place != .noWindow, var name = keep.name.flatMap({ TerminalSessionNaming.displayText($0) }) {
+                if name.hasSuffix(";") { name.insert("\\", at: name.index(before: name.endIndex)) }
+                commands.append(["set-option", "-t", target, windowNameOption, name])
+            } else {
+                commands.append(["set-option", "-u", "-t", target, windowNameOption])
+            }
+        }
+        guard !commands.isEmpty else { return nil }
+        return ["-u"] + commands.enumerated().flatMap { index, command in index == 0 ? command : [";"] + command }
+    }
+
+    /// Printed after the windows are kept, so the caller knows tmux took them.
+    nonisolated static let windowKeptMarker = "__glass_windows_kept__"
+
+    /// The same, for a host: through `sh -c`, every word quoted, saying `windowKeptMarker` when tmux took them all.
+    nonisolated static func windowCommand(_ keeps: [WindowKeep]) -> String? {
+        windowArguments(keeps).map { arguments in
+            "sh -c \(quoted(searchPath + "tmux " + arguments.map(quoted).joined(separator: " ") + " && echo \(windowKeptMarker)"))"
+        }
+    }
 
     /// A session by name and when it was made: the driver a worker's session names.
     nonisolated struct Lead: Equatable, Hashable, Sendable {
@@ -208,13 +376,15 @@ enum TerminalTmux {
     /// windows, last activity; then (W6) the server's pid, start time and socket, the active pane's
     /// program, the host's names (tmux's default pane title), the session's given name, the
     /// pane's folder; (W11) its repository and branch; its bell; when it was made (2026-11-19); its driver (agent tabs,
-    /// 2026-11-28); and last its title. Pane variables in a session's line are its active pane's. The title is last so
-    /// that it may hold anything: `parse` splits a bounded number of times.
+    /// 2026-11-28); its window and that window's name (D113 phase 2, 2026-12-02); and last its title. Pane variables in
+    /// a session's line are its active pane's. The title is last so that it may hold anything: `parse` splits a bounded
+    /// number of times.
     nonisolated static let listFormat = "#{session_name}\t#{session_attached}\t#{session_windows}\t#{session_activity}"
         + "\t#{pid}\t#{start_time}\t#{socket_path}\t#{pane_current_command}\t#{host}\t#{host_short}"
         + "\t#{\(givenNameOption)}\t#{pane_current_path}\t#{\(repositoryOption)}\t#{\(branchOption)}"
-        + "\t#{\(bellOption)}\t#{session_created}\t#{\(driverOption)}\t#{pane_title}"
-    private nonisolated static let listFieldCount = 18
+        + "\t#{\(bellOption)}\t#{session_created}\t#{\(driverOption)}\t#{\(windowOption)}\t#{\(windowNameOption)}"
+        + "\t#{pane_title}"
+    private nonisolated static let listFieldCount = 20
 
     /// A session name Glass will pass to tmux: tmux rejects `:` and `.` in names, a leading `-`
     /// would read as an option, and control characters have no business in a tab's record.
@@ -243,9 +413,10 @@ enum TerminalTmux {
         let run = ([tmux, "-u"] + serverArguments.map(quoted)).joined(separator: " ")
         return "command -v \(tmux) >/dev/null 2>&1 || { echo \(missingMarker); exit 0; }; "
             + "out=$(\(run) list-sessions -F '\(listFormat)' 2>/dev/null) && { printf '%s\\n' \"$out\"; "
-            + "printf '\(homeMarker)\\t%s\\n' \"$HOME\"; \(programsScript(run: run)); echo \(completeMarker); exit 0; }; "
+            + "printf '\(homeMarker)\\t%s\\n' \"$HOME\"; \(appScript); \(programsScript(run: run)); "
+            + "echo \(completeMarker); exit 0; }; "
             + "case $(\(run) list-sessions 2>&1) in "
-            + "*'no server running'*|*'error connecting to'*'No such file or directory'*|*'error connecting to'*'Connection refused'*) echo \(completeMarker) ;; "
+            + "*'no server running'*|*'error connecting to'*'No such file or directory'*|*'error connecting to'*'Connection refused'*) \(appScript); echo \(completeMarker) ;; "
             + "*) echo \(failedMarker) ;; esac; exit 0"
     }
 
@@ -283,6 +454,9 @@ enum TerminalTmux {
             }
             if line.hasPrefix(homeMarker + "\t") {
                 home = String(line.dropFirst(homeMarker.count + 1)).trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix(appMarker + "\t") {
+                // The machine's app (`parseApp`), not a session.
+                continue
             } else if line.hasPrefix(sessionProgramMarker + "\t") {
                 // Never kept whole: past an interpreter's script, a command line can hold a password (`mysql -p…`).
                 let fields = line.dropFirst(sessionProgramMarker.count + 1)
@@ -325,7 +499,9 @@ enum TerminalTmux {
         session.bell = !fields[14].isEmpty
         session.created = Int(fields[15]).flatMap { $0 > 0 ? $0 : nil }
         session.driver = fields[16].isEmpty ? nil : Lead(optionValue: String(fields[16]))
-        session.title = TerminalSessionNaming.programTitle(fields[17], hostNames: [fields[8], fields[9]])
+        session.window = WindowPlace(optionValue: fields[17])
+        session.windowName = session.window?.windowID == nil ? nil : TerminalSessionNaming.displayText(fields[18])
+        session.title = TerminalSessionNaming.programTitle(fields[19], hostNames: [fields[8], fields[9]])
         session.home = home
         return session
     }

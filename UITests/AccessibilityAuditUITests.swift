@@ -126,7 +126,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     func testAddHost() throws {
         launch()
         let empty = element("connection-library-add-host-empty")
-        if empty.waitForExistence(timeout: 3) { empty.tap() } else { tap("connection-library-add-host") }
+        if empty.waitForExistence(timeout: 3) { empty.tap() } else { app.pressLibraryAddHost() }
         XCTAssertTrue(element("setup-sections").waitForExistence(timeout: 15), "Add Host did not open")
         Thread.sleep(forTimeInterval: 2)
         try audit("add-host")

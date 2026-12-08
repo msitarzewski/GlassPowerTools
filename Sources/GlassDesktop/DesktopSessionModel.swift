@@ -9,6 +9,7 @@ import GlassRDPTransport
 import GlassShell
 import GlassVNCTransport
 import RDPKit
+import VNCKit
 
 public struct DesktopTrustRequest: Identifiable, Equatable, Sendable {
     public let id: UUID
@@ -77,6 +78,12 @@ struct DesktopSessionOperations {
     }
     var saveClipboardSync: @MainActor (DesktopAppModel, Bool, EndpointID) async throws -> DesktopConnection = {
         try await $0.setClipboardSyncsAutomatically($1, for: $2)
+    }
+    /// What answers on a machine's Screen Sharing port, after Remote Desktop could not reach it.
+    var probeScreenSharing: @MainActor (String) async -> RFBServerProbe.Answer? = { await RFBServerProbe.probe(host: $0) }
+    /// Saves a Remote Desktop desktop as Screen Sharing, keeping its account and password.
+    var useScreenSharing: @MainActor (DesktopAppModel, DesktopConnection) async throws -> DesktopConnection = {
+        try await $0.useScreenSharing(for: $1)
     }
 }
 
@@ -613,10 +620,20 @@ public final class DesktopSessionModel {
     var failurePresentation: DesktopFailurePresentation? {
         guard case .failed(let detail) = state else { return nil }
         if needsTailscale { return .needsTailscale(detail) }
+        if let answer = screenSharingAnswer, connection.protocol == .rdp {
+            return .screenSharingInstead(answer, name: connection.name, details: detail)
+        }
         return .init(hadDesktop: hadDesktop, details: detail)
     }
     /// The last start failed because the machine is on a tailnet and Tailscale is off here.
     private(set) var needsTailscale = false
+    /// Remote Desktop could not reach the machine, and its Screen Sharing port answered: a Mac, or
+    /// another VNC server (2026-12-06). Nil for every other attempt.
+    private(set) var screenSharingAnswer: RFBServerProbe.Answer?
+    /// Use Screen Sharing is saving the desktop.
+    public private(set) var isSwitchingToScreenSharing = false
+    /// Why Use Screen Sharing could not save the desktop, said under the failure that offered it.
+    public private(set) var screenSharingSwitchError: String?
     public var status: String {
         switch state {
         case .connecting: "Connecting…"
@@ -652,6 +669,8 @@ public final class DesktopSessionModel {
         needsCredentials = keepingCredentialPrompt
         isSubmittingCredentials = false; isApprovingCertificate = false
         errorMessage = nil
+        screenSharingAnswer = nil
+        screenSharingSwitchError = nil
         state = .connecting
         started = true
         transport = Self.makeTransport(for: connection)
@@ -894,6 +913,29 @@ public final class DesktopSessionModel {
 
     public func reconnect() async {
         guard !closed, !Task.isCancelled else { return }
+        await startSavedCredential(attempt: beginAttempt())
+    }
+
+    /// Use Screen Sharing, from a failure that found it: the desktop is saved as Screen Sharing on
+    /// its own port, with the same account and password, and connects again. A Mac then signs in
+    /// with that account, as Apple's Screen Sharing does; if it is not the Mac's, the window asks.
+    public func useScreenSharing() async {
+        guard !closed, !isSwitchingToScreenSharing, connection.protocol == .rdp, screenSharingAnswer != nil,
+              !Task.isCancelled else { return }
+        isSwitchingToScreenSharing = true
+        screenSharingSwitchError = nil
+        defer { isSwitchingToScreenSharing = false }
+        let attempt = attemptID
+        do {
+            let saved = try await operations.useScreenSharing(app, connection)
+            guard attempt == attemptID, !closed else { return }
+            connection = saved
+        } catch {
+            if attempt == attemptID {
+                screenSharingSwitchError = "This desktop couldn't be switched to Screen Sharing. \(error.localizedDescription) Edit the desktop and choose Screen Sharing as its protocol."
+            }
+            return
+        }
         await startSavedCredential(attempt: beginAttempt())
     }
 
@@ -1268,6 +1310,15 @@ public final class DesktopSessionModel {
         switch event {
         case .state(let value):
             let wasConnected = isConnected
+            // Remote Desktop never reached the machine: ask its Screen Sharing port before saying so,
+            // so a Mac is told what it is rather than "check the connection" (2026-12-06). The window
+            // keeps "Connecting…" for the probe's moment, then shows the failure once, right.
+            if case .failed(let message) = value, snapshot.protocol == .rdp, !wasConnected, !hadDesktop,
+               GlassRDPSession.failedToReachServer(message) {
+                let answer = await operations.probeScreenSharing(snapshot.host)
+                guard id == attemptID else { return }
+                screenSharingAnswer = answer
+            }
             state = value
             if value == .connected {
                 // VNC's cut text needs no negotiation: open as soon as the desktop is.

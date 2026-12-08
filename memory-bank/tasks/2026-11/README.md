@@ -115,3 +115,9 @@
   hook shown to bite; today's tree and main's published history clean. Hooks on in this clone. Committed and pushed 2026-12-01, not released.
 - 2026-11-30 — **Docs brought current:** README (agent tabs and glass's tools, the help link, the secret checks),
   CONTRIBUTING, AGENTS.md, the home page's agents band, and release notes for 0.4.666–0.4.671. Committed and pushed 2026-12-01, not released.
+- 2026-12-01 — **glass's tools with real models** (`2026-11-27_agent-tabs.md`, "Phase 3 with real models"): his "run
+  the agent tool checks in the VM then I'd like a new build for all platforms (local)". Codex 0.172 and Pi 1.7 on a
+  local model called all six tools; Codex through its shared service too, a server added mid-service reaching a new
+  thread, the tab not allowed refused. Pi found a command given as one string typed as one quoted word: fixed, tested
+  (each rule shown to bite), checked in the VM. Antigravity waits on his sign-in. 0.4.672 local: Mac notarized and
+  installed, iPhone and Vision Pro installed and read back. The fix uncommitted.

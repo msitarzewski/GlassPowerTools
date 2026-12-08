@@ -20,6 +20,7 @@ nonisolated enum TestDefaults {
     nonisolated(unsafe) private static var names: Set<String> = []
     nonisolated(unsafe) private static var armed = false
     nonisolated(unsafe) private static var swept: Set<String> = []
+    nonisolated(unsafe) private static var listing: [String]?
 
     static func register(_ name: String) {
         lock.lock()
@@ -42,9 +43,13 @@ nonisolated enum TestDefaults {
         guard !prefix.isEmpty, swept.insert(prefix).inserted else { return }
         let preferences = preferencesDirectory
         let cutoff = Date().addingTimeInterval(-600)
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: preferences, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for file in files where file.lastPathComponent.hasPrefix(prefix) && file.pathExtension == "plist" {
+        // The folder's names are read once a process, without their dates, and only a prefix's own files are asked
+        // theirs. The folder holds every app's preferences and other projects' test runs' too (14,000 files on
+        // 2026-12-08); reading all their dates for each of a target's prefixes (about 125 in the terminal's) held
+        // the main thread for 40 seconds and more, and timing tests waiting on it failed.
+        if listing == nil { listing = (try? FileManager.default.contentsOfDirectory(atPath: preferences.path)) ?? [] }
+        for name in listing ?? [] where name.hasPrefix(prefix) && name.hasSuffix(".plist") {
+            let file = preferences.appendingPathComponent(name)
             let stem = file.deletingPathExtension().lastPathComponent
             guard stem.range(of: "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}",
                              options: .regularExpression) != nil,

@@ -33,7 +33,12 @@ Drag on the arrow pad to send arrow keys: one for each short step, along the dir
 
 ## Point and click
 
-**On Apple Vision Pro:** look at a point and pinch to click there; pinch and drag to drag. A connected trackpad or mouse also works, and is the way to right-click.
+**On Apple Vision Pro**, look at a point and pinch to click there. What a pinch does after that depends on the computer:
+
+- **A Mac (Screen Sharing):** pinch and drag to scroll what you pinched over; the content follows your hand. To drag instead — to select text or move a window — pinch, hold still for half a second, then drag. Turn your palm toward you and pinch to right-click.
+- **Windows and Linux (Remote Desktop):** pinch and drag to drag.
+
+A connected trackpad or mouse also works, with its own clicks, right-click and scrolling.
 
 **On Mac:** the mouse or trackpad moves the remote pointer. Left, right and middle buttons, the back and forward buttons, and vertical and horizontal scrolling are sent. Over VNC the forward button is not available.
 

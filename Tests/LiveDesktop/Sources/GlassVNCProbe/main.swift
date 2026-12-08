@@ -46,6 +46,12 @@ usage: GlassVNCProbe <host> <port> <username-or-empty> <password-file | -> [opti
                            last), and report both
   --cursor <seconds>       print every pointer message for this long: move the Mac's mouse meanwhile
   --pointer-check          move the Mac's pointer (no clicks) and report where the Mac says it went
+  --scroll <apple|wheel>   point at the picture's middle, say READY, wait 8 s, scroll 600 points toward the
+                           end there (Apple's scroll message, or RFB's wheel buttons, 20 clicks), say SENT,
+                           wait 8 s and end: photograph the Mac at READY and SENT to see what moved
+  --scroll-at <x> <y>      scroll there, in the picture's pixels, instead of the middle
+  --pointer-at <x> <y>     leave the Mac's pointer there rather than where the scroll goes: whether a Mac
+                           scrolls what the message names or what is under its pointer
   --apple                  answer a Mac in its own revision, RFB 003.889, with its record layer: the
                            session encrypted after sign-in (2026-10-11)
   --pointerpos             also ask for the standard PointerPos (−232), and print every position: move the
@@ -261,6 +267,9 @@ func expectedScale(layout: RFBAppleDisplayLayout?, display: UInt32?, quality: VN
         var secondDisplay: UInt32?
         var cursorSeconds: Double?
         var pointerCheck = false
+        var scrollMode: String?
+        var scrollAt: (x: Int, y: Int)?
+        var pointerAt: (x: Int, y: Int)?
         var asAppSeconds: Double?
         var arms = true
         var appleProtocol = false
@@ -292,6 +301,13 @@ func expectedScale(layout: RFBAppleDisplayLayout?, display: UInt32?, quality: VN
                 cursorSeconds = length; consumed = 2
             case "--pointer-check":
                 pointerCheck = true
+            case "--scroll":
+                guard let value, value == "apple" || value == "wheel" else { bad() }
+                scrollMode = value; consumed = 2
+            case "--scroll-at", "--pointer-at":
+                guard index + 2 < arguments.count, let x = Int(arguments[index + 1]), let y = Int(arguments[index + 2]) else { bad() }
+                if option == "--scroll-at" { scrollAt = (x, y) } else { pointerAt = (x, y) }
+                consumed = 3
             case "--compare":
                 compare = true
             case "--compare2":
@@ -531,6 +547,40 @@ func expectedScale(layout: RFBAppleDisplayLayout?, display: UInt32?, quality: VN
                 printLink(recorder, label: " at scale  ")
                 print("                 move a window or play a video on the Mac during the run to compare the two rates")
             }
+        }
+
+        // MARK: Whether a scroll moves anything (2026-12-06: "pinch to scroll doesn't work on the mac")
+        if let mode = scrollMode {
+            setbuf(stdout, nil)
+            print("")
+            guard let size = recorder.frameSize, client.isReady else {
+                print("scroll check   : not run — no picture yet")
+                exit(1)
+            }
+            let x = scrollAt?.x ?? size.width / 2, y = scrollAt?.y ?? size.height / 2
+            let pointer = pointerAt ?? (x, y)
+            try? await client.sendPointer(buttonMask: 0, x: pointer.x, y: pointer.y)
+            print("scroll check   : pointer at (\(pointer.x), \(pointer.y)), scroll at (\(x), \(y)) of \(size.width) x \(size.height), "
+                  + "scale \(client.serverScale); the Mac takes Apple's scroll message: \(client.acceptsAppleScroll)")
+            print("scroll check   : READY — sending \(mode) in 8 s")
+            try? await Task.sleep(for: .seconds(8))
+            var failure: String?
+            for _ in 0..<20 {
+                do {
+                    if mode == "apple" {
+                        try await client.sendAppleScroll(horizontalPoints: 0, verticalPoints: -30, x: x, y: y)
+                    } else {
+                        // Button 5 (mask 16) is a wheel click toward the end; press and release.
+                        try await client.sendPointer(buttonMask: 16, x: x, y: y)
+                        try await client.sendPointer(buttonMask: 0, x: x, y: y)
+                    }
+                } catch { failure = error.localizedDescription; break }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+            print("scroll check   : SENT \(mode)" + (failure.map { " — FAILED: \($0)" } ?? ", 20 times"))
+            try? await Task.sleep(for: .seconds(8))
+            client.cancel()
+            exit(failure == nil ? 0 : 1)
         }
 
         // MARK: Which space CursorPos is in

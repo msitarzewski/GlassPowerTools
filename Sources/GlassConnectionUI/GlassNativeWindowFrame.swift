@@ -51,6 +51,7 @@ public struct GlassNativeWindowFrame<Content: View, Title: View, Controls: View>
                 attachmentAnchor: .scene(.top)
             ) {
                 title.glassBackgroundEffect(in: .capsule)
+                    .glassPointerTraced("title")
             }
             // **The controls are Apple's toolbar ornament** (W31; the owner, on the Vision Pro,
             // 2026-10-10: "Why are these different sizes? Let's make them all the smaller apple

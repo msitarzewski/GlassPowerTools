@@ -238,6 +238,25 @@ public final class DesktopAppModel {
         }
     }
 
+    /// A desktop saved as Remote Desktop whose machine shares its screen instead — a Mac (2026-12-06):
+    /// the same desktop as Screen Sharing on Screen Sharing's port, with the same account and password.
+    /// RFB has no domain, so a record that had one is saved without it, and its password saved again
+    /// under the account as it now reads, which `save` requires for an account change.
+    public func useScreenSharing(for connection: DesktopConnection) async throws -> DesktopConnection {
+        guard let stored = storedConnection(for: connection.id) else { throw DesktopError.missingConnection }
+        var updated = stored
+        updated.protocol = .vnc
+        updated.port = DesktopProtocol.vnc.defaultPort
+        var password: String?
+        if !stored.domain.isEmpty {
+            password = try credential(for: stored).password.toUTF8String()
+            if password == nil { throw CredentialMobilityError.invalidCredential }
+        }
+        try await save(updated, password: password)
+        guard let saved = connections.first(where: { $0.id == stored.id }) else { throw DesktopError.missingConnection }
+        return saved
+    }
+
     public func toggleFavorite(_ id: EndpointID) async {
         await acquireMutation()
         defer { releaseMutation() }

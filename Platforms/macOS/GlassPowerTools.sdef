@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<!--
+  Glass Power Tools' AppleScript dictionary (2026-12-03): Terminal's words and codes, so a script written for Terminal
+  runs here with the application's name changed. Every terminal tab, this Mac's and SSH ones, as Terminal reaches its
+  own; macOS asks the person once for each app that wants to control this one. The code behind it:
+  Sources/GlassTerminal/macOS/MacScripting.swift.
+-->
+<dictionary title="Glass Power Tools Terminology">
+	<suite name="Standard Suite" code="????" description="Common classes and commands for all applications.">
+		<command name="close" code="coreclos" description="Close a window or a tab. A tab whose closing would stop what runs in it is closed in its window, which asks first.">
+			<cocoa class="NSCloseCommand"/>
+			<direct-parameter type="specifier" description="The window or tab to close."/>
+		</command>
+		<command name="count" code="corecnte" description="Return the number of elements of a particular class within an object.">
+			<cocoa class="NSCountCommand"/>
+			<direct-parameter type="specifier" description="The objects to be counted."/>
+			<parameter name="each" code="kocl" type="type" optional="yes" description="The class of objects to be counted.">
+				<cocoa key="ObjectClass"/>
+			</parameter>
+			<result type="integer" description="The count."/>
+		</command>
+		<command name="exists" code="coredoex" description="Verify that an object exists.">
+			<cocoa class="NSExistsCommand"/>
+			<direct-parameter type="any" description="The object(s) to check."/>
+			<result type="boolean" description="Did the object(s) exist?"/>
+		</command>
+		<command name="quit" code="aevtquit" description="Quit the application.">
+			<cocoa class="NSQuitCommand"/>
+		</command>
+
+		<class name="application" code="capp" description="The application's top-level scripting object.">
+			<cocoa class="NSApplication"/>
+			<property name="name" code="pnam" type="text" access="r" description="The name of the application."/>
+			<property name="frontmost" code="pisf" type="boolean" access="r" description="Is this the active application?">
+				<cocoa key="isActive"/>
+			</property>
+			<property name="version" code="vers" type="text" access="r" description="The version number of the application."/>
+			<element type="window" access="r" description="The terminal windows, front to back.">
+				<cocoa key="glassScriptWindows"/>
+			</element>
+			<element type="tab" access="r" description="Every tab of every terminal window, to find one by its id wherever it is.">
+				<cocoa key="glassScriptTabs"/>
+			</element>
+			<responds-to command="quit">
+				<cocoa method="handleQuitScriptCommand:"/>
+			</responds-to>
+		</class>
+
+		<class name="window" code="cwin" description="A terminal window.">
+			<cocoa class="GlassScriptWindow"/>
+			<property name="name" code="pnam" type="text" access="r" description="The title of the window.">
+				<cocoa key="name"/>
+			</property>
+			<property name="id" code="ID  " type="integer" access="r" description="The unique identifier of the window.">
+				<cocoa key="uniqueID"/>
+			</property>
+			<property name="index" code="pidx" type="integer" description="The index of the window among the terminal windows, front to back. Set it to 1 to bring the window to the front.">
+				<cocoa key="scriptIndex"/>
+			</property>
+			<property name="bounds" code="pbnd" description="The left, top, right and bottom of the window, from the top left corner of the main screen.">
+				<cocoa key="scriptBounds"/>
+				<type type="integer" list="yes"/>
+			</property>
+			<property name="visible" code="pvis" type="boolean" access="r" description="Is the window visible?">
+				<cocoa key="scriptVisible"/>
+			</property>
+			<property name="miniaturized" code="pmnd" type="boolean" description="Is the window minimized right now?">
+				<cocoa key="scriptMiniaturized"/>
+			</property>
+			<property name="frontmost" code="pisf" type="boolean" description="Whether the window is the terminal window in front. Set it to true to bring the window to the front.">
+				<cocoa key="scriptFrontmost"/>
+			</property>
+			<property name="selected tab" code="tcnt" type="tab" description="The tab the window shows.">
+				<cocoa key="scriptSelectedTab"/>
+			</property>
+			<element type="tab" access="r" description="The window's tabs, in the sidebar's order.">
+				<cocoa key="scriptTabs"/>
+			</element>
+			<responds-to command="close">
+				<cocoa method="handleCloseScriptCommand:"/>
+			</responds-to>
+		</class>
+	</suite>
+
+	<suite name="Terminal Suite" code="trmx" description="Terminal windows and tabs, in Terminal's words.">
+		<command name="do script" code="coredosc" description="Types a command and Return into a tab, as if typed there. Without a tab, opens a new window running it.">
+			<cocoa class="GlassDoScriptCommand"/>
+			<direct-parameter type="text" optional="yes" description="The command to type."/>
+			<parameter name="in" code="kfil" optional="yes" description="The tab to type it into, or a window, for the tab it shows.">
+				<cocoa key="Target"/>
+				<type type="tab"/>
+				<type type="window"/>
+				<type type="any"/>
+			</parameter>
+			<result type="tab" description="The tab the command was typed into."/>
+		</command>
+		<command name="do script in new tab" code="trmxdstb" description="Opens a new tab running a command of one line.">
+			<cocoa class="GlassDoScriptInNewTabCommand"/>
+			<direct-parameter type="text" optional="yes" description="The command to run."/>
+			<parameter name="next to" code="tntb" optional="yes" description="The tab or window whose window gets the new tab. Without one, the terminal window in front, or a new window if none is open.">
+				<cocoa key="NewTabTarget"/>
+				<type type="tab"/>
+				<type type="window"/>
+				<type type="any"/>
+			</parameter>
+			<result type="tab" description="The new tab."/>
+		</command>
+
+		<class name="tab" plural="tabs" code="ttab" description="A terminal tab. Its terminal is its focused pane's.">
+			<cocoa class="GlassScriptTab"/>
+			<property name="name" code="pnam" type="text" access="r" description="The title the tab shows.">
+				<cocoa key="name"/>
+			</property>
+			<property name="id" code="ID  " type="text" access="r" description="The tab's unique identifier, which stays with it as it moves between windows.">
+				<cocoa key="uniqueID"/>
+			</property>
+			<property name="number of rows" code="crow" type="integer" access="r" description="The number of rows displayed in the tab.">
+				<cocoa key="scriptNumberOfRows"/>
+			</property>
+			<property name="number of columns" code="ccol" type="integer" access="r" description="The number of columns displayed in the tab.">
+				<cocoa key="scriptNumberOfColumns"/>
+			</property>
+			<property name="contents" code="pcnt" type="text" access="r" description="The currently visible contents of the tab.">
+				<cocoa key="scriptContents"/>
+			</property>
+			<property name="history" code="hist" type="text" access="r" description="The contents of the entire scrolling buffer of the tab.">
+				<cocoa key="scriptHistory"/>
+			</property>
+			<property name="busy" code="busy" type="boolean" access="r" description="Whether the tab is busy running a process.">
+				<cocoa key="scriptBusy"/>
+			</property>
+			<property name="processes" code="prcs" access="r" description="The processes currently running in the tab. For an SSH tab, the program the machine's tmux says runs there.">
+				<cocoa key="scriptProcesses"/>
+				<type type="text" list="yes"/>
+			</property>
+			<property name="selected" code="tbsl" type="boolean" description="Whether the tab is selected. Set it to true to show the tab in its window.">
+				<cocoa key="scriptSelected"/>
+			</property>
+			<property name="custom title" code="titl" type="text" description="The name given to the tab, or the title it shows when it has none. Set it to name the tab; set it to empty text to let the tab choose its own title again.">
+				<cocoa key="scriptCustomTitle"/>
+			</property>
+			<property name="tty" code="ttty" type="text" access="r" description="The tab’s TTY device. Missing for an SSH tab.">
+				<cocoa key="scriptTTY"/>
+			</property>
+			<responds-to command="close">
+				<cocoa method="handleCloseScriptCommand:"/>
+			</responds-to>
+		</class>
+	</suite>
+</dictionary>

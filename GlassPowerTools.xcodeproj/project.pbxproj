@@ -149,6 +149,11 @@
 				Assets.xcassets,
 				Info.plist,
 			);
+			platformFiltersByRelativePath = {
+				GlassPowerTools.sdef = (
+					macos,
+				);
+			};
 			target = 6A000000000000000000AB10 /* GlassPowerTools */;
 		};
 		6A000000000000000000AC0F /* Exceptions for "Widgets" folder in "GlassPowerToolsWidgets" target */ = {

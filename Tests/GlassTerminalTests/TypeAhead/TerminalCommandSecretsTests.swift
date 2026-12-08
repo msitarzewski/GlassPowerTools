@@ -213,9 +213,15 @@ nonisolated struct TerminalCommandSecretsTests {
     /// An optimised build checks 60,000 of these in about 55 ms, under a microsecond each
     /// (2026-11-06, this Mac). A debug build under test is ten times slower, and slower again with
     /// other builds running, so a fixed time measures the machine, not the filter. It is measured
-    /// instead against the least any filter must do with the same commands at the same moment,
-    /// reading each one's bytes into words, best of three each: a regular expression built per
-    /// call or a quadratic step fails it, a busy machine does not.
+    /// instead against the least any filter must do with the same commands at the same moments,
+    /// reading each one's bytes into words: a regular expression built per call or a quadratic step
+    /// fails it, a busy machine does not.
+    ///
+    /// The same moments: a hundred commands at a time, filtered and then read, the times added up,
+    /// best of five. Measured as two passes, one 0.4-second filtering against one 6-millisecond
+    /// reading, the best of three readings found a moment nothing else ran while no filtering could,
+    /// and with every core busy and the rest of the suite running the filter seemed 84 to 153 times
+    /// the reading (2026-12-04; 54 to 71 with the cores busy and this suite alone).
     @Test("costs a small multiple of reading each command's words, for every command and every imported line")
     func speed() {
         let sample = [
@@ -225,24 +231,34 @@ nonisolated struct TerminalCommandSecretsTests {
             "kubectl get pods -n shop -o wide | grep -v Running", "cd ~/src/shop && npm run build",
         ]
         let commands = (0 ..< 30_000).map { sample[$0 % sample.count] + " \($0)" }
+        let chunks = stride(from: 0, to: commands.count, by: 100).map { Array(commands[$0 ..< min($0 + 100, commands.count)]) }
         let clock = ContinuousClock()
         var flagged = 0
         var words = 0
-        var filtering = Duration.seconds(1_000), reading = Duration.seconds(1_000)
-        for _ in 0 ..< 3 {
-            filtering = min(filtering, clock.measure { flagged = commands.count(where: Secrets.mayHoldSecret) })
-            reading = min(reading, clock.measure { words = wordsCounted(commands) })
+        var best = (filtering: Duration.seconds(1_000), reading: Duration.seconds(1))
+        for _ in 0 ..< 5 {
+            flagged = 0
+            words = 0
+            var filtering = Duration.zero, reading = Duration.zero
+            for chunk in chunks {
+                filtering += clock.measure { flagged += chunk.count(where: Secrets.mayHoldSecret) }
+                reading += clock.measure { words += wordsCounted(chunk) }
+            }
+            if filtering / reading < best.filtering / best.reading { best = (filtering, reading) }
         }
         #expect(flagged == (0 ..< 30_000).count(where: { $0 % sample.count == 5 }), "only the token export")
         #expect(words > commands.count)
-        #expect(filtering < reading * Self.filteringAllowance, "filtered in \(filtering), read into words in \(reading)")
+        #expect(best.filtering < best.reading * Self.filteringAllowance,
+                "filtered in \(best.filtering), read into words in \(best.reading)")
     }
 
     /// How many times the cost of reading the commands into words the filter may take: one and a
     /// half times the most measured in a debug build (59–65, steady within 5% at load averages of
-    /// 60 to 110, 2026-11-06). A regular expression compiled for each rule on each call measures
-    /// well over it; one alone, about 80, does not, so this guards against a several-fold slowdown,
-    /// and the optimised timing above is the measure of the filter's speed.
+    /// 60 to 110, 2026-11-06; measured interleaved, 64 alone and 32–66 in six full runs with every
+    /// core busy, 2026-12-04). A regular expression compiled for each rule on each call measures 137
+    /// to 139 and a quadratic step 404; one alone, about 81, does not fail it, so this catches the
+    /// filter taking about twice as long or more, and the optimised timing above is the measure of
+    /// the filter's speed.
     private static let filteringAllowance = 100
 }
 

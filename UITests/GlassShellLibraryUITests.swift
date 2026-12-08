@@ -139,7 +139,7 @@ final class GlassShellLibraryUITests: XCTestCase {
     /// landed, because the suite was not re-run.
     private func addHost(named name: String, address: String = "192.0.2.87", terminalUser: String? = "tester") {
         let empty = element("connection-library-add-host-empty")
-        if empty.waitForExistence(timeout: 3) { press(empty) } else { tap("connection-library-add-host") }
+        if empty.waitForExistence(timeout: 3) { press(empty) } else { app.pressLibraryAddHost() }
         let field = element("host-editor-name")
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         press(field); field.typeText(name)
@@ -356,7 +356,7 @@ final class GlassShellLibraryUITests: XCTestCase {
     func testAddHostWithTerminalInOneSheetThenConnect() {
         snap("01-empty-library")
         let empty = element("connection-library-add-host-empty")
-        if empty.waitForExistence(timeout: 3) { press(empty) } else { tap("connection-library-add-host") }
+        if empty.waitForExistence(timeout: 3) { press(empty) } else { app.pressLibraryAddHost() }
         XCTAssertTrue(element("host-editor-name").waitForExistence(timeout: 10))
         XCTAssertTrue(element("setup-sections").waitForExistence(timeout: 5), "service tabs under the machine fields")
         // Stage 3 registered the database capability, so the tab that was disabled now offers

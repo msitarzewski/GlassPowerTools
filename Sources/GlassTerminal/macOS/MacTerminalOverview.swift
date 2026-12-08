@@ -50,6 +50,26 @@ final class MacWorkspacePreviewRegistry {
         tabAdders[windowID] = adder
     }
 
+    /// How following another device changes a window (`TerminalWindowFollowing`, D113 phase 2): a tab added without
+    /// being shown, and tabs closed as Close Tab closes them — a terminal in tmux detaches and keeps running, and the
+    /// window closes with its last tab. Set by the window's view.
+    struct Following {
+        var add: @MainActor (MacWorkspaceTabRequest) -> Bool
+        var close: @MainActor (Set<UUID>) -> Void
+    }
+
+    @ObservationIgnored private var followings: [UUID: Following] = [:]
+
+    func setFollowing(windowID: UUID, _ following: Following) {
+        followings[windowID] = following
+    }
+
+    /// How following changes the window with this id; nil when it isn't on screen.
+    func following(windowID: UUID) -> Following? {
+        guard shownController(windowID: windowID) != nil else { return nil }
+        return followings[windowID]
+    }
+
     /// The terminal window in front — the first in the app's window order — and how to add a tab
     /// to it: "New Glass Power Tools Tab Here" in the Finder. Nil with none on screen.
     func frontTabAdder() -> (window: NSWindow, add: @MainActor (MacWorkspaceTabRequest) -> Bool)? {
@@ -119,6 +139,7 @@ final class MacWorkspacePreviewRegistry {
     /// later with the same id starts from its saved tabs.
     func remove(_ id: UUID) {
         tabAdders.removeValue(forKey: id)
+        followings.removeValue(forKey: id)
         let wasShown = entries.removeValue(forKey: id) != nil
         built.removeValue(forKey: id)
         if wasShown { windowsChanged?() }
@@ -283,6 +304,15 @@ final class MacWorkspacePreviewRegistry {
     /// row for the terminal says the same. Nil when no window on screen shows it.
     func tabTitle(sessionID: UUID, servers: [ServerConfiguration]) -> String? {
         locate(sessionID: sessionID)?.tab.windowIdentity(servers: servers).title
+    }
+
+    /// What Active's search finds the tab showing a live session by, besides the name its row has (2026-12-01): the
+    /// window's name, and the coding agent and program its tab knows run in the session's pane. Empty when no window
+    /// on screen shows it.
+    func searchWords(sessionID: UUID) -> [String] {
+        guard let found = locate(sessionID: sessionID) else { return [] }
+        return [found.tab.workgroupName, found.tab.agent(for: found.paneID)?.displayName,
+                found.tab.paneContextByPaneID[found.paneID]?.program].compactMap { $0 }
     }
 
     /// Whether a window on screen shows this session in one of its tabs.
@@ -799,13 +829,9 @@ struct MacTerminalOverview: View {
     }
 }
 
-struct MacOverviewIdlePolicy {
-    private(set) var lastInteraction: ContinuousClock.Instant = .now
-    mutating func interact(at now: ContinuousClock.Instant = .now) { lastInteraction = now }
-    func shouldHide(at now: ContinuousClock.Instant = .now, canHide: Bool) -> Bool {
-        canHide && lastInteraction.duration(to: now) >= .seconds(3)
-    }
-}
+/// The overview's chrome hides three seconds after the last interaction (`GlassIdlePolicy`'s default; it moved to the
+/// shell on 2026-12-01 for the iPhone's and iPad's bars).
+typealias MacOverviewIdlePolicy = GlassIdlePolicy
 
 /// Observes this window only. Events always continue to their original target;
 /// revealing chrome never consumes a click or sends input to a terminal.

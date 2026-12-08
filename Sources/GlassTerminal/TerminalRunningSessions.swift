@@ -33,7 +33,8 @@ import GlassShell
 
 /// What asking one host for its tmux sessions came to.
 enum TerminalHostListing: Equatable {
-    case sessions([TerminalTmux.Session])
+    /// Its sessions, and the app a Mac keeps on it, when it is a Mac running one (`TerminalTmux.appFile`).
+    case sessions([TerminalTmux.Session], app: TerminalTmux.App? = nil)
     /// Not listed, and why, in plain words.
     case skipped(String)
 }
@@ -133,6 +134,10 @@ extension GlassTerminalCapability {
         var ended: [TerminalSession] = []
         // Sessions an SSH terminal here shows on a host that is this Mac: an open row already.
         var shownOverSSH: Set<String> = []
+        // On this Mac, its own sessions as its machine's answer, under the local shell's service (2026-12-02).
+        if let local {
+            report.answered.append(Self.answer(local, from: Self.localShellEndpointID, app: nil))
+        }
         for (server, listing) in hosts {
             let sessions: [TerminalTmux.Session]
             switch listing {
@@ -144,8 +149,11 @@ extension GlassTerminalCapability {
                     terminal.tmuxWhileDown = nil
                 }
                 continue
-            case .sessions(let listed):
+            case .sessions(let listed, let app):
                 sessions = listed
+                // Every session there, those shown here too, and the app a Mac keeps there: what Active confirms the
+                // other devices' windows by (2026-12-02).
+                report.answered.append(Self.answer(listed, from: EndpointID(rawValue: server.id), app: app))
             }
             let here = manager.sessions.filter {
                 $0.server.id == server.id && $0.purpose == .terminal && $0.tmuxSessionName != nil
@@ -225,6 +233,15 @@ extension GlassTerminalCapability {
         #else
         true
         #endif
+    }
+
+    /// A machine's answer as Active confirms windows by it (2026-12-02).
+    nonisolated static func answer(_ sessions: [TerminalTmux.Session], from endpointID: EndpointID,
+                                   app: TerminalTmux.App?) -> GlassMachineAnswer {
+        GlassMachineAnswer(endpointID: endpointID,
+                           sessions: sessions.map { GlassMachineAnswer.Session(name: $0.name, created: $0.created) },
+                           app: app.map { GlassAppPresence(device: $0.device, windows: Set($0.windows),
+                                                           isRunning: $0.isRunning) })
     }
 
     /// Glass's own first, by number, then the others by name.
@@ -310,7 +327,7 @@ extension GlassTerminalCapability {
         return GlassRunningSession(
             id: "terminal-tmux:local:\(name)",
             title: TerminalSessionNaming.steady(session.displayName),
-            subtitle: Self.runningDetails(session, shownHere: shown),
+            subtitle: Self.runningDetails(session, shownHere: shown, withPresence: false),
             symbolName: "terminal",
             endpointID: Self.localShellEndpointID,
             isAttachedElsewhere: session.attachedClients > shown,
@@ -338,33 +355,44 @@ extension GlassTerminalCapability {
                 guard let tmux = server.executablePath() else { return }
                 await Task.detached { server.kill(name, tmux) }.value
             },
-            attachment: Self.attachment(serverID: nil, name: name),
+            attachment: Self.attachment(serverID: nil, name: name, created: session.created),
             bellRang: session.bell,
             icon: { TerminalTabMark.placed($0, listed: session) },
-            lead: row.lead.map { "terminal-tmux:local:\($0.name)" })
+            lead: row.lead.map { "terminal-tmux:local:\($0.name)" },
+            searchTerms: Self.searchWords(of: session),
+            presence: Self.presence(session, shownHere: shown))
     }
     #endif
 
     /// A running session's second line: where it is — `repo · branch` in a repository (W11), else
     /// its folder — unless its name already says it, then whether it is open here, elsewhere or
-    /// nowhere, its windows, and when it was last used.
-    static func runningDetails(_ tmux: TerminalTmux.Session, shownHere: Int = 0) -> String {
+    /// nowhere (unless `withPresence` is false: Active's row says that itself, beside its device icons), its windows,
+    /// and when it was last used.
+    static func runningDetails(_ tmux: TerminalTmux.Session, shownHere: Int = 0, withPresence: Bool = true) -> String {
         var details: [String] = []
         if let location = TerminalSessionNaming.location(directory: tmux.directory, home: tmux.home,
                                                          repository: tmux.repository),
            location != tmux.displayName {
             details.append(location)
         }
-        if shownHere > 0 {
-            details.append(tmux.attachedClients > shownHere ? "Open here and elsewhere" : "Open here")
-        } else {
-            details.append(tmux.attachedClients > 0 ? "Open elsewhere" : "Detached")
+        if withPresence {
+            if shownHere > 0 {
+                details.append(tmux.attachedClients > shownHere ? "Open here and elsewhere" : "Open here")
+            } else {
+                details.append(tmux.attachedClients > 0 ? "Open elsewhere" : "Detached")
+            }
         }
         if tmux.windows > 1 { details.append("\(tmux.windows) windows") }
         if let activity = tmux.lastActivity {
             details.append("used " + activity.formatted(.relative(presentation: .named)))
         }
         return details.joined(separator: " · ")
+    }
+
+    /// Whether it is open here, elsewhere or nowhere, for Active's row (`GlassRunningSession.presence`).
+    static func presence(_ tmux: TerminalTmux.Session, shownHere: Int = 0) -> GlassRunningPresence {
+        if shownHere > 0 { return tmux.attachedClients > shownHere ? .openHereAndElsewhere : .openHere }
+        return tmux.attachedClients > 0 ? .openElsewhere : .detached
     }
 
     private func runningSession(_ row: ListingRow, on server: ServerConfiguration) -> GlassRunningSession {
@@ -375,7 +403,7 @@ extension GlassTerminalCapability {
         return GlassRunningSession(
             id: "terminal-tmux:\(server.id.uuidString):\(tmux.name)",
             title: TerminalSessionNaming.steady(tmux.displayName),
-            subtitle: Self.runningDetails(tmux),
+            subtitle: Self.runningDetails(tmux, withPresence: false),
             symbolName: "terminal",
             endpointID: EndpointID(rawValue: server.id),
             isAttachedElsewhere: tmux.attachedClients > 0,
@@ -395,7 +423,7 @@ extension GlassTerminalCapability {
                 guard let self else { return }
                 try await self.withTmuxSession(on: server) { _ = try await $0.runTmuxCommand(TerminalTmux.killCommand(name: tmux.name)) }
             },
-            attachment: Self.attachment(serverID: server.id, name: tmux.name),
+            attachment: Self.attachment(serverID: server.id, name: tmux.name, created: tmux.created),
             isHeldHere: {
                 // Held by a terminal here that had this session — not one that met an earlier session by its name.
                 manager.sessions.contains { terminal in
@@ -405,7 +433,9 @@ extension GlassTerminalCapability {
             },
             bellRang: tmux.bell,
             icon: { TerminalTabMark.placed($0, listed: tmux) },
-            lead: row.lead.map { "terminal-tmux:\(server.id.uuidString):\($0.name)" })
+            lead: row.lead.map { "terminal-tmux:\(server.id.uuidString):\($0.name)" },
+            searchTerms: Self.searchWords(of: tmux),
+            presence: Self.presence(tmux))
     }
 
     /// The host's tmux sessions, or why they were not listed: it could not be asked without a
@@ -414,7 +444,7 @@ extension GlassTerminalCapability {
         do {
             let output = try await withTmuxSession(on: server) { try await $0.runTmuxCommand(TerminalTmux.listCommand) }
             switch TerminalTmux.parse(output, requireComplete: Self.closesEndedTerminals) {
-            case .sessions(let sessions): return .sessions(sessions)
+            case .sessions(let sessions): return .sessions(sessions, app: TerminalTmux.parseApp(output))
             case .failed:
                 Logger.ssh.notice("tmux sessions on a saved server could not be read")
                 return .skipped(TerminalListingSkip.unreadable.reason)
@@ -471,11 +501,13 @@ extension GlassTerminalCapability {
                 repository: demo.repository.map { TerminalRepository(name: $0, branch: demo.branch, root: home + "/" + $0) })
             return GlassRunningSession(
                 id: "terminal-tmux:\(endpointID.rawValue.uuidString):\(demo.name)",
-                title: TerminalSessionNaming.steady(tmux.displayName), subtitle: runningDetails(tmux), symbolName: "terminal",
+                title: TerminalSessionNaming.steady(tmux.displayName), subtitle: runningDetails(tmux, withPresence: false),
+                symbolName: "terminal",
                 endpointID: endpointID, isAttachedElsewhere: demo.attached > 0,
                 open: {}, takeOver: {}, end: {},
                 attachment: attachment(serverID: endpointID.rawValue, name: demo.name),
-                icon: { TerminalTabMark.placed($0, listed: tmux) })
+                icon: { TerminalTabMark.placed($0, listed: tmux) }, searchTerms: searchWords(of: tmux),
+                presence: presence(tmux))
         }
     }
 }

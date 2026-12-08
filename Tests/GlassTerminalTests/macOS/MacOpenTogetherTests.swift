@@ -78,6 +78,17 @@ struct MacOpenTogetherTests {
         #expect(decoded.tabs[1].initialPaneIntent?.localTmuxSession == nil)
     }
 
+    @Test("a session known as made then is only joined: its pane knows when it was made")
+    func madeThenIsOnlyJoined() throws {
+        let alpha = server("alpha")
+        let window = try #require(TerminalOpenTogether.macLaunchRequests(for: [
+            TerminalTmuxTarget(serverID: alpha.id, name: "glass-2", created: 1_790_000_000),
+            TerminalTmuxTarget(serverID: nil, name: "w13-build", created: 1_790_000_001),
+            TerminalTmuxTarget(serverID: alpha.id, name: "glass-3"),
+        ]).first)
+        #expect(window.tabs.map { $0.initialPaneIntent?.tmuxSessionCreated } == [1_790_000_000, 1_790_000_001, nil])
+    }
+
     @Test("more than a window holds carry on in another, in order")
     func moreThanAWindow() {
         let alpha = server("alpha")

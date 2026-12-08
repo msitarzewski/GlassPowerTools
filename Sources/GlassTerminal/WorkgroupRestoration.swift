@@ -109,6 +109,12 @@ struct LayoutRestorationPlan {
 /// The workgroup's live terminals carry its id, so opening it again brings them forward.
 @MainActor
 enum TerminalWorkgroupOpening {
+    /// When a target's session was made, where it is one only to join (`made`).
+    private static func joined(_ target: LayoutRestorationTarget, _ made: [TerminalFollowedSession: Int]) -> Int? {
+        guard !made.isEmpty, let serverID = target.intent.serverID, let name = target.intent.tmuxSession else { return nil }
+        return made[TerminalFollowedSession(machine: serverID, name: name)]
+    }
+
     /// Readies a terminal for its pane, before it connects.
     /// - Parameter joinsOnly: a relaunch's terminal (W15): its session is joined if it still runs,
     ///   and if it has ended the terminal is gone, as an `exit` leaves it — never made again
@@ -137,11 +143,82 @@ enum TerminalWorkgroupOpening {
         !sessionManager.sessions(inWorkgroup: workgroupID).isEmpty
     }
 
+    /// Connects each of a plan's terminals in turn and adds it to the workgroup (iPad, Vision Pro; the phone makes slots,
+    /// `makeSlots`). A machine found not answering, or behind Tailscale that is off here, isn't dialled again for its
+    /// other terminals. Moved from the Connections page (2026-12-02) so following another device opens tabs too.
+    /// - Parameters:
+    ///   - asksAboutHostKeys: a terminal waiting on a host key not trusted yet is added, to ask; else it is closed.
+    ///   - selects: each terminal added is shown; following adds them without changing the tab shown.
+    ///   - made: sessions only to join, as made then (following another device); one ended is not made again.
+    static func launch(_ plan: LayoutRestorationPlan, into workgroupID: UUID, sessionManager: SessionManager,
+                       settingsManager: SettingsManager, asksAboutHostKeys: Bool, selects: Bool = true,
+                       made: [TerminalFollowedSession: Int] = [:]) async -> (appended: [UUID], failures: [String]) {
+        var appendedSessionIDs: [UUID] = []
+        var failures: [String] = []
+        // Machines a terminal found not answering, or behind Tailscale that is off here: their other terminals aren't
+        // dialled, and the alert says so once (2026-11-10, `TerminalMachineReach`).
+        var outOfReach: [UUID: (name: String, notOpened: Int)] = [:]
+        for target in plan.targets {
+            guard target.intent.kind == .ssh,
+                  let server = target.server,
+                  let serverID = target.intent.serverID else {
+                failures.append("\(target.displayName): local terminals are available on macOS.")
+                continue
+            }
+            if outOfReach[serverID] != nil {
+                outOfReach[serverID]!.notOpened += 1
+                continue
+            }
+            do {
+                let launch = try await sessionManager.createAuthorizedSessionByServerID(
+                    serverID,
+                    settingsManager: settingsManager,
+                    startupCommand: target.intent.startupCommand,
+                    configure: { session in
+                        TerminalWorkgroupOpening.prepare(session, for: target, workgroupID: workgroupID,
+                                                         settingsManager: settingsManager,
+                                                         joinsOnly: joined(target, made) != nil)
+                        if let created = joined(target, made) { session.tmuxSessionCreated = created }
+                    }
+                )
+                let session = launch.session
+                if session.state == .connected
+                    || (asksAboutHostKeys && session.pendingHostKeyChallenge != nil) {
+                    if sessionManager.appendSession(session, toWorkgroup: workgroupID, selects: selects) {
+                        appendedSessionIDs.append(session.id)
+                    } else {
+                        failures.append("\(target.displayName): the terminal could not be added to the workgroup.")
+                        sessionManager.closeSession(session)
+                    }
+                } else if let challenge = session.pendingHostKeyChallenge {
+                    let reason = challenge.reason == .changed
+                        ? "presented a changed host key"
+                        : "presented an unknown host key"
+                    failures.append("\(server.name): Strict host-key verification blocked the connection because it \(reason).")
+                    session.pendingHostKeyChallenge = nil
+                    sessionManager.closeSession(session)
+                } else if case .error(let message) = session.state {
+                    failures.append("\(server.name): \(message)")
+                    if session.lastConnectFailure?.isTheMachines == true { outOfReach[serverID] = (server.name, 0) }
+                    sessionManager.closeSession(session)
+                }
+            } catch {
+                failures.append("\(server.name): \(error.localizedDescription)")
+            }
+        }
+        for machine in outOfReach.values where machine.notOpened > 0 {
+            failures.append("\(machine.name): \(machine.notOpened) more of its terminals weren't opened.")
+        }
+        return (appendedSessionIDs, failures)
+    }
+
     /// iPhone: one slot per terminal, in order, none of them connected; the first is selected.
     /// The caller shows the workgroup, and the shown slot connects (`connectShownSlot`).
     /// Returns what could not be made.
+    /// - Parameter made: sessions only to join, as made then (following another device), as `launch`.
     static func makeSlots(for plan: LayoutRestorationPlan, workgroupID: UUID,
-                          sessionManager: SessionManager, settingsManager: SettingsManager) -> [String] {
+                          sessionManager: SessionManager, settingsManager: SettingsManager,
+                          made: [TerminalFollowedSession: Int] = [:]) -> [String] {
         var failures: [String] = []
         for target in plan.targets {
             guard target.intent.kind == .ssh, let serverID = target.intent.serverID, let server = target.server else {
@@ -152,7 +229,9 @@ enum TerminalWorkgroupOpening {
                 let session = try sessionManager.createSessionWithoutConnecting(
                     serverID: serverID, settingsManager: settingsManager, startupCommand: target.intent.startupCommand
                 ) { session in
-                    prepare(session, for: target, workgroupID: workgroupID, settingsManager: settingsManager)
+                    prepare(session, for: target, workgroupID: workgroupID, settingsManager: settingsManager,
+                            joinsOnly: joined(target, made) != nil)
+                    if let created = joined(target, made) { session.tmuxSessionCreated = created }
                     session.isWorkgroupSlot = true
                     session.connectsWhenShown = true
                 }

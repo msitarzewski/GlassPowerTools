@@ -436,6 +436,11 @@ struct MacWorkspaceView: View {
             tabList
                 .listStyle(.sidebar)
                 .tint(windowTint)
+                // A tab clicked gives the keyboard to its terminal, not to the list (2026-12-03: the down arrow
+                // meant for Claude moved to the next tab).
+                .macSidebarClickFocusesTerminal {
+                    !showingOverview && windowController.selectedTab.focusedTerminalModel?.focusNow() == true
+                }
                 // A wider ceiling than 360: the sidebar carries a title and a monospaced subtitle
                 // per tab, and a user with long session names could not widen past truncation.
                 .navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 520)
@@ -609,6 +614,9 @@ struct MacWorkspaceView: View {
                     MacWorkspacePreviewRegistry.shared.setTabAdder(windowID: windowController.windowID) { request in
                         addRequestedTab(request)
                     }
+                    MacWorkspacePreviewRegistry.shared.setFollowing(windowID: windowController.windowID, .init(
+                        add: { request in addRequestedTab(request, selects: false) },
+                        close: { ids in closeTabs(ids) }))
                     // Once per window: back where it was if reopened from its record. Here, on the
                     // main queue after SwiftUI's update, never from inside one.
                     placementTracker.track(window, controller: windowController)
@@ -1076,8 +1084,9 @@ struct MacWorkspaceView: View {
     /// A tab asked for from outside this window — "New Glass Power Tools Tab Here" in the Finder, a
     /// script opened with the app (D72) — added and started as "+" adds one. False when the window
     /// has no room, and the caller opens a window instead.
-    private func addRequestedTab(_ request: MacWorkspaceTabRequest) -> Bool {
-        guard let tab = windowController.addTab(request) else { return false }
+    /// `selects` false: added behind the tab shown (following another device).
+    private func addRequestedTab(_ request: MacWorkspaceTabRequest, selects: Bool = true) -> Bool {
+        guard let tab = windowController.addTab(request, selects: selects) else { return false }
         startLocalPanes(of: tab)
         return true
     }

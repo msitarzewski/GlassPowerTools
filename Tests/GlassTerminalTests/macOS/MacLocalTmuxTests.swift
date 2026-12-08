@@ -15,6 +15,12 @@ extension LocalTmuxServerSuites {
 @MainActor
 @Suite("Local terminals in tmux", .serialized)
 struct MacLocalTmuxTests {
+    /// A Mac's environment with neither agent's switch set. The one a test runs in may be a Glass tab's, which sets both
+    /// (2026-12-01: run from one, these tests failed, the app rightly keeping the values already there).
+    nonisolated static let mac: [String: String] = [
+        "PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory(), "SHELL": "/bin/zsh", "LANG": "en_US.UTF-8",
+    ]
+
     /// A tmux that answers from memory, so the workspace's choices can be checked without one.
     nonisolated final class FakeServer: @unchecked Sendable {
         private let lock = NSLock()
@@ -189,12 +195,13 @@ struct MacLocalTmuxTests {
                 "someone who turned Pi's off on this Mac keeps that")
         #expect(MacLocalTerminalConfiguration.agentEnvironment(besides: ["AGY_CLI_OSC7501=off"]) == ["PI_PROGRAM_STATUS=1"],
                 "and Antigravity's")
-        let launch = MacLocalTerminalConfiguration.tmuxLaunch(shell: nil, directory: "/tmp")
+        // A Mac's environment of its own: these tests run in a Glass tab too, whose environment sets both already.
+        let launch = MacLocalTerminalConfiguration.tmuxLaunch(shell: nil, directory: "/tmp", environment: Self.mac)
         #expect(launch.sessionEnvironment.contains("PI_PROGRAM_STATUS=1"))
         #expect(launch.sessionEnvironment.contains("AGY_CLI_OSC7501=on"))
         #expect(!launch.environment.contains { $0.hasPrefix("PI_PROGRAM_STATUS=") || $0.hasPrefix("AGY_CLI_OSC7501=") },
                 "not the server's")
-        let plain = MacLocalTerminalConfiguration.resolve(shell: "/bin/zsh", directory: "/tmp")
+        let plain = MacLocalTerminalConfiguration.resolve(shell: "/bin/zsh", directory: "/tmp", environment: Self.mac)
         #expect(plain.environment?.contains("PI_PROGRAM_STATUS=1") == true, "a terminal without tmux: its shell's own")
         #expect(plain.environment?.contains("AGY_CLI_OSC7501=on") == true)
     }
@@ -205,7 +212,7 @@ struct MacLocalTmuxTests {
         #expect(plain.executable == "/bin/zsh" && plain.arguments == ["-l"])
 
         let tmux = MacLocalTerminalConfiguration.resolve(shell: nil, directory: "/tmp", tmuxSession: "glass-3",
-                                                         tmux: "/opt/homebrew/bin/tmux")
+                                                         tmux: "/opt/homebrew/bin/tmux", environment: Self.mac)
         #expect(tmux.executable == "/opt/homebrew/bin/tmux")
         // Agent tabs (phase 1): Pi's and Antigravity's switches to report their state go in the session's environment,
         // where tmux takes one.
@@ -739,7 +746,7 @@ struct MacLocalTmuxTests {
                                          title: String = "alpha.example.com", given: String = "", command: String = "zsh",
                                          repository: String = "", branch: String = "") -> String {
         [name, String(attached), "1", "", String(server.pid), String(server.startTime), server.socketPath, command,
-         "alpha.example.com", "alpha", given, directory, repository, branch, "", "", "", title].joined(separator: "\t")
+         "alpha.example.com", "alpha", given, directory, repository, branch, "", "", "", "", "", title].joined(separator: "\t")
     }
 
     /// Waits up to two seconds for `condition`.
@@ -813,12 +820,17 @@ struct MacLocalTmuxTests {
                     "glass-2 is open here over SSH, a row of its own under alpha")
             // Without the spinner an agent turns at the start of its title, which the row's mark already says (0.4.621).
             #expect(local.map(\.title) == ["Claude Code", "shop-task-2", "build"], "named as the tabs name them")
-            #expect(local.map(\.subtitle) == ["~/src/shop · Open here", "~/src/shop-task-2 · Detached", "~ · Detached"])
+            // Where each is open is said apart from its line: listed in a window, its group says it (2026-12-02).
+            #expect(local.map(\.subtitle) == ["~/src/shop", "~/src/shop-task-2", "~"])
+            #expect(local.map(\.presence) == [.openHere, .detached, .detached])
+            #expect(local.map { $0.line(inGroup: false) } == ["~/src/shop · Open here", "~/src/shop-task-2 · Detached",
+                                                             "~ · Detached"])
+            #expect(local.first?.line(inGroup: true) == "~/src/shop")
             #expect(local.map(\.isOpenHere) == [true, false, false])
             #expect(local.map(\.isAttachedElsewhere) == [false, false, false], "the client attached is this app's tab")
 
             let onBravo = rows.filter { $0.endpointID == bravoEndpoint }
-            #expect(onBravo.map(\.title) == ["app"] && onBravo.map(\.subtitle) == ["~/src/app · Open elsewhere"],
+            #expect(onBravo.map(\.title) == ["app"] && onBravo.map { $0.line(inGroup: false) } == ["~/src/app · Open elsewhere"],
                     "another machine's sessions stay under it, named from its own home")
 
             _ = runtime.takeRequests()
@@ -1399,9 +1411,9 @@ struct MacLocalTmuxTests {
             let rows = await capability.runningReport().sessions
             let local = rows.filter { $0.endpointID == GlassTerminalCapability.localShellEndpointID }
             #expect(local.map(\.title) == ["app", "notes"])
-            #expect(local.map(\.subtitle) == ["app · main · Sources · Detached", root + "/notes · Detached"])
+            #expect(local.map { $0.line(inGroup: false) } == ["app · main · Sources · Detached", root + "/notes · Detached"])
             let onBravo = rows.filter { $0.endpointID == EndpointID(rawValue: bravo.id) }
-            #expect(onBravo.map(\.title) == ["shop"] && onBravo.map(\.subtitle) == ["shop · fix/login · Open elsewhere"])
+            #expect(onBravo.map(\.title) == ["shop"] && onBravo.map { $0.line(inGroup: false) } == ["shop · fix/login · Open elsewhere"])
             runtime.sessionManager.closeSession(toBravo)
         }
     }

@@ -112,11 +112,22 @@ public extension GlassWindowGlass {
 #if os(visionOS)
 /// Apple's window glass, in Apple's corner, faded to `strength` and not drawn at all at 0. Drawn
 /// once, behind the whole of a plain window (`glassSpatialWindowGlass(strength:)`).
+///
+/// **The pointer moves over it** (`takesPointer`), as over a system window's glass. It took no input from the start
+/// (2026-10-10), and a trackpad's or a mouse's pointer that went from a window into its title, its toolbar or its tab
+/// sidebar never came back: the headset's trace (0.4.683, 2026-12-02) had it go from the title to the sidebar, to
+/// another window, and only from there back into the terminal, while every place it did reach — an ornament's glass,
+/// a list's rows — was one the system knows takes input. The window's own surface in front of this
+/// (`GlassSpatialPointerSurface`) is the app's alone, and the system never moved the pointer onto it. Behind
+/// everything, the glass takes only what nothing in front takes: a tap or a hold on it does nothing, as on a system
+/// window's glass. Not the orb dock's, whose clear room is the room's.
 public struct GlassSpatialWindowGlass: View {
     private let strength: Double
+    private let takesPointer: Bool
 
-    public init(strength: Double) {
+    public init(strength: Double, takesPointer: Bool = true) {
         self.strength = strength
+        self.takesPointer = takesPointer
     }
 
     public var body: some View {
@@ -125,43 +136,180 @@ public struct GlassSpatialWindowGlass: View {
                 .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius,
                                                             style: .continuous))
                 .opacity(strength)
-                .allowsHitTesting(false)
+                .allowsHitTesting(takesPointer)
                 .accessibilityHidden(true)
         }
     }
 }
 
+/// **The window's whole shape, to the app** (the owner, 2026-12-02, on the headset: "The mouse cursor gets stuck in
+/// the window title and lower ornaments"). Added in 0.4.682 as the surface a pointer would cross between the canvas
+/// and the ornaments; the headset's trace showed the system never moved the pointer onto it, as it is the app's alone
+/// (the window's glass, which the system knows, is what does: `GlassSpatialWindowGlass`). It still makes a tap or a
+/// hold between the canvas and the window's edge land on the window, at any Glass, and do nothing, as on a system
+/// window's glass, and it notes the pointer at the window's edges for the diagnostics file. Off while the window is
+/// its orb: the orb's modifier turns off what it wraps.
+struct GlassSpatialPointerSurface: View {
+    @State private var size: CGSize = .zero
+    /// The edge the pointer last rested on, for the diagnostics file.
+    @State private var edge: GlassSpatialPointerDiagnostics.Edge?
+
+    var body: some View {
+        Color.clear
+            .contentShape(RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius,
+                                           style: .continuous))
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            // Where the pointer crosses the window's edges, so a headset says whether it did.
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                let now: GlassSpatialPointerDiagnostics.Edge? = switch phase {
+                case .active(let point): GlassSpatialPointerDiagnostics.edge(of: point, in: size)
+                case .ended: nil
+                }
+                guard now != edge else { return }
+                GlassSpatialPointerDiagnostics.record?(now.map { "pointer on the window's \($0.rawValue) edge" }
+                                                         ?? "pointer off the window's edges")
+                edge = now
+            }
+    }
+}
+
+#if DEBUG
+/// The runner's taps that landed on a window's background — its glass, or its own surface where there is no glass —
+/// while a UI test drives the app (`--ui-testing`): what a test reads to know the window's edges take input
+/// (`GlassPointerSurfaceUITests`). Nothing in any other run.
+@MainActor @Observable
+final class GlassPointerSurfaceTestTaps {
+    static let shared = GlassPointerSurfaceTestTaps()
+    /// Taps on the background.
+    var count = 0
+    /// Taps on patches in the leading band painted at each of `probeAlphas`: how faint a paint the system still sends
+    /// a tap to (an opaque one any tap there must reach).
+    var probes: [Int: Int] = [:]
+    static let probeAlphas: [Double] = [1, 0.01, 0.005, 0.002]
+
+    fileprivate static var testing: Bool { GlassUITestRun.identifier != nil }
+    /// The patches themselves, only for the test that reads them (`--ui-testing-pointer-probes`): the opaque one is a
+    /// white square at every window's leading edge, and the site's pictures, taken in UI-test runs, showed it
+    /// (2026-12-06).
+    fileprivate static var probing: Bool {
+        testing && ProcessInfo.processInfo.arguments.contains("--ui-testing-pointer-probes")
+    }
+
+    struct Counting: ViewModifier {
+        func body(content: Content) -> some View {
+            if GlassPointerSurfaceTestTaps.testing {
+                content.onTapGesture { GlassPointerSurfaceTestTaps.shared.count += 1 }
+            } else {
+                content
+            }
+        }
+    }
+
+    /// The counts, for the runner to read, and a mark in the middle of each band the pointer crosses for it to tap:
+    /// on visionOS it taps an element's middle whatever point it is given, so a point in a band is reached through
+    /// an element there. A mark is never hit (a tap on it lands on what is under it) and never seen.
+    struct Marker: View {
+        var body: some View {
+            if GlassPointerSurfaceTestTaps.testing {
+                let band = GlassWindowShape.spatialNestedCanvasInset
+                let taps = GlassPointerSurfaceTestTaps.shared
+                ZStack {
+                    mark("\(taps.count)", "window-pointer-surface-taps").accessibilityValue("\(taps.count)")
+                    if GlassPointerSurfaceTestTaps.probing {
+                        ForEach(GlassPointerSurfaceTestTaps.probeAlphas.indices, id: \.self) { index in
+                            mark("\(taps.probes[index] ?? 0)", "window-pointer-probe-\(index)-taps")
+                                .accessibilityValue("\(taps.probes[index] ?? 0)")
+                        }
+                    }
+                    mark("top", "window-pointer-band-top")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.leading, 2 * band)
+                        .padding(.top, band / 2 - 4)
+                    mark("leading", "window-pointer-band-leading")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .padding(.leading, band / 2 - 4)
+                    // Six bands in, not two: near a bottom corner the system's resize handle takes the tap (the run's
+                    // recording, 2026-12-06: the handle slid in at a tap 72 points from the corner), and the
+                    // terminal's toolbar ornament, centred below, starts about 280 points in.
+                    mark("bottom", "window-pointer-band-bottom")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(.leading, 6 * band)
+                        .padding(.bottom, band / 2 - 4)
+                    if GlassPointerSurfaceTestTaps.probing {
+                        VStack(spacing: 40) {
+                            ForEach(GlassPointerSurfaceTestTaps.probeAlphas.indices, id: \.self) { index in
+                                Color.white.opacity(GlassPointerSurfaceTestTaps.probeAlphas[index])
+                                    .frame(width: 16, height: 16)
+                                    .onTapGesture { taps.probes[index, default: 0] += 1 }
+                                    .overlay { mark("o", "window-pointer-band-probe-\(index)") }
+                            }
+                        }
+                        .padding(.top, 120)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.leading, band / 2 - 8)
+                    }
+                }
+            }
+        }
+
+        private func mark(_ text: String, _ identifier: String) -> some View {
+            Text(verbatim: text)
+                .font(.system(size: 6))
+                .frame(width: 8, height: 8)
+                .opacity(0.02)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+#endif
+
 public extension View {
     /// This plain window's glass, at `strength`, behind everything in it and out to the window's
-    /// edges. Apply once, at the window's root.
-    func glassSpatialWindowGlass(strength: Double) -> some View {
+    /// edges, and the surface a pointer moves over there (`GlassSpatialPointerSurface`) — unless
+    /// `pointerSurface` is false, for a window whose clear parts should let the room through to
+    /// what is behind them (the orb dock). Apply once, at the window's root.
+    func glassSpatialWindowGlass(strength: Double, pointerSurface: Bool = true) -> some View {
         background {
-            GlassSpatialWindowGlass(strength: strength)
-                .ignoresSafeArea()
-                // Nothing to VoiceOver. `accessibilityHidden` inside it did not reach the system's
-                // glass view, which every window then offered as a nameless element the size of the
-                // window (2026-10-18: gone with Glass at 0, back with it on; this removes it).
-                .accessibilityRepresentation { EmptyView() }
+            ZStack {
+                if pointerSurface { GlassSpatialPointerSurface() }
+                GlassSpatialWindowGlass(strength: strength, takesPointer: pointerSurface)
+            }
+            #if DEBUG
+            // A UI test can't move a pointer on visionOS; it taps where the pointer would cross, and reads what
+            // landed on the window's background (`GlassPointerSurfaceUITests`).
+            .modifier(GlassPointerSurfaceTestTaps.Counting())
+            #endif
+            .ignoresSafeArea()
+            // Nothing to VoiceOver. `accessibilityHidden` inside it did not reach the system's
+            // glass view, which every window then offered as a nameless element the size of the
+            // window (2026-10-18: gone with Glass at 0, back with it on; this removes it).
+            .accessibilityRepresentation { EmptyView() }
         }
+        #if DEBUG
+        .overlay(alignment: .center) { GlassPointerSurfaceTestTaps.Marker() }
+        #endif
     }
 
     /// This plain window's glass at its Appearance: the app's frost, the window's own over it
     /// (`\.glassWindowOverrides`, so apply it inside `glassWindowOverrides(_:)`), and Reduce
     /// Transparency.
-    func glassSpatialWindowGlass() -> some View {
-        modifier(GlassSpatialAppearanceGlass())
+    func glassSpatialWindowGlass(pointerSurface: Bool = true) -> some View {
+        modifier(GlassSpatialAppearanceGlass(pointerSurface: pointerSurface))
     }
 }
 
 /// The window's glass from the layer state the window draws with.
 private struct GlassSpatialAppearanceGlass: ViewModifier {
+    let pointerSurface: Bool
     @Environment(\.glassLayers) private var layers
     @Environment(\.glassWindowOverrides) private var windowOverrides
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
         content.glassSpatialWindowGlass(strength: GlassWindowGlass.strength(layers.state, window: windowOverrides,
-                                                                             reduceTransparency: reduceTransparency))
+                                                                             reduceTransparency: reduceTransparency),
+                                        pointerSurface: pointerSurface)
     }
 }
 

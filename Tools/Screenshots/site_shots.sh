@@ -27,14 +27,15 @@
 # (App/GlassDemoGit.swift, made with the VM's git); `sql` is SQL from a terminal, two windows at once;
 # `all-windows` is Show All Windows over a terminal's tabs, a database, a desktop and the editor; `carousel` is a
 # terminal window's overview as the carousel (D97), its five tabs a btop-style monitor and four coding agents.
-# Look at every picture before publishing it: nothing personal belongs in them.
+# Look at every picture before publishing it: nothing personal belongs in them. SHOTS_OUT writes them to another
+# folder instead, for a contact sheet to be reviewed before they replace the site's (2026-12-06).
 set -euo pipefail
 ROOT=${0:A:h:h:h}
 cd "$ROOT"
 VM=Tools/Screenshots/macvm/macvm.sh
 APP="Glass Power Tools"
 RAW="$ROOT/.scratch/shots/macvm"
-OUT="$ROOT/site/static/shots"
+OUT="${SHOTS_OUT:-$ROOT/site/static/shots}"
 # Made-up machines in collections (`#`), enough to fill the library as one in use does (2026-10-30).
 HOSTS="alpha@192.0.2.10#Production:ssh+database|bravo@192.0.2.20#Office:ssh+rdp|nas@192.0.2.30#Home:ssh"
 HOSTS+="|build@192.0.2.40#Production:ssh|win@192.0.2.50#Office:rdp|db@192.0.2.60#Production:ssh+database"
@@ -72,6 +73,11 @@ prepare() {
   python3 -I Tools/Screenshots/macvm/wallpaper.py "$RAW" $(( SCREEN_W * 2 ))x$(( SCREEN_H * 2 )) >/dev/null
   for look in dark light; do timeout 60 $VM copy-in "$RAW/wallpaper-$look.png" /Users/admin/Pictures >/dev/null; done
 }
+# Finder's windows closed, through System Events (Finder itself takes no Apple events from SSH's session): its
+# Downloads and Recents windows stood behind the glass in every picture of 2026-12-06's re-shoot.
+finder_away() {
+  gui "osascript -e 'tell application \"System Events\" to tell process \"Finder\" to repeat while (count windows) > 0' -e 'click (first button of window 1 whose subrole is \"AXCloseButton\")' -e 'end repeat'" >/dev/null 2>&1 || true
+}
 appearance() {  # dark | light: the system's appearance and its desktop picture
   events "tell appearance preferences to set dark mode to $([[ $1 == dark ]] && echo true || echo false)"
   timeout 90 $VM tool wallpaper set "/Users/admin/Pictures/wallpaper-$1.png" >/dev/null
@@ -87,6 +93,7 @@ shop() {
 launch() {  # surface [more arguments]
   local surface=$1; shift
   timeout 60 $VM quit-app >/dev/null 2>&1 || true
+  finder_away
   gui "open -n -a '/Applications/$APP.app' --args --ui-testing $(uuidgen) --ui-testing-seed-hosts '$HOSTS' --demo-open $surface $GLASS $*"
   sleep ${SETTLE:-14}
 }

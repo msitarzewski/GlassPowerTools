@@ -42,12 +42,52 @@ struct TerminalLayoutSnapshotTests {
         #expect(only.tabs[0] == GlassLayoutSnapshot.Tab(id: inTmux.layoutTabID, title: only.tabs[0].title,
                                                         endpointID: EndpointID(rawValue: alpha.id),
                                                         tmuxSession: "glass-3", tmuxCreated: 1_790_000_000,
-                                                        isShellHere: false))
+                                                        isShellHere: false,
+                                                        openSessionID: GlassTerminalCapability.tabID(sessionID: inTmux.id)))
+        // Active's group for it lists each tab as the set's tab here, and switches to and ends the set by its entry.
+        #expect(only.openSessionID == GlassTerminalCapability.sessionID(workgroupID: window))
+        #expect(only.tabs[1].openSessionID == GlassTerminalCapability.tabID(sessionID: plain.id))
         #expect(only.tabs[1].isShellHere && only.tabs[1].tmuxSession == nil
                 && only.tabs[1].endpointID == EndpointID(rawValue: bravo.id))
 
         let empty = manager.createWorkgroup(name: "Empty", colorTag: .blue)
         #expect(TerminalLayoutSnapshot.current(manager, settled: true)?.windows.map(\.id) == [window],
                 "a window with no terminal isn't listed: \(empty)")
+    }
+
+    /// A window here shows the name its terminals' window has on another device (the owner, 2026-12-01: "not the name
+    /// assigned to them on Mac"), and publishes its own: two devices showing the same sessions would otherwise hand one
+    /// name back and forth after the window it came from had closed.
+    @Test("a window shows the name its terminals' window has elsewhere, through the app's layout, and publishes its own")
+    func publishesItsOwnName() throws {
+        // Synchronous from here to the last read: no other test's runtime can become the current one meanwhile.
+        let runtime = GlassTerminalRuntime(layers: GlassLayerStore.forTest())
+        let manager = runtime.sessionManager
+        let alpha = server("alpha", tmux: true)
+        let window = manager.createWorkgroup(name: alpha.name, colorTag: .blue)
+        var held: [(endpoint: EndpointID, name: String)] = []
+        for name in ["glass-1", "glass-2"] {
+            let session = TerminalSession(server: alpha)
+            session.tmuxSessionName = name
+            manager.registerSession(session)
+            _ = manager.appendSession(session, toWorkgroup: window)
+            held.append((EndpointID(rawValue: alpha.id), name))
+        }
+        let mac = UUID()
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let elsewhere = GlassLayoutWindowElsewhere(
+            window: GlassLayoutWindow(id: mac, name: "Glass Dev", device: "mac", deviceName: "Mac", updatedAt: at),
+            tabs: held.enumerated().map { index, tab in
+                GlassLayoutTab(id: UUID(), windowID: mac, position: Double(index), title: tab.name, endpointID: tab.endpoint,
+                               tmuxSession: tab.name, tmuxCreated: nil, shellDevice: nil, shellDeviceName: nil,
+                               splitGroup: nil, updatedAt: at)
+            })
+        let workgroup = try #require(manager.workgroup(for: window))
+        let live = manager.sessions(inWorkgroup: window)
+        #expect(GlassTerminalCapability.title(of: workgroup, live: live) == "alpha", "nothing wired in: its own")
+        runtime.windowsElsewhere = { [elsewhere] }
+        #expect(GlassTerminalCapability.title(of: workgroup, live: live) == "Glass Dev", "Active, the orb, Move Tab To")
+        #expect(TerminalLayoutSnapshot.current(manager, settled: true)?.windows.first?.name == "alpha",
+                "the layout gets its own name")
     }
 }

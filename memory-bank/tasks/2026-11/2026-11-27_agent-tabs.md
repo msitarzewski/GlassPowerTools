@@ -875,6 +875,49 @@ agy 1.5.20, Pi 1.7.0, none signed in):
 - Not run: a tool call from Codex (needs sign-in; its service passes the thread in `_meta`, unit-tested), Antigravity
   (sign-in) or Pi (a model). Codex's service picking up a newly added server for a new thread is unverified.
 
+## Phase 3 with real models (2026-12-01, 0.4.672)
+His words: "run the agent tool checks in the VM then I'd like a new build for all platforms (local)". The throwaway VM
+(the Debug build of `d073e035`, then with the fix below; tmux 3.8), no sign-in for Codex 0.172.0 or Pi 1.7.0: both on
+the host's Ollama model (`qwen3.6:35b-a3b-coding-nvfp4`, loaded for the run). Each agent given glass's tools by
+Settings ▸ Connections ▸ Agents **Add**, then the same brief in a tab allowed by its right-click menu: open a tab
+running `sleep 300`, list, read it, wait 3 s, close it, list again. Scripts: `<work>/agent-tabs/tools-vm.zsh`,
+`rollout_calls.py` (Codex's own session file), `mcp_call.py` + `mcp_calls.sh` (a payload sent as an agent sends it).
+- **Codex, its service begun by its own TUI:** all six calls answered (`w6n2h`; "Timed out waiting (w6n2h: idle).";
+  "Closed w6n2h."; "No tabs opened from this one."), exact in its session file. Codex 0.172's TUI starts the shared
+  service itself (`codex app-server --managed-daemon`, a child of the first `codex`); it outlives that TUI under launchd.
+- **Codex through the service under launchd**, as on his Mac: glass **Removed and Added** in Settings while it ran, then
+  a new thread in the allowed tab: a new `glass mcp` under the service (no tab among its parents), all six answered, the
+  tab found from the thread's title ("Test glass tab operations"). The same service from the tab not allowed: "This tab
+  isn't allowed to coordinate. Turn on Allow Coordination in its right-click menu or Get Info." So a server added while
+  the service runs reaches a new thread, and `_meta.threadId` names the asking tab.
+- **Pi:** all six answered, `glass mcp` a child of `pi` in the tab. **Found:** its model wrote `open_tab({ command:
+  "sleep 300" })`; Pi's tool layer passed one word, glass quoted it, and the new tab said `zsh: command not found:
+  sleep 300` while open_tab reported success.
+- **Fix** (`AgentTabsMCP.commandLine`, `AgentTabs.Request.line`, `MacAgentTabs.typedCommand`): a command given as one
+  string, or as one word with a space in it that names no program file (an absolute or ~ path that is executable stays
+  one word), is typed as the command line it is; a command of two lines is refused before a tab opens ("open_tab:
+  command is one line; for several, open the tab and send_to_tab them"); the schema's description says so. The `glass`
+  command's words are unchanged (a shell has split them). Two tests; each of six rules shown to fail a test when broken
+  (`<work>/agent-tabs/cmdline-bite.py`); 1,520 terminal and 448 shell tests pass. In the VM with the fixed build, Pi's
+  first payload `{"command":["sleep 300"]}` ran `sleep 300` in the new tab, `"echo one && sleep 200"` ran as written,
+  and two lines were refused. Pi's second run sent words and passed again.
+- **Read, not changed:** `list_tabs` says `busy` or `unknown` for a tab with no agent (printing or not), while its own
+  description lists working, needs you, idle, done, exited and taken over, and `wait_for_tabs` says `idle` for the same
+  quiet tab. Harmless for the agents seen; a wording to settle.
+- **VM traps:** System Events' control-click opens no SwiftUI context menu there; `<work>/rclick` (CGEvent) does. The
+  tab's login shell found Homebrew's `node@24`, broken when `brew install node` upgraded simdjson; Pi was run with
+  `/opt/homebrew/bin` first.
+- **Antigravity:** waits on his Google sign-in (its tools added by Settings, its sign-in screen in the allowed tab).
+
+**0.4.672 (672), local, not released** (his "a new build for all platforms (local)"): the fix uncommitted, on
+`d073e035`. Mac: the release worktree reset to `d073e035` with the fix applied, `release-mac.sh` with the released
+Xcode: app and disk image notarized and stapled ("Notarized Developer ID"), its feed entry taken out, no tag, release
+or push (`<work>/release-672-local/out`); installed on his Mac 06:41 with the detached installer: running, no crash
+reports, his tmux 61 clients and 53 sessions before and after. iPhone and Vision Pro: Release builds from the working
+tree (`<work>/build-devices.zsh 672`), the new icon in each catalog (the Liquid Glass icon's groups on iPhone, the
+three-layer stack on the headset); installed by `devicectl` 06:42 and read back 0.4.672 (672) on both. Not launched on
+either device by me.
+
 ## Validation plan
 Unit tests for the paste sequence, readiness and guard rules, lineage and caps, and limit parsing (each shown to fail
 without its fix). VM runs with real agents for each phase; nothing against real servers.

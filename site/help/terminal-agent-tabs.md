@@ -14,7 +14,7 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 ## Turn it on
 
 1. Open Settings, choose **Connections**, and under **Agents** turn on **Let agents open and drive tabs**.
-2. Below it, choose **Add** beside each agent you use: Claude Code, Codex, Antigravity's CLI, Pi. This gives the agent glass's tools (see [glass's tools](#glasss-tools)).
+2. Below it, choose **Add** beside each agent you use: Claude Code, Codex, Antigravity CLI, Pi. This gives the agent glass's tools (see [glass's tools](#glasss-tools)).
 3. Allow a tab: right-click it in the sidebar and choose **Allow Coordination**, or choose **Get Info…** and turn on **Coordination**. Both are the same setting, kept with the tab.
 4. Start your agent in that tab, or start it again if it was already running there, and tell it what to do, for example: *"Open a tab running Codex, ask it to review the change in this folder, wait until it's done and tell me what it found."*
 
@@ -39,9 +39,10 @@ What `glass send` types arrives as one paste, after a line such as *From Claude 
 
 The same commands come as tools an agent sees whenever it starts: `open_tab`, `list_tabs`, `send_to_tab`, `read_tab`, `wait_for_tabs` and `close_tab`. With them, an agent knows it can open and drive tabs without being told about glass, in any tab you allow, however long ago the tab was opened.
 
-- **Adding them:** Settings ▸ **Connections** ▸ **Agents** lists Claude Code, Codex, Antigravity's CLI and Pi, each with **Add** or **Remove**. Glass Power Tools uses each agent's own `mcp add` command, which gives the agent the `glass mcp` server by its full path. Nothing else in the agent's settings changes. An allowed tab whose agent doesn't have the tools offers **Add glass's Tools** too.
+- **Adding them:** Settings ▸ **Connections** ▸ **Agents** lists Claude Code, Codex, Antigravity CLI and Pi, each with **Add** or **Remove**. Glass Power Tools uses each agent's own `mcp add` command, which gives the agent the `glass mcp` server by its full path. Nothing else in the agent's settings changes. An agent that isn't on this Mac says **Not found**; one that already has another server named glass offers **Add Again**, which puts glass's in its place. An allowed tab whose agent doesn't have the tools offers **Add glass's Tools** too.
 - **An agent reads them when it starts.** One that was already running doesn't have them until you quit it and start it again.
 - **They do nothing elsewhere.** In a tab you haven't allowed, or with agent tabs turned off, each tool says why and does nothing.
+- **A command can be one line.** When an agent gives `open_tab` its command as one line of text, such as `npm run dev`, rather than word by word, the new tab runs it as that command line. A full path to a program, spaces and all, is still run as that program. A command of more than one line is refused before any tab opens, with what to do instead: open the tab, then send it the lines with `send_to_tab`.
 - **A long wait comes in steps.** An agent gives each tool call only so long, so `wait_for_tabs` answers *still waiting* before that and the agent asks again.
 - **OpenCode** keeps the `glass` command: run as its background service, it starts tools there for every tab alike, so they can't tell which tab is asking.
 
@@ -106,7 +107,7 @@ When Codex's background service is running (Codex's remote control keeps it runn
 
 ## On your other devices
 
-The tabs are tmux sessions on your Mac, so Active on your iPhone, iPad, Vision Pro or another Mac lists them. A tab an agent opened is listed under the tab that opened it, dimmed. Choosing either opens them together, on the one you chose. A lead open on another device brings its tabs along as they're opened. Driving tabs with `glass` works only on the Mac where they run.
+The tabs are tmux sessions on your Mac, so Active on your iPhone, iPad, Vision Pro or another Mac lists them (see [Windows and sets, on every device](library-connect.md#windows-and-sets-on-every-device)). A tab an agent opened is listed under the tab that opened it, dimmed. Choosing either opens them together, on the one you chose; **Open** beside the Mac's window opens the whole window here. A lead open on another device brings its tabs along as they're opened. There, the sidebar on a Mac or Vision Pro, and on iPhone the list of tabs the name at the top opens, set each tab an agent opened in under the tab that opened it, and on iPhone and Vision Pro VoiceOver says which tab that is. Driving tabs with `glass` works only on the Mac where they run.
 
 ## Turn it off
 

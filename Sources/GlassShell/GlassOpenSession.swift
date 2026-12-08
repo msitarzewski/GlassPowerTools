@@ -103,6 +103,16 @@ public struct GlassOpenSession: Identifiable {
     /// The window it is, as its capability's `tabGroups()` names it, where Active can gather it with others into one
     /// (the owner, 2026-11-15, on the iPhone: "i cant select multiple to add to a set"). Nil where it can't be chosen.
     public let tabGroupID: GlassTabGroup.ID?
+    /// What Active's search finds it by besides its name and its machine's (the owner, 2026-12-01: "We also need a
+    /// search/filter in the active list"): what runs in it — a terminal's program and its coding agent, "codex",
+    /// "claude" — and its window's name where the row doesn't say it. Asked as Active filters, never stored: what runs
+    /// in a terminal changes. Nil for nothing more.
+    public let searchTerms: (@MainActor () -> [String])?
+    /// The session on a machine it shows, as Active's machines list theirs: a terminal's tmux session. Where another
+    /// device's window holds the same session, Active lists that window as open here rather than this as well
+    /// (the owner, 2026-12-02, choosing one window entry over this row and a faded copy of the window). A window
+    /// here says it through its tabs; nil for one that shows none.
+    public let shows: GlassRunningAttachment?
 
     public init(id: String, title: String, subtitle: String? = nil, symbolName: String,
                 endpointIDs: [EndpointID] = [], hostID: HostID? = nil,
@@ -116,7 +126,8 @@ public struct GlassOpenSession: Identifiable {
                 backdrop: (@MainActor () -> GlassSessionBackdrop?)? = nil,
                 lastActivity: (@MainActor () -> Date?)? = nil, openedFrom: String? = nil,
                 icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)? = nil,
-                attention: (@MainActor () -> GlassAttention?)? = nil, tabGroupID: GlassTabGroup.ID? = nil) {
+                attention: (@MainActor () -> GlassAttention?)? = nil, tabGroupID: GlassTabGroup.ID? = nil,
+                searchTerms: (@MainActor () -> [String])? = nil, shows: GlassRunningAttachment? = nil) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -139,6 +150,8 @@ public struct GlassOpenSession: Identifiable {
         self.icon = icon
         self.attention = attention
         self.tabGroupID = tabGroupID
+        self.searchTerms = searchTerms
+        self.shows = shows
     }
 
     /// The most urgent of what it and its tabs want of the person; nil when nothing does.
@@ -259,6 +272,12 @@ public struct GlassRunningSession: Identifiable {
     /// dimmed, never chosen on its own; its `open` opens its lead and the lead's other workers with it. Nil: a row of
     /// its own.
     public let lead: String?
+    /// What Active's search finds it by besides its name and its machine's: what runs in it, as the machine last said —
+    /// a terminal's program and its coding agent ("codex", "claude") — and its name there (the owner, 2026-12-01).
+    public let searchTerms: [String]
+    /// Whether it is open here, elsewhere or nowhere, as its machine says, kept out of `subtitle`: Active's row says only
+    /// what its device icons don't (2026-12-02). Nil: `subtitle` says it, if anything does.
+    public let presence: GlassRunningPresence?
 
     public init(id: String, title: String, subtitle: String? = nil, symbolName: String,
                 endpointID: EndpointID, isAttachedElsewhere: Bool, isOpenHere: Bool = false,
@@ -266,7 +285,8 @@ public struct GlassRunningSession: Identifiable {
                 end: @escaping @MainActor () async throws -> Void,
                 attachment: GlassRunningAttachment? = nil,
                 isHeldHere: @escaping @MainActor () -> Bool = { false }, bellRang: Bool = false,
-                icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)? = nil, lead: String? = nil) {
+                icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)? = nil, lead: String? = nil,
+                searchTerms: [String] = [], presence: GlassRunningPresence? = nil) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.symbolName = symbolName
         self.endpointID = endpointID; self.isAttachedElsewhere = isAttachedElsewhere; self.isOpenHere = isOpenHere
         self.open = open; self.takeOver = takeOver; self.end = end
@@ -275,7 +295,39 @@ public struct GlassRunningSession: Identifiable {
         self.bellRang = bellRang
         self.icon = icon
         self.lead = lead
+        self.searchTerms = searchTerms
+        self.presence = presence
     }
+
+    /// Its line in Active (2026-12-02): `subtitle`, where it is and when it was used. Listed in a window or set, nothing
+    /// more: the group says where it is open. Listed apart, how it is open too: "Detached", or "Open elsewhere" for a
+    /// client no group stands for (a terminal outside Glass, a device that doesn't share its windows). Nil when there is
+    /// nothing to say.
+    public func line(inGroup: Bool) -> String? {
+        guard let presence else {
+            return subtitle ?? (isAttachedElsewhere ? "Open elsewhere" : "Running on the machine")
+        }
+        let word: String? = if inGroup {
+            nil
+        } else {
+            switch presence {
+            case .detached: "Detached"
+            case .openElsewhere: "Open elsewhere"
+            case .openHere: "Open here"
+            case .openHereAndElsewhere: "Open here and elsewhere"
+            }
+        }
+        let parts = [subtitle, word].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// Whether a running session is open here, elsewhere or nowhere, as its machine says (`GlassRunningSession.presence`).
+public enum GlassRunningPresence: Sendable, Equatable {
+    case detached
+    case openElsewhere
+    case openHere
+    case openHereAndElsewhere
 }
 
 /// A running session as something to attach to, so Active can open several in one new window
@@ -288,9 +340,12 @@ public struct GlassRunningAttachment: Hashable, Sendable {
     public let endpointID: EndpointID
     /// Its name there: a tmux session's, for a terminal.
     public let name: String
+    /// When its machine made it, if the machine said: a tmux session's creation time. With the name, which session this
+    /// is: a later one by the same name isn't it (D111).
+    public let created: Int?
 
-    public init(kind: HostServiceKind, endpointID: EndpointID, name: String) {
-        self.kind = kind; self.endpointID = endpointID; self.name = name
+    public init(kind: HostServiceKind, endpointID: EndpointID, name: String, created: Int? = nil) {
+        self.kind = kind; self.endpointID = endpointID; self.name = name; self.created = created
     }
 }
 
@@ -342,12 +397,16 @@ public struct GlassRunningReport {
     public var sessions: [GlassRunningSession]
     public var unchecked: [GlassUncheckedMachine]
     public var closed: [GlassClosedTerminals]
+    /// What each machine that answered said runs there, every session included — those shown here too — and which of
+    /// a Mac's windows its app has open: what Active confirms the shared layout against (2026-12-02).
+    public var answered: [GlassMachineAnswer]
 
     public init(sessions: [GlassRunningSession] = [], unchecked: [GlassUncheckedMachine] = [],
-                closed: [GlassClosedTerminals] = []) {
+                closed: [GlassClosedTerminals] = [], answered: [GlassMachineAnswer] = []) {
         self.sessions = sessions
         self.unchecked = unchecked
         self.closed = closed
+        self.answered = answered
     }
 }
 
@@ -426,6 +485,9 @@ public extension GlassCapability {
 
     /// The windows it has open, for the shared layout. Default: none, and ready to say so.
     func layoutSnapshot() -> GlassLayoutSnapshot? { GlassLayoutSnapshot(windows: []) }
+
+    /// This device's open windows changed. Default: nothing kept.
+    func layoutPresenceChanged(device: String, windows: [UUID]) {}
 }
 
 public extension GlassCapabilityRegistry {
@@ -451,6 +513,11 @@ public extension GlassCapabilityRegistry {
         return GlassLayoutSnapshot(windows: windows)
     }
 
+    /// Tells every capability this device's open windows (`GlassCapability.layoutPresenceChanged`).
+    func layoutPresenceChanged(device: String, windows: [UUID]) {
+        for capability in registered { capability.layoutPresenceChanged(device: device, windows: windows) }
+    }
+
     /// Every capability's running sessions (D44). Each capability asks its own hosts together.
     func runningSessions() async -> [GlassRunningSession] {
         await runningReport().sessions
@@ -465,6 +532,7 @@ public extension GlassCapabilityRegistry {
             all.sessions += report.sessions
             all.unchecked += report.unchecked
             all.closed += report.closed
+            all.answered += report.answered
         }
         return all
     }

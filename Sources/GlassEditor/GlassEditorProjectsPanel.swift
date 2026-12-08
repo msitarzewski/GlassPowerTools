@@ -387,6 +387,16 @@ public struct GlassEditorProjectsPanel: View {
 }
 
 public extension GlassEditorRuntime {
+    /// New Document in the library's + (`GlassCapabilityRegistry.registerNewItem`): the same window on one new, empty
+    /// document as Projects' own + and the Mac's ⇧⌘E (`prepareNewEditorWindow`).
+    func libraryNewDocument() -> GlassLibraryNewItem {
+        let runtime = self
+        return GlassLibraryNewItem(id: "editor-new-document", title: "New Document", systemImage: "doc.badge.plus") {
+            openWindow in
+            runtime.show([runtime.prepareNewEditorWindow()], with: openWindow)
+        }
+    }
+
     /// The Projects panel, ready to register with `GlassCapabilityRegistry.registerLibraryPanel`.
     ///
     /// `reach` is supplied by the composition root because answering "is that machine this one?"

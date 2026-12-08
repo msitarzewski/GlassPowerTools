@@ -41,11 +41,8 @@ final class EditorOnIPhoneUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
 
-        // Into Projects, which on a phone is the editor's only door.
-        // By identifier, not by text: the section header and the row both say "Projects", and
-        // `firstMatch` takes the header, which does nothing when tapped.
-        let projects = app.descendants(matching: .any)
-            .matching(identifier: "glass-library-panel-editor-projects").firstMatch
+        // Into Projects (`projectsRow`).
+        let projects = projectsRow(in: app)
         XCTAssertTrue(projects.waitForExistence(timeout: 15), "the Projects panel is not in the library")
         projects.tap()
         shoot(app, "01-projects-panel")
@@ -113,8 +110,7 @@ extension EditorOnIPhoneUITests {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
 
-        let projects = app.descendants(matching: .any)
-            .matching(identifier: "glass-library-panel-editor-projects").firstMatch
+        let projects = projectsRow(in: app)
         XCTAssertTrue(projects.waitForExistence(timeout: 15), "the Projects panel is not in the library")
         projects.tap()
 
@@ -240,8 +236,7 @@ extension EditorOnIPhoneUITests {
         let projects = app.tabBars.buttons["Projects"].waitForExistence(timeout: 15)
             ? app.tabBars.buttons["Projects"] : app.buttons["Projects"].firstMatch
         #else
-        let projects = app.descendants(matching: .any)
-            .matching(identifier: "glass-library-panel-editor-projects").firstMatch
+        let projects = projectsRow(in: app)
         #endif
         XCTAssertTrue(projects.waitForExistence(timeout: 15))
         projects.tap()
@@ -318,8 +313,7 @@ extension EditorOnIPhoneUITests {
         let projects = app.tabBars.buttons["Projects"].waitForExistence(timeout: 15)
             ? app.tabBars.buttons["Projects"] : app.buttons["Projects"].firstMatch
         #else
-        let projects = app.descendants(matching: .any)
-            .matching(identifier: "glass-library-panel-editor-projects").firstMatch
+        let projects = projectsRow(in: app)
         #endif
         XCTAssertTrue(projects.waitForExistence(timeout: 15))
         projects.tap()
@@ -338,6 +332,95 @@ extension EditorOnIPhoneUITests {
         XCTAssertTrue(app.staticTexts["Untitled"].firstMatch.waitForExistence(timeout: 10),
                       "the new editor is not on an Untitled document")
         #endif
+    }
+}
+
+extension EditorOnIPhoneUITests {
+    /// **New Document in the library's +** (2026-12-04, the owner on his Duo with no keyboard: "there's no GUI way to
+    /// create a new editor"). A blank document was a Projects screen away, behind that screen's own +. The library's +
+    /// is now a menu: Add Host, then New Document, which opens an editor on one empty document.
+    func testTheLibrarysPlusOpensANewDocument() throws {
+        #if os(macOS)
+        throw XCTSkip("The Mac's + is Add Host alone; its way in is File ▸ New Editor Window (⇧⌘E).")
+        #else
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing", UUID().uuidString]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+
+        let add = app.libraryAddMenu
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "the library's + is not on screen")
+        XCTAssertFalse(app.buttons["editor-position"].firstMatch.exists, "an editor was open before the + was used")
+        add.tap()
+        let newDocument = app.buttons["connection-library-new-editor-new-document"].firstMatch
+        XCTAssertTrue(newDocument.waitForExistence(timeout: 10), "the + offers no New Document")
+        XCTAssertTrue(app.buttons["connection-library-add-host"].firstMatch.exists, "the + no longer offers Add Host")
+        shoot(app, "library-plus-menu")
+        newDocument.tap()
+
+        XCTAssertTrue(app.buttons["editor-position"].firstMatch.waitForExistence(timeout: 15),
+                      "New Document did not open an editor")
+        XCTAssertTrue(app.staticTexts["Untitled"].firstMatch.waitForExistence(timeout: 10),
+                      "the new editor is not on an Untitled document")
+        shoot(app, "library-plus-new-document")
+        #endif
+    }
+
+    /// **⇧⌘E off the Mac**, with a hardware keyboard (2026-12-04, the owner: "There's already a shift command E for
+    /// editor"): from the library, an editor on one empty document, as the Mac's File ▸ New Editor Window.
+    ///
+    /// And the windows' unseen key buttons stay out of accessibility, where opacity 0 and `accessibilityHidden` had
+    /// left them as buttons of no size for VoiceOver to land on (2026-12-04).
+    func testShiftCommandEOpensANewDocument() throws {
+        #if os(macOS)
+        throw XCTSkip("The Mac's ⇧⌘E is its File menu's (MenuBarPlacementTests.shiftCommandEHasASingleOwner).")
+        #else
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing", UUID().uuidString]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+
+        // The library drawn first, so the key reaches a window that is there.
+        XCTAssertTrue(app.libraryAddMenu.waitForExistence(timeout: 15), "the library is not on screen")
+        XCTAssertFalse(app.buttons["editor-position"].firstMatch.exists, "an editor was open before ⇧⌘E")
+        XCTAssertFalse(app.buttons["New Editor Window"].exists, "the library's unseen ⇧⌘E button is in accessibility")
+        // Shift alone first, which the app does nothing with. The Duo simulator loses its first key after a launch:
+        // ⇧⌘E alone opened nothing in seven runs of eight, and in the run whose log was read it never reached the
+        // button (no "showing"); a touch first did not help in four; after Shift it landed four runs in four
+        // (2026-12-04). The iPhone simulator took the first press six runs in six; nothing in the library handles key
+        // presses of its own.
+        app.typeKey(XCUIKeyboardKey.shift, modifierFlags: [])
+        sleep(1)
+        app.typeKey(XCUIKeyboardKey(rawValue: "e"), modifierFlags: [.command, .shift])
+
+        XCTAssertTrue(app.buttons["editor-position"].firstMatch.waitForExistence(timeout: 15),
+                      "⇧⌘E did not open an editor")
+        XCTAssertTrue(app.staticTexts["Untitled"].firstMatch.waitForExistence(timeout: 10),
+                      "the new editor is not on an Untitled document")
+        shoot(app, "shift-command-e")
+        for name in ["New Editor Window", "Find and Replace", "Go to Line", "Actual Size"] {
+            XCTAssertFalse(app.buttons[name].exists, "the editor's unseen \(name) key button is in accessibility")
+        }
+        #endif
+    }
+}
+
+extension EditorOnIPhoneUITests {
+    /// The library's Projects row, scrolled into sight. By identifier, not by text: the section header and the row
+    /// both say "Projects", and `firstMatch` takes the header, which does nothing when tapped. On a short screen the
+    /// row is below the fold, and a list draws no row out of sight — the iPad simulator's 407 × 581 window (2026-12-04)
+    /// — or it sits under the sidebar's footer, where a tap lands on the footer (`PhoneTourUITests.open`).
+    func projectsRow(in app: XCUIApplication) -> XCUIElement {
+        let row = app.descendants(matching: .any).matching(identifier: "glass-library-panel-editor-projects").firstMatch
+        // The list itself is swiped, not the app: the middle of an iPhone Duo's two pages is the second page's.
+        let list = app.collectionViews.firstMatch
+        if row.waitForExistence(timeout: 8) == false || row.frame.maxY > app.windows.firstMatch.frame.maxY * 0.82 {
+            for _ in 0..<4 where !row.exists || row.frame.maxY > app.windows.firstMatch.frame.maxY * 0.82 {
+                (list.exists ? list : app).swipeUp()
+                _ = row.waitForExistence(timeout: 2)
+            }
+        }
+        return row
     }
 }
 
@@ -376,8 +459,7 @@ extension EditorOnIPhoneUITests {
                                 "--ui-testing-seed-large-svg"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
-        let projects = app.descendants(matching: .any)
-            .matching(identifier: "glass-library-panel-editor-projects").firstMatch
+        let projects = projectsRow(in: app)
         XCTAssertTrue(projects.waitForExistence(timeout: 15))
         projects.tap()
         app.staticTexts["DemoProject"].firstMatch.tap()

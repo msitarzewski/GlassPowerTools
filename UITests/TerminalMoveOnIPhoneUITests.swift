@@ -25,9 +25,13 @@ final class TerminalMoveOnIPhoneUITests: XCTestCase {
         sleep(3)
         shoot(app, "01-before")
 
+        // The tab's row in the list the name opens, held (2026-12-05: its menu, which closes the list).
         switcher.tap()
+        let row = app.buttons["terminal-tab-list-row-0"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the name does not open the tab list")
+        row.press(forDuration: 1.2)
         let moveTo = app.buttons["Move Tab To"].firstMatch
-        XCTAssertTrue(moveTo.waitForExistence(timeout: 10), "no Move Tab To in the name menu")
+        XCTAssertTrue(moveTo.waitForExistence(timeout: 10), "no Move Tab To in the tab's menu")
         shoot(app, "02-menu")
         moveTo.tap()
         let alpha = app.buttons["alpha"].firstMatch

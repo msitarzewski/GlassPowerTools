@@ -19,6 +19,11 @@ public struct GlassShellLibraryView: View {
     #if os(visionOS)
     @Environment(\.openWindow) private var openSettingsWindow
     #endif
+    #if !os(macOS)
+    /// For what the + makes besides a host (`GlassLibraryNewItem`): an editor opens a window of its own where there are
+    /// windows.
+    @Environment(\.openWindow) private var openWindow
+    #endif
     @State private var showSettings = false
     /// The ⚡'s request, handed to the library as a binding it clears once the panel is open.
     @State private var panelRequest: String?
@@ -207,7 +212,7 @@ public struct GlassShellLibraryView: View {
         // On the Mac "Add Host" belongs to the sidebar column (left of the sidebar
         // toggle); compact stacks and the visionOS tab bar have no sidebar region.
         #if !os(macOS)
-        addHostButton
+        addMenu
         Button("Settings", systemImage: "gearshape") {
             // The headset's Settings is its own window, where its icon tabs are the
             // leading ornament; in a sheet that ornament was lost (2026-09-11). The
@@ -230,6 +235,31 @@ public struct GlassShellLibraryView: View {
         Button("Add Host", systemImage: "plus") { setupMode = .addHost }
             .accessibilityIdentifier("connection-library-add-host")
     }
+
+    #if !os(macOS)
+    /// The toolbar's +: Add Host, then what a capability makes besides a host — the editor's New Document. On his Duo
+    /// with no keyboard a blank document was a Projects screen away, behind that screen's own + (the owner, 2026-12-04:
+    /// "there's no GUI way to create a new editor", then "+ menu with New Document"). A menu, not a button that holds
+    /// one: a press and hold hides what it offers. The Mac's + stays Add Host, in the sidebar column; its File menu has
+    /// New Editor Window (⇧⌘E). Long-pressing the list's empty space is still Add Host alone (`listActions`).
+    @ViewBuilder private var addMenu: some View {
+        let items = model.registry.newItems
+        if items.isEmpty {
+            addHostButton
+        } else {
+            Menu {
+                addHostButton
+                ForEach(items) { item in
+                    Button(item.title, systemImage: item.systemImage) { item.make(openWindow) }
+                        .accessibilityIdentifier("connection-library-new-\(item.id)")
+                }
+            } label: {
+                Label("Add", systemImage: "plus")
+            }
+            .accessibilityIdentifier("connection-library-add")
+        }
+    }
+    #endif
 
     // MARK: Row
 

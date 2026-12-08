@@ -16,17 +16,19 @@
 //
 
 import Foundation
+import Observation
 import os
+import GlassShell
 
-@MainActor
+@MainActor @Observable
 final class TerminalWorkerFollower {
     static let shared = TerminalWorkerFollower()
 
     /// How often the machines are asked.
-    var interval: Duration = .seconds(8)
-    private var task: Task<Void, Never>?
+    @ObservationIgnored var interval: Duration = .seconds(8)
+    @ObservationIgnored private var task: Task<Void, Never>?
     /// Per driver (its machine, name and when it was made), the workers already brought here or seen here.
-    private(set) var known: [String: Set<String>] = [:]
+    @ObservationIgnored private(set) var known: [String: Set<String>] = [:]
 
     /// One terminal open here on a tmux session.
     struct Held {
@@ -51,31 +53,317 @@ final class TerminalWorkerFollower {
         }
     }
 
-    /// One look at every machine with a session open here.
+    /// One look at every machine with a session open here: each driver's workers, then each window's sessions
+    /// (`TerminalWindowFollowing`), from one listing a machine.
     func pass(_ capability: GlassTerminalCapability) async {
         let held = Self.held(capability.runtime)
-        guard !held.isEmpty else { return }
-        let manager = capability.runtime.sessionManager
-        for machine in Set(held.map(\.machine)) {
-            var listing: [TerminalTmux.Session]?
-            if let machine {
-                // Only over a terminal already connected: never a new connection for this.
-                guard let server = manager.serverManager.server(for: machine),
-                      manager.sessions.contains(where: { $0.server.id == machine && $0.purpose == .terminal && $0.state == .connected }),
-                      case .sessions(let sessions) = await capability.tmuxListing(on: server) else { continue }
-                listing = sessions
-            } else {
-                #if os(macOS)
-                listing = await capability.localTmuxListing()
-                #endif
-            }
-            guard let listing else { continue }
-            let bringing = apply(listing, to: held.filter { $0.machine == machine }, machine: machine)
-            for (window, targets) in bringing {
+        let windows = windowsFollowed(capability)
+        let machinesHere = Set(held.map(\.machine)).union(windows?.flatMap { $0.tabs.map(\.session.machine) } ?? [])
+        guard !machinesHere.isEmpty else { return }
+        var machines: [UUID?: TerminalWindowFollowing.Machine] = [:]
+        var workers: [UUID: [TerminalFollowedSession]] = [:]
+        for machine in machinesHere {
+            guard let answer = await listing(of: machine, capability) else { continue }
+            machines[machine] = answer
+            let bringing = apply(answer.sessions, to: held.filter { $0.machine == machine }, machine: machine)
+            for (window, found) in bringing {
+                // Following may be bringing it already (a tab still opening isn't held yet).
+                let targets = found.filter { target in
+                    let session = TerminalFollowedSession(machine: target.serverID, name: target.name)
+                    return !windowState.adding.values.contains { $0[session] != nil }
+                        && !launching.values.contains { $0.contains(session) }
+                }
+                guard !targets.isEmpty else { continue }
                 Logger.ssh.info("Bringing \(targets.count, privacy: .public) workers to the window showing their driver")
                 capability.runtime.enqueue(.addTmuxSessions(targets, toWindow: window))
+                workers[window, default: []] += targets.map { TerminalFollowedSession(machine: $0.serverID, name: $0.name) }
             }
         }
+        guard let windows else { return }
+        await follow(windows: windows, machines: machines, bringing: workers, resting: windowsResting(capability),
+                     capability)
+    }
+
+    /// What a machine runs, over a terminal already connected to it (never a new connection for this); this Mac's own
+    /// tmux for nil. Nil when it can't be asked or didn't answer.
+    private func listing(of machine: UUID?, _ capability: GlassTerminalCapability) async -> TerminalWindowFollowing.Machine? {
+        guard let machine else {
+            #if os(macOS)
+            return await capability.localTmuxListing().map { TerminalWindowFollowing.Machine(sessions: $0, keepsItsOwn: true) }
+            #else
+            return nil
+            #endif
+        }
+        let manager = capability.runtime.sessionManager
+        guard let server = manager.serverManager.server(for: machine),
+              manager.sessions.contains(where: { $0.server.id == machine && $0.purpose == .terminal && $0.state == .connected }),
+              case .sessions(let sessions, let app) = await capability.tmuxListing(on: server) else { return nil }
+        return TerminalWindowFollowing.Machine(sessions: sessions, keepsItsOwn: app?.isRunning == true)
+    }
+
+    // MARK: Windows that follow each other (D113 phase 2, 2026-12-02)
+
+    /// What following remembers between passes.
+    @ObservationIgnored private(set) var windowState = TerminalWindowFollowing.State()
+    /// Sessions following is opening in a window here and still connecting (iPad, Vision Pro): being brought in until
+    /// they are, however long the connection takes.
+    @ObservationIgnored private var launching: [UUID: Set<TerminalFollowedSession>] = [:]
+    /// The window each window here is (observed: the shared layout publishes it, `GlassLayoutWindow.sharedID`).
+    private(set) var sharedWindows: [UUID: UUID] = [:]
+
+    /// The window `id` here is in the shared layout: the one its sessions are kept as on their machines.
+    func sharedWindow(of id: UUID) -> UUID? { sharedWindows[id] }
+
+    /// Following may look and act: the setting is on, the last run's windows are all back (one still to come would
+    /// read as closed), and the Mac isn't quitting (its windows closing then are not closed).
+    var mayFollow: Bool {
+        guard GlassShellModel.sharesLayout else { return false }
+        #if os(macOS)
+        return MacWorkspacePreviewRegistry.shared.layoutReady && !MacWindowsToReopen.shared.isQuitting
+        #else
+        return TerminalWorkgroupsToReopen.shared.hasSettled
+        #endif
+    }
+
+    /// This device's windows and sets with their terminals in tmux; nil while following may not look (`mayFollow`). On
+    /// Vision Pro a window closed by hand isn't one, though its workgroup stays for Active.
+    func windowsFollowed(_ capability: GlassTerminalCapability) -> [TerminalWindowFollowing.Window]? {
+        guard mayFollow else { return nil }
+        #if os(macOS)
+        let registry = MacWorkspacePreviewRegistry.shared
+        return registry.shownWindows.map { shown in
+            let controller = shown.controller
+            return TerminalWindowFollowing.Window(id: controller.windowID,
+                                                  tabs: controller.tabs.flatMap(\.followedTabs).map(\.tab),
+                                                  givenName: controller.followingName)
+        }
+        #else
+        let manager = capability.runtime.sessionManager
+        #if os(visionOS)
+        let workgroups = manager.workgroups.filter { !TerminalWorkgroupsToReopen.shared.closedByHand.contains($0.id) }
+        #else
+        let workgroups = manager.workgroups
+        #endif
+        return workgroups.map { workgroup in
+            TerminalWindowFollowing.Window(id: workgroup.id,
+                                           tabs: Self.followedTerminals(of: workgroup, manager).map(\.tab),
+                                           givenName: workgroup.givenName)
+        }
+        #endif
+    }
+
+    /// Windows here not followed for now, kept as they were for when they are again: on Vision Pro a window closed by
+    /// hand, its terminals running on.
+    func windowsResting(_ capability: GlassTerminalCapability) -> Set<UUID> {
+        #if os(visionOS)
+        let closed = TerminalWorkgroupsToReopen.shared.closedByHand
+        return Set(capability.runtime.sessionManager.workgroups.map(\.id).filter { closed.contains($0) })
+        #else
+        return []
+        #endif
+    }
+
+    #if !os(macOS)
+    /// A workgroup's terminals in tmux, in its order, each as following knows it.
+    static func followedTerminals(of workgroup: TerminalWorkgroup, _ manager: SessionManager)
+        -> [(tab: TerminalWindowFollowing.Tab, terminal: TerminalSession)] {
+        workgroup.sessionIDs.compactMap { manager.session(for: $0) }.compactMap { terminal in
+            guard terminal.purpose == .terminal, let name = terminal.tmuxSessionName else { return nil }
+            return (TerminalWindowFollowing.Tab(TerminalFollowedSession(machine: terminal.server.id, name: name),
+                                                created: terminal.tmuxSessionCreated), terminal)
+        }
+    }
+    #endif
+
+    /// One pass of following: written to the machines, then done here. `bringing`: an agent's workers this pass is
+    /// bringing into the window showing their driver, already on their way (never brought twice). `resting`: windows
+    /// kept as they were (`windowsResting`).
+    func follow(windows: [TerminalWindowFollowing.Window], machines: [UUID?: TerminalWindowFollowing.Machine],
+                bringing: [UUID: [TerminalFollowedSession]] = [:], resting: Set<UUID> = [],
+                _ capability: GlassTerminalCapability, now: Date = .now) async {
+        var previous = windowState
+        for (window, sessions) in bringing {
+            for session in sessions where previous.adding[window]?[session] == nil {
+                previous.adding[window, default: [:]][session] = now
+            }
+        }
+        // Still connecting: being brought in afresh, so a slow connection isn't taken for a tab opened here.
+        for (window, sessions) in launching {
+            for session in sessions { previous.adding[window, default: [:]][session] = now }
+        }
+        let plan = TerminalWindowFollowing.plan(windows: windows, machines: machines, state: previous, now: now,
+                                                resting: resting)
+        var failed = Set<UUID?>()
+        for (machine, keeps) in plan.keepsByMachine {
+            if await !keep(keeps, on: machine, capability) { failed.insert(machine) }
+        }
+        windowState = plan.settled(after: failed, previous: previous)
+        if sharedWindows != plan.shared { sharedWindows = plan.shared }
+        if !plan.keeps.isEmpty {
+            Logger.ssh.info("Windows: kept \(plan.keeps.count, privacy: .public) session(s) on their machines, \(failed.count, privacy: .public) machine(s) refused")
+        }
+        // What the machines changed, done here quietly: what was just written is already so here.
+        // Looked at again after the writes: quitting, or the setting turned off, since the pass began.
+        guard mayFollow else { return }
+        if !plan.close.isEmpty || !plan.add.isEmpty || !plan.order.isEmpty || !plan.rename.isEmpty {
+            Logger.ssh.info("Windows: following \(plan.close.values.joined().count, privacy: .public) closed, \(plan.add.values.joined().count, privacy: .public) added, \(plan.order.count, privacy: .public) reordered, \(plan.rename.count, privacy: .public) renamed")
+        }
+        // When each session brought in was made, so its tab only joins it.
+        var made: [TerminalFollowedSession: Int] = [:]
+        for session in plan.add.values.joined() {
+            if let created = machines[session.machine]?.sessions.first(where: { $0.name == session.name })?.created {
+                made[session] = created
+            }
+        }
+        doHere(plan, made: made, capability)
+    }
+
+    /// Does here what another device did, without bringing a window forward or changing the tab shown: tabs closed
+    /// (their sessions run on), tabs put in the machines' order, the window renamed, tabs brought in.
+    private func doHere(_ plan: TerminalWindowFollowing.Plan, made: [TerminalFollowedSession: Int],
+                        _ capability: GlassTerminalCapability) {
+        let manager = capability.runtime.sessionManager
+        #if os(macOS)
+        let registry = MacWorkspacePreviewRegistry.shared
+        for (windowID, sessions) in plan.close {
+            guard let controller = registry.shownController(windowID: windowID),
+                  let following = registry.following(windowID: windowID) else { continue }
+            let closing = Set(sessions)
+            var closingTabs = Set<UUID>()
+            for tab in controller.tabs {
+                let leaving = tab.followedTabs.filter { closing.contains($0.tab.session) }
+                guard !leaving.isEmpty else { continue }
+                // A split tab loses those panes; a tab left with none closes.
+                if leaving.count >= (tab.state.root?.paneIDs.count ?? 0) {
+                    closingTabs.insert(tab.workspaceID)
+                } else {
+                    for pane in leaving { tab.removePane(pane.paneID, sessionManager: manager) }
+                }
+            }
+            if !closingTabs.isEmpty { following.close(closingTabs) }
+        }
+        for (windowID, order) in plan.order {
+            guard let controller = registry.shownController(windowID: windowID) else { continue }
+            let arranged = TerminalWindowFollowing.arranged(controller.tabs, key: { $0.followedTabs.first?.tab.session },
+                                                            order: order)
+            controller.arrangeTabs(arranged.map(\.workspaceID))
+        }
+        // Named by following from the first time it follows: its name no longer comes from its tabs.
+        for windowID in plan.shared.keys {
+            guard let controller = registry.shownController(windowID: windowID) else { continue }
+            if let name = plan.rename[windowID] {
+                controller.followName(name)
+            } else if !controller.followsName {
+                controller.followName(controller.followingName)
+            }
+        }
+        #else
+        for (windowID, sessions) in plan.close {
+            guard let workgroup = manager.workgroup(for: windowID) else { continue }
+            let closing = Set(sessions)
+            for (tab, terminal) in Self.followedTerminals(of: workgroup, manager) where closing.contains(tab.session) {
+                manager.closeSession(terminal.id, inWorkgroup: windowID)
+            }
+        }
+        for (windowID, order) in plan.order {
+            guard let workgroup = manager.workgroup(for: windowID) else { continue }
+            let keys = Dictionary(Self.followedTerminals(of: workgroup, manager).map { ($0.terminal.id, $0.tab.session) },
+                                  uniquingKeysWith: { first, _ in first })
+            let arranged = TerminalWindowFollowing.arranged(workgroup.sessionIDs, key: { keys[$0] }, order: order)
+            guard arranged != workgroup.sessionIDs else { continue }
+            for (index, id) in arranged.enumerated() { manager.moveSession(id, inWorkgroup: windowID, to: index) }
+        }
+        for (windowID, name) in plan.rename {
+            manager.renameWorkgroup(windowID, to: name)
+        }
+        #endif
+        for (windowID, sessions) in plan.add { addHere(sessions, to: windowID, made: made, capability) }
+    }
+
+    /// Brings sessions into a window here quietly: not brought forward, the tab shown stays shown, nothing asked (a host
+    /// key not trusted yet isn't asked about), what didn't open logged. Not through the app's requests, which only a
+    /// focused Connections page takes. One already in the window isn't brought again. Each only joins its session as
+    /// `made` then: one that ended before its tab is shown isn't made again.
+    private func addHere(_ sessions: [TerminalFollowedSession], to windowID: UUID, made: [TerminalFollowedSession: Int],
+                         _ capability: GlassTerminalCapability) {
+        let manager = capability.runtime.sessionManager
+        let servers = manager.serverManager.servers
+        func notOpened(_ failures: [String]) {
+            guard !failures.isEmpty else { return }
+            Logger.ssh.notice("Following another device, \(failures.count, privacy: .public) tab(s) didn't open: \(failures.joined(separator: " "), privacy: .public)")
+        }
+        #if os(macOS)
+        let registry = MacWorkspacePreviewRegistry.shared
+        guard let window = registry.tabAdder(windowID: windowID), let following = registry.following(windowID: windowID),
+              let controller = registry.shownController(windowID: windowID) else { return }
+        let shown = Set(controller.tabs.flatMap(\.followedTabs).map(\.tab.session))
+        let targets = sessions.filter { !shown.contains($0) }
+            .map { TerminalTmuxTarget(serverID: $0.machine, name: $0.name, created: made[$0]) }
+        guard !targets.isEmpty else { return }
+        let plan = TerminalOpenTogether.plan(targets, servers: servers, room: window.room)
+        var failures = plan.notOpened
+        for (target, tab) in zip(plan.opening, TerminalOpenTogether.macLaunchRequests(for: plan.opening).flatMap(\.tabs))
+            where !following.add(tab) {
+            failures.append("\(target.name) didn't open: the window has no room for another tab.")
+        }
+        notOpened(failures)
+        #else
+        guard let workgroup = manager.workgroup(for: windowID), TerminalWorkgroupOpening.isOpen(windowID, in: manager) else { return }
+        let shown = Set(Self.followedTerminals(of: workgroup, manager).map(\.tab.session))
+        let opening = sessions.filter { !shown.contains($0) }
+        let targets = opening.map { TerminalTmuxTarget(serverID: $0.machine, name: $0.name) }
+        guard !targets.isEmpty else { return }
+        let plan = TerminalOpenTogether.plan(targets, servers: servers,
+                                             room: LayoutPreset.maximumSessionCount - workgroup.sessionIDs.count)
+        guard let preset = TerminalOpenTogether.workgroup(for: plan.opening, servers: servers) else {
+            notOpened(plan.notOpened)
+            return
+        }
+        let restoration = LayoutRestorationPlan(preset: preset, availableServers: servers, substitutions: nil)
+        let settings = capability.runtime.settingsManager
+        Task { @MainActor in
+            var failures = plan.notOpened + restoration.failures
+            #if os(iOS)
+            if VisionTerminalWorkgroupView.usesCompactPhoneNavigation {
+                // The phone: slots, each connected when shown (W4b); making them shows the first, so the one shown
+                // before is shown again.
+                let shownBefore = manager.workgroup(for: windowID)?.selectedSessionID
+                failures += TerminalWorkgroupOpening.makeSlots(for: restoration, workgroupID: windowID,
+                                                              sessionManager: manager, settingsManager: settings,
+                                                              made: made)
+                if let shownBefore { manager.selectSession(shownBefore, inWorkgroup: windowID) }
+                notOpened(failures)
+                return
+            }
+            #endif
+            launching[windowID, default: []].formUnion(opening)
+            failures += await TerminalWorkgroupOpening.launch(restoration, into: windowID, sessionManager: manager,
+                                                              settingsManager: settings, asksAboutHostKeys: false,
+                                                              selects: false, made: made).failures
+            for session in opening { launching[windowID]?.remove(session) }
+            if launching[windowID]?.isEmpty == true { launching[windowID] = nil }
+            notOpened(failures)
+        }
+        #endif
+    }
+
+    /// Keeps sessions' windows on their machine; true when it took them all.
+    private func keep(_ keeps: [TerminalTmux.WindowKeep], on machine: UUID?, _ capability: GlassTerminalCapability) async -> Bool {
+        guard let machine else {
+            #if os(macOS)
+            let server = MacLocalTmux.server
+            guard let tmux = server.executablePath() else { return false }
+            return await Task.detached(priority: .utility) { server.keepWindows(keeps, tmux) }.value
+            #else
+            return false
+            #endif
+        }
+        let manager = capability.runtime.sessionManager
+        guard let command = TerminalTmux.windowCommand(keeps),
+              let terminal = manager.sessions.first(where: { $0.server.id == machine && $0.purpose == .terminal && $0.state == .connected })
+        else { return false }
+        let output = try? await terminal.runTmuxCommand(command)
+        return output?.contains(TerminalTmux.windowKeptMarker) == true
     }
 
     /// What one machine's listing says to the terminals here on it: each one's driver, and the workers to bring, by
@@ -115,8 +403,13 @@ final class TerminalWorkerFollower {
                     if let name = tab.localTmuxSession(for: paneID) {
                         return Held(machine: nil, name: name, created: nil, window: window.windowID, setDriver: setDriver)
                     }
-                    guard let terminal = tab.sessionsByPaneID[paneID], let name = terminal.tmuxSessionName else { return nil }
-                    return Held(machine: terminal.server.id, name: name, created: terminal.tmuxSessionCreated,
+                    // One not started yet as its intent says: a tab following brought in behind is held already.
+                    let terminal = tab.sessionsByPaneID[paneID]
+                    let intent = tab.state.root?.pane(id: paneID)?.intent
+                    guard intent?.withoutTmux != true, let machine = terminal?.server.id ?? intent?.serverID,
+                          let name = terminal?.tmuxSessionName ?? intent?.sshTmuxSession else { return nil }
+                    return Held(machine: machine, name: name,
+                                created: terminal?.tmuxSessionCreated ?? intent?.sshTmuxSessionCreated,
                                 window: window.windowID, setDriver: setDriver)
                 }
             }
@@ -175,6 +468,33 @@ extension TerminalSession {
         }
     }
 }
+
+#if os(macOS)
+extension MacWorkspaceController {
+    /// This tab's panes in tmux, in its order, each as following knows it (`TerminalWindowFollowing`): a local pane's
+    /// session on this Mac, an SSH pane's on its machine; one not started yet as its intent says, so a pane still
+    /// connecting isn't taken as closed.
+    var followedTabs: [(tab: TerminalWindowFollowing.Tab, paneID: UUID)] {
+        guard let root = state.root else { return [] }
+        return root.paneIDs.compactMap { paneID in
+            guard let pane = root.pane(id: paneID), !pane.intent.withoutTmux else { return nil }
+            switch pane.intent.kind {
+            case .local:
+                guard let name = localTmuxSession(for: paneID) else { return nil }
+                return (TerminalWindowFollowing.Tab(TerminalFollowedSession(machine: nil, name: name),
+                                                    created: pane.intent.localTmuxSessionCreated), paneID)
+            case .ssh:
+                let terminal = sessionsByPaneID[paneID]
+                guard let machine = terminal?.server.id ?? pane.intent.serverID,
+                      let name = terminal?.tmuxSessionName ?? pane.intent.sshTmuxSession else { return nil }
+                return (TerminalWindowFollowing.Tab(TerminalFollowedSession(machine: machine, name: name),
+                                                    created: terminal?.tmuxSessionCreated ?? pane.intent.sshTmuxSessionCreated),
+                        paneID)
+            }
+        }
+    }
+}
+#endif
 
 extension GlassTerminalRuntime {
     /// Screenshots only (`--demo-open agent-tree`): the newest window's first three terminals as a driver and two of

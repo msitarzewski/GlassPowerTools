@@ -54,6 +54,15 @@ public enum DesktopCoordinates {
         return .init(x: origin.x + min(desktop.width - 1, Int(result.x)),
                      y: origin.y + min(desktop.height - 1, Int(result.y)))
     }
+
+    /// The size a desktop is drawn at in `area`: as large as fits at its own proportions, as the renderer draws it and
+    /// `map` reads it. All of `area` when there is nothing to fit.
+    public static func fittedSize(of desktop: DesktopSize, in area: CGSize) -> CGSize {
+        guard area.width.isFinite, area.height.isFinite, area.width > 0, area.height > 0,
+              desktop.width > 0, desktop.height > 0 else { return area }
+        let scale = min(area.width / Double(desktop.width), area.height / Double(desktop.height))
+        return CGSize(width: Double(desktop.width) * scale, height: Double(desktop.height) * scale)
+    }
 }
 
 /// How a touch screen drives the remote pointer.

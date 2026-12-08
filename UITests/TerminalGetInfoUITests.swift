@@ -2,7 +2,8 @@
 import XCTest
 
 /// Get Info from a terminal's menu on iPhone (the owner, 2026-11-19: "a right click > Get Info... on the tabs so
-/// finding its tmux name is easier"): the name menu offers it, and the sheet says the terminal's session and machine.
+/// finding its tmux name is easier"): its row in the tab list offers it when held, and the sheet says the terminal's
+/// session and machine. Since 2026-12-05 the name opens the tab list, which a choice there closes.
 @MainActor
 final class TerminalGetInfoUITests: XCTestCase {
     private func shoot(_ app: XCUIApplication, _ name: String) {
@@ -21,8 +22,11 @@ final class TerminalGetInfoUITests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 30), "the demo terminal did not open")
         sleep(2)
         menu.tap()
+        let row = app.buttons["terminal-tab-list-row-0"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the name opens the tab list")
+        row.press(forDuration: 1.2)
         let getInfo = app.buttons["Get Info…"].firstMatch
-        XCTAssertTrue(getInfo.waitForExistence(timeout: 10), "the name menu offers Get Info")
+        XCTAssertTrue(getInfo.waitForExistence(timeout: 10), "a tab's row, held, offers Get Info")
         shoot(app, "01-name-menu")
         getInfo.tap()
         let done = app.buttons["terminal-info-done"].firstMatch

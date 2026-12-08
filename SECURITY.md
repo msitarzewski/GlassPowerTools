@@ -26,10 +26,15 @@ this repository's `PATCHES.md` files record what is changed locally.
   credentials and host-key pins sync through iCloud Keychain. Favorites, workgroups, projects,
   terminal settings, and each device's name with how many connections it made per day to each
   machine and how many minutes it was in use there (no times of day), sync through iCloud's
-  key-value store. Keys created in the **Secure
+  key-value store. While **Same Windows on Every Device** is on, the open terminal windows (their names,
+  their tabs' names, machines and tmux sessions, and the device they are open on, never what is in
+  them) sync through the private CloudKit database too. Keys created in the **Secure
   Enclave** never leave the device they were made on and are never offered to another device.
 - **Nothing is sent anywhere else.** The app connects to the servers you add, to iCloud for sync,
-  and, only if you connect a Tailscale account for device discovery, to Tailscale's API. A link a
+  and, only if you connect a Tailscale account for device discovery, to Tailscale's API. Adding a
+  remote desktop, it reads the greeting on the typed address's Screen Sharing port (5900) once you stop
+  typing, to tell a Mac, and does the same when a desktop saved as Remote Desktop is refused; it sends
+  nothing there, so no sign-in starts. A link a
   terminal prints is opened only after you confirm it; a link to a 3D model is then downloaded from
   that address (http or https, at most 512 MB) and kept only if its bytes are a model's. On the Mac,
   Pull, Push, Fetch and Clone in the editor run the Mac's own git, which reaches the repository's
@@ -62,11 +67,29 @@ this repository's `PATCHES.md` files record what is changed locally.
   or press a key such as Control-O that runs the line. Text of more than one line, or longer than
   4,096 bytes, is shown for review before it is sent.
 
+## Scripts and agents on the Mac
+
+- **AppleScript.** The Mac app takes Terminal's AppleScript words, so an app you allow in System
+  Settings ▸ **Privacy & Security** ▸ **Automation** can type into every terminal tab, this Mac's and
+  those connected to other machines, and read them. macOS asks the first time each app sends a script.
+  Each `do script` that types is logged with the sending app's name, how much it typed and into which
+  tab, never the text. A script can't close a tab whose closing would stop what runs in it.
+- **Scripts run in a tab.** A program in a terminal tab counts as Glass Power Tools to macOS. The app
+  carries the hardened runtime's Apple Events entitlement so that such a program can ask to control an
+  app, which macOS then asks you about, naming Glass Power Tools. The app sends no Apple events of its
+  own.
+- **Agent tabs** (beta) let a coding agent in a tab you allow (**Allow Coordination**) open, read,
+  type into, wait for and close other tabs. Outside an allowed tab, glass refuses. **Add**, in
+  **Settings** ▸ **Connections** ▸ **Agents**, writes glass's tools into that agent's own settings with
+  the agent's own `mcp add`; nothing is added to an agent until you choose **Add** there or on a tab's
+  notice, and **Remove** takes it out. glass tells the agent that a worker tab's permission prompts and
+  questions are yours to answer, never its own; that is an instruction to the agent, not a lock.
+
 ## The Mac app is not sandboxed
 
 A terminal has to start your shell and reach your files, tools and SSH agent, which App Sandbox
 does not allow. The Mac app therefore runs outside the sandbox, with the hardened runtime and no
-runtime exceptions. It is to be distributed outside the Mac App Store, signed with a Developer ID
+runtime exceptions; its one resource-access entitlement is Apple Events, above. It is to be distributed outside the Mac App Store, signed with a Developer ID
 and notarized by Apple. Its widget extension runs sandboxed: it reads only the summary the app writes
 for the widgets (machine names, service kinds, times and counts) from an App Group of its own. The
 Finder's toolbar button, its Quick Action and Share ▸ Send to a Machine are sandboxed extensions

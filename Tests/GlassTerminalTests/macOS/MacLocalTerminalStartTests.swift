@@ -339,8 +339,9 @@ struct MacLocalTerminalStartTests {
         let plain = MacLocalTerminalConfiguration.resolve(shell: "/bin/sh", directory: folder)
         #expect(plain.currentDirectory.map { Array($0.utf8) } == Array(folder.utf8))
         #expect(plain.fallbackDirectory == FileManager.default.homeDirectoryForCurrentUser.path)
+        // A Mac's environment with neither agent's switch, as the one a test runs in may be a Glass tab's.
         let tmux = MacLocalTerminalConfiguration.resolve(shell: nil, directory: folder, tmuxSession: "glass-3",
-                                                         tmux: "/opt/homebrew/bin/tmux")
+                                                         tmux: "/opt/homebrew/bin/tmux", environment: MacLocalTmuxTests.mac)
         let agent = MacLocalTmux.takesSessionEnvironment("/opt/homebrew/bin/tmux") ? ["-e", "PI_PROGRAM_STATUS=1", "-e", "AGY_CLI_OSC7501=on"] : []
         #expect(tmux.arguments == ["-u", "-T", "sync,RGB", "new-session", "-A", "-s", "glass-3", "-c", folder] + agent)
         #expect(tmux.fallbackDirectory == FileManager.default.homeDirectoryForCurrentUser.path)

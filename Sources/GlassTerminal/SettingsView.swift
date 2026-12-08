@@ -485,6 +485,9 @@ struct TerminalSettingsView: View {
             }
             #endif
 
+            #if os(iOS)
+            TerminalOnScreenKeyboardSection()
+            #endif
             #if os(visionOS)
             TerminalOnScreenKeyboardSection()
             // Focus Mode's surroundings (2026-10-26), for every window; This Window for one.
@@ -1833,9 +1836,10 @@ private struct TrustedHostKeysSection: View {
     }
 }
 
-#if os(visionOS)
+#if os(visionOS) || os(iOS)
 /// When the system keyboard comes up for a terminal or a remote desktop (the owner, 2026-11-05: "can we hide this
-/// keyboard until i reques it?", as a setting): Automatic, or Only When Asked, from Keys ▸ Show Keyboard.
+/// keyboard until i reques it?", as a setting): Automatic, or Only When Asked, from Keys ▸ Show Keyboard. On iPhone and
+/// iPad too (2026-12-01: "no on screen keyboard unless I ask for it"), for terminals.
 private struct TerminalOnScreenKeyboardSection: View {
     @Bindable private var keyboard = GlassSystemKeyboard.shared
 
@@ -1850,9 +1854,15 @@ private struct TerminalOnScreenKeyboardSection: View {
         } header: {
             Text("On-Screen Keyboard")
         } footer: {
+            #if os(visionOS)
             Text("Automatic: the keyboard comes up when you pinch a terminal or a remote desktop, unless a keyboard is connected. Only When Asked: it comes up only from Keys > Show Keyboard in a terminal, and Keys > Hide Keyboard puts it away; in a remote desktop, Keys > Type Text…. Kept on this Vision Pro.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            #else
+            Text("Automatic: the on-screen keyboard comes up when you tap a terminal, unless a keyboard is connected; when a keyboard goes to sleep or is turned off, it stays down until you tap. Only When Asked: it comes up only from Show Keyboard, at the left of the bar at the bottom of the screen or in Keys, and Hide Keyboard in Keys puts it away. Kept on this device.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            #endif
         }
     }
 }

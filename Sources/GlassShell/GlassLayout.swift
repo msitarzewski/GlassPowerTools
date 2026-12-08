@@ -36,15 +36,25 @@ public struct GlassLayoutWindow: Codable, Equatable, Hashable, Sendable, Identif
     /// The device it was published from, by its writer id, and what that device is called.
     public var device: String
     public var deviceName: String
+    /// What kind of device that is (`GlassDeviceKind`), for the icon Active draws (2026-12-02). Nil from an earlier build,
+    /// whose records an older build reading this one also leaves without it; a kind it doesn't know is guessed again from
+    /// the name.
+    public var deviceKind: String?
+    /// The window it is on every device, as its tabs' machines keep it (D113 phase 2, 2026-12-02): one window open on
+    /// several devices is listed once in Active. Nil where it is no window kept yet, and from an earlier build.
+    public var sharedID: UUID?
     public var updatedAt: Date
     public var deletedAt: Date?
 
-    public init(id: UUID, name: String, device: String, deviceName: String, updatedAt: Date, deletedAt: Date? = nil) {
+    public init(id: UUID, name: String, device: String, deviceName: String, deviceKind: String? = nil,
+                sharedID: UUID? = nil, updatedAt: Date, deletedAt: Date? = nil) {
         self.schemaVersion = Self.currentSchemaVersion
         self.id = id
         self.name = name
         self.device = device
         self.deviceName = deviceName
+        self.deviceKind = deviceKind
+        self.sharedID = sharedID
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
     }
@@ -189,6 +199,28 @@ public struct GlassLayout: Equatable, Sendable {
                 return seen.insert("\(endpoint.rawValue.uuidString)|\(session)|\(tab.tmuxCreated ?? 0)").inserted
             }
     }
+
+    /// Every other device's open windows with their open tabs, in `openWindows`' order; one with no tab left isn't
+    /// listed. What a window here showing the same terminals is called there (`GlassLayoutWindowElsewhere`).
+    public func openWindows(elsewhereThan device: String) -> [GlassLayoutWindowElsewhere] {
+        openWindows.filter { $0.device != device }.compactMap { window in
+            let tabs = openTabs(in: window.id)
+            return tabs.isEmpty ? nil : GlassLayoutWindowElsewhere(window: window, tabs: tabs)
+        }
+    }
+}
+
+/// A window open on another device, with its open tabs as that device published them. Off the Mac, a window here
+/// named after its machine whose terminals are all in one of these goes by its name (the owner, 2026-12-01, of the
+/// iPhone's Active: "windows with multiple tabs show as 'Terminal on [his Mac]' not the name assigned to them on Mac").
+public struct GlassLayoutWindowElsewhere: Equatable, Sendable {
+    public let window: GlassLayoutWindow
+    public let tabs: [GlassLayoutTab]
+
+    public init(window: GlassLayoutWindow, tabs: [GlassLayoutTab]) {
+        self.window = window
+        self.tabs = tabs
+    }
 }
 
 /// Which of two versions of one record stands.
@@ -225,11 +257,18 @@ public struct GlassLayoutSnapshot: Equatable, Sendable {
         public let id: UUID
         public var name: String
         public var tabs: [Tab]
+        /// The open session that stands for the whole window here, where one does (a set on iPhone, iPad or Vision
+        /// Pro, `GlassOpenSession.id`): what Active's group for it switches to, ends and gathers. Never published.
+        public var openSessionID: String?
+        /// The window it is on every device, as its tabs' machines keep it (`GlassLayoutWindow.sharedID`).
+        public var sharedID: UUID?
 
-        public init(id: UUID, name: String, tabs: [Tab]) {
+        public init(id: UUID, name: String, tabs: [Tab], openSessionID: String? = nil, sharedID: UUID? = nil) {
             self.id = id
             self.name = name
             self.tabs = tabs
+            self.openSessionID = openSessionID
+            self.sharedID = sharedID
         }
     }
 
@@ -242,9 +281,12 @@ public struct GlassLayoutSnapshot: Equatable, Sendable {
         /// Not kept in tmux: it lives on this device alone.
         public var isShellHere: Bool
         public var splitGroup: UUID?
+        /// The open session that shows this tab here, where one does (`GlassOpenSession.id`, a set's tab or a Mac's
+        /// terminal): its row in Active's group for the window. Never published.
+        public var openSessionID: String?
 
         public init(id: UUID, title: String, endpointID: EndpointID?, tmuxSession: String?, tmuxCreated: Int?,
-                    isShellHere: Bool, splitGroup: UUID? = nil) {
+                    isShellHere: Bool, splitGroup: UUID? = nil, openSessionID: String? = nil) {
             self.id = id
             self.title = title
             self.endpointID = endpointID
@@ -252,6 +294,7 @@ public struct GlassLayoutSnapshot: Equatable, Sendable {
             self.tmuxCreated = tmuxCreated
             self.isShellHere = isShellHere
             self.splitGroup = splitGroup
+            self.openSessionID = openSessionID
         }
     }
 
@@ -283,8 +326,10 @@ public enum GlassLayoutPublishing {
     ///   - account: the layout as last read, with this device's own saves taken in.
     ///   - published: the windows and tabs this device published as open before (kept across launches), so one gone
     ///     since is closed in the layout — never one another device published.
+    ///   - deviceKind: this device's kind (`GlassDeviceKind`), published with each window; a window published before
+    ///     without it is published again.
     public static func outcome(snapshot: GlassLayoutSnapshot, account: GlassLayout, published: Set<UUID>,
-                               device: String, deviceName: String, now: Date) -> Outcome {
+                               device: String, deviceName: String, deviceKind: String? = nil, now: Date) -> Outcome {
         var items: [GlassLayoutItem] = []
         var open = Set<UUID>()
         var nextDue: Date?
@@ -292,9 +337,11 @@ public enum GlassLayoutPublishing {
         for window in snapshot.windows {
             open.insert(window.id)
             let held = account.windows[window.id]
-            if held == nil || held?.deletedAt != nil || held?.name != window.name {
+            if held == nil || held?.deletedAt != nil || held?.name != window.name || held?.deviceKind != deviceKind
+                || held?.sharedID != window.sharedID {
                 items.append(.window(GlassLayoutWindow(id: window.id, name: window.name, device: device,
-                                                       deviceName: deviceName, updatedAt: now)))
+                                                       deviceName: deviceName, deviceKind: deviceKind,
+                                                       sharedID: window.sharedID, updatedAt: now)))
             }
             for (index, tab) in window.tabs.enumerated() {
                 open.insert(tab.id)

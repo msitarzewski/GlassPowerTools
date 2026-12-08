@@ -203,7 +203,8 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
                 "agent": ["type": "string",
                           "description": "The agent to start, by its command: claude, codex, agy, opencode, pi…"],
                 "command": ["type": "array", "items": ["type": "string"],
-                            "description": "A command to run instead, word by word, the program first."] as [String: Any],
+                            "description": "A command to run instead, word by word, the program first. A single "
+                                + "word with spaces in it that names no program is typed as a command line."] as [String: Any],
                 "cwd": ["type": "string", "description": "The folder to start in. Default: this tab's folder."],
                 "name": ["type": "string", "description": "A name for the tab."],
              ], required: [], readOnly: false, destructive: false),
@@ -273,6 +274,21 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
         let words: String
     }
 
+    /// `word`, the only word an agent gave as `open_tab`'s command, when it is a whole command line ("sleep 300",
+    /// "npm run dev"), as models often write one, rather than a program: it has a space in it and names no program
+    /// file (an absolute or ~ path; a relative one can't be checked here, where this process may run in Codex's
+    /// service, far from the tab). nil when it is a program's name or path, which stays one word.
+    static func commandLine(_ word: String, isProgram: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) })
+        -> String? {
+        let trimmed = word.trimmingCharacters(in: .whitespaces)
+        guard trimmed.contains(where: \.isWhitespace) else { return nil }
+        if trimmed.hasPrefix("/") || trimmed.hasPrefix("~"),
+           isProgram(trimmed.hasPrefix("~") ? (trimmed as NSString).expandingTildeInPath : trimmed) {
+            return nil
+        }
+        return trimmed
+    }
+
     /// A tool's arguments as the app's request: the verb, its words checked as the command checks its options, and
     /// who asks: this process (the app sees it), the tab's pane for OpenCode, Codex's thread from the call itself.
     static func call(_ name: String, arguments: [String: Any], meta: [String: Any]?, environment: [String: String],
@@ -292,8 +308,22 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
             var request = AgentTabs.Request(verb: .open)
             request.agent = try text("agent")
             if let command = arguments["command"] {
-                guard let words = command as? [String] else { throw ToolError(words: "open_tab: command is a list of words") }
-                request.command = words.isEmpty ? nil : words
+                let words: [String]
+                if let list = command as? [String] {
+                    words = list
+                } else if let one = command as? String {
+                    words = [one]
+                } else {
+                    throw ToolError(words: "open_tab: command is a list of words")
+                }
+                if words.count == 1, let line = Self.commandLine(words[0]) {
+                    guard !line.contains(where: \.isNewline) else {
+                        throw ToolError(words: "open_tab: command is one line; for several, open the tab and send_to_tab them")
+                    }
+                    request.line = line
+                } else {
+                    request.command = words.isEmpty ? nil : words
+                }
             }
             // A relative folder is the app's to take from the tab's own: this process may run anywhere (Codex's
             // service, say), so where it runs says nothing of where the agent is.

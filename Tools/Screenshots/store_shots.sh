@@ -7,7 +7,7 @@
 #     Tools/Screenshots/store_shots.sh [iphone] [ipad] [vision]        (default: all three)
 #
 # Build those apps first (the demo mode is DEBUG-only), as capture.sh does. Simulators boot headless; nothing
-# opens on this Mac's screen. The look is the website's (device_shots.sh): Vision Pro windows at Opacity 78%,
+# opens on this Mac's screen. The look is the website's (device_shots.sh): Vision Pro windows at Opacity 86%,
 # Glass 50%, Medium, Connections closed where one service is shown, terminals running a btop-style monitor,
 # made-up machines on 192.0.2.x. Unlike the website's, these are whole screens, not cut-outs: the store shows
 # them as they are, without an alpha channel, which App Store Connect refuses. A set is replaced whole, and a
@@ -17,7 +17,7 @@ cd "$(dirname "$0")/../.."
 : "${IOS_APP:?set IOS_APP to a Debug iOS simulator build}"
 : "${VISION_APP:?set VISION_APP to a Debug visionOS simulator build}"
 OUT=build/appstore/screenshots
-GLASS="--demo-glass 0.78,0.5,thin"
+GLASS="--demo-glass 0.86,0.5,thin"
 ALONE="$GLASS --demo-close-connections"
 
 # Each set's pictures, in the order the store shows them: surface, seconds to settle, demo arguments. Left

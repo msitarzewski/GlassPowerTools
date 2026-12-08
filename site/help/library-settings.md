@@ -86,6 +86,8 @@ Under **Library**, **Show service availability** (off by default) puts a dot bes
 
 **On your other devices** shows the **Host library** sync status and explains which secrets travel with you. See [Check the sync status](library-sync.md#check-the-sync-status).
 
+**Same Windows on Every Device**, on by default, shares your terminal windows with your other devices: this device's windows and their tabs are listed in **Active** on your other devices, and theirs in **Active** here, and a window open on several of your devices stays the same window on each (see [Windows follow each other](library-connect.md#windows-follow-each-other)). What is shared is each window's name, its tabs' names, machines and tmux sessions, and the name and kind of the device it's open on, through your private iCloud database, never what's in them; each window is also kept with its tabs' tmux sessions, on the machine they run on. While it's on, **Windows** below it says how the windows last synced, in the same words as **Host library**. Turn it off, on this device only, and its windows leave **Active** on your other devices, theirs leave **Active** here, and its windows no longer follow the others. See [What syncs and what stays](library-sync.md#what-syncs-and-what-stays).
+
 **Show Machines in Search**, off by default, puts your machines' and Workgroups' names in Spotlight and Siri on this device, to open them from there. Names only: addresses and credentials are never indexed. See [Find your machines in Spotlight](library-siri-and-system.md#find-your-machines-in-spotlight).
 
 ## About

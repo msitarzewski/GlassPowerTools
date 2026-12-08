@@ -39,6 +39,10 @@ If the desktop cannot be opened, the window shows **Unable to Connect**. If an o
 
 A problem that does not end the session, such as a key the server cannot accept, appears in a strip below the desktop. Choose **Dismiss** (the x) to hide it.
 
+### A Mac saved as Remote Desktop
+
+A Mac doesn't serve Remote Desktop. When a desktop saved as Remote Desktop is refused, the app asks the machine whether it shares its screen instead. If it does, the window says so in place of **Unable to Connect**: **This Mac Uses Screen Sharing** for a Mac, or **Remote Desktop Isn't On** for another computer that answers VNC. Choose **Use Screen Sharing**: the desktop is saved as Screen Sharing, with the same account and password, and connects again. A Mac then signs you in with your Mac account, as Apple's Screen Sharing does, so its **VNC viewers may control screen with password** setting can stay off. If the account isn't the Mac's, the window asks for one. To switch back, edit the desktop and choose its protocol.
+
 If a certificate needs checking first, you see **Verify Remote Computer** instead. See [Sign in and trust a remote computer](desktop-sign-in-and-trust.md).
 
 ## Give a desktop window its own settings

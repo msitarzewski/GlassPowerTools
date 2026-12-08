@@ -626,8 +626,9 @@ class SessionManager {
         workgroups.first { $0.sessionIDs.contains(sessionID) }?.windowSettings ?? GlassWindowOverrides()
     }
 
+    /// - Parameter selects: shows it; following another device adds a terminal without changing the one shown.
     @discardableResult
-    func appendSession(_ session: TerminalSession, toWorkgroup workgroupID: UUID) -> Bool {
+    func appendSession(_ session: TerminalSession, toWorkgroup workgroupID: UUID, selects: Bool = true) -> Bool {
         guard sessions.contains(where: { $0.id == session.id }),
               session.purpose == .terminal,
               workgroups.allSatisfy({ !$0.sessionIDs.contains(session.id) }),
@@ -637,7 +638,7 @@ class SessionManager {
         }
         var updated = workgroups[index]
         updated.sessionIDs.append(session.id)
-        updated.selectedSessionID = session.id
+        if selects || updated.selectedSessionID == nil { updated.selectedSessionID = session.id }
         workgroups[index] = updated
         return true
     }

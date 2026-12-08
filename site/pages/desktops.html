@@ -6,12 +6,12 @@ description: RDP and VNC desktops that follow your window's size and adapt to th
 
 <section class="hero">
   <h1>Remote desktops</h1>
-  <p class="lede">RDP for Windows and Linux, tested against Windows 11, GNOME Remote Desktop and xrdp, and VNC, including a Mac's Screen Sharing, signed in with a Mac account and encrypted. Each desktop opens in its own window, or on iPhone, its own screen.</p>
+  <p class="lede">RDP for Windows and Linux, tested against Windows 11, GNOME Remote Desktop and xrdp, and VNC, including a Mac's Screen Sharing, signed in with a Mac account and encrypted. A Mac is recognised as you add it and set up as Screen Sharing. Each desktop opens in its own window, or on iPhone, its own screen.</p>
   <div class="cta">
     <a class="button primary" href="help/desktop-add-service.html">Add a remote desktop</a>
     <a class="button" href="index.html">Back to the overview</a>
   </div>
-  <p class="status-note">In the Mac's release, 0.4.665; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>). RDP has been tested against Windows 11 with Network Level Authentication (most recently 2026-10-13) and against two Linux RDP servers, GNOME Remote Desktop and xrdp. Other Windows and Windows Server versions have not been tried, and that Windows 11 host did not offer resizing to the window.</p>
+  <p class="status-note">In the Mac's release, 0.4.698; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>). RDP has been tested against Windows 11 with Network Level Authentication (most recently 2026-10-13) and against two Linux RDP servers, GNOME Remote Desktop and xrdp. Other Windows and Windows Server versions have not been tried, and that Windows 11 host did not offer resizing to the window.</p>
 </section>
 
 <figure class="window-shot">
@@ -31,6 +31,18 @@ description: RDP and VNC desktops that follow your window's size and adapt to th
     <div class="card">
       <h3>The resolution follows the window</h3>
       <p>Resize the window, and the app asks the remote computer to match it, when the server offers display control. Otherwise the image scales to fit.</p>
+    </div>
+    <div class="card">
+      <h3>A window for each display</h3>
+      <p>A computer with several displays opens one window per display, as if you had a monitor for each: on Vision Pro by default, and on Mac and iPad when you ask. Over Screen Sharing, a display whose window is closed or out of sight costs nothing on the network.</p>
+    </div>
+    <div class="card">
+      <h3>High Performance from a Mac</h3>
+      <p>Experimental: the fast mode of Apple's own Screen Sharing. The Mac draws a virtual display the size of your window, at your screen's density, and sends it as video with its sound.</p>
+    </div>
+    <div class="card">
+      <h3>A Mac is a Mac</h3>
+      <p>Adding a desktop, the app asks the address whether it is a Mac sharing its screen, and if so sets it up as Screen Sharing, signed in with your Mac account. A Mac saved as Remote Desktop offers Use Screen Sharing instead of failing.</p>
     </div>
     <div class="card">
       <h3>Sharp text</h3>
@@ -61,18 +73,18 @@ description: RDP and VNC desktops that follow your window's size and adapt to th
 
 <section class="band">
   <h2>On each device</h2>
-  <p class="intro">Written from the app's code. On 2026-11-14 the Mac, the iPhone and the Vision Pro ran 0.4.619.</p>
+  <p class="intro">Written from the app's code. On 2026-12-08 the Mac, the iPhone Duo and the Vision Pro ran 0.4.698.</p>
   <div class="two">
     <div>
       <h3>Vision Pro</h3>
-      <p>A desktop is a window you place, resize and see through. Look and pinch to click. A connected keyboard, trackpad or mouse works too. A Keys menu and an arrow pad send the keys a headset has no keyboard for. Opacity and glass change how the window sits in the room. Shrink to Orb folds the window into a small glass orb showing the remote screen, still connected, until you pinch it back.</p>
+      <p>A desktop is a window you place, resize and see through. Look and pinch to click. On a Mac, pinch and drag to scroll, the content following your hand; pinch and hold, then drag, to select or move a window; turn your palm toward you and pinch to right-click. A connected keyboard, trackpad or mouse works too. A Keys menu and an arrow pad send the keys a headset has no keyboard for. Opacity and glass change how the window sits in the room. Shrink to Orb folds the window into a small glass orb showing the remote screen, still connected, until you pinch it back.</p>
       <p>Background removal can make black, a chosen color, or the remote wallpaper transparent, so a remote window floats over your space.</p>
     </div>
     <div>
       <h3>Mac</h3>
       <p>Mouse or trackpad, with left, right and middle buttons, back and forward, and scrolling. Type Text, in the Keys menu, sends text you type to the remote computer. Opacity and glass let the desktop window show what is behind it, as on Vision Pro. A VNC desktop can also open in the Mac's own Screen Sharing app.</p>
       <h3>iPad and iPhone</h3>
-      <p>Choose Trackpad or Direct Touch for the pointer. Pinch to zoom the image. A Keys menu and an arrow pad, in the bar at the bottom or, while the on-screen keyboard is up, in the bar above it, send Escape, Tab, arrows, F1–F12, and Control, Option, Command or Shift with the next key. Control–Alt–Delete is in the Clipboard menu.</p>
+      <p>Choose Trackpad or Direct Touch for the pointer. Pinch to zoom the image. With a hardware keyboard, the desktop fills the screen, its bars floating over it and fading while you work. An iPhone Duo stood like a laptop puts the remote screen on the top half and a keyboard and trackpad on the bottom. A Keys menu and an arrow pad, in the bar at the bottom or, while the on-screen keyboard is up, in the bar above it, send Escape, Tab, arrows, F1–F12, and Control, Option, Command or Shift with the next key. Control–Alt–Delete is in the Clipboard menu.</p>
     </div>
   </div>
 </section>
@@ -86,7 +98,7 @@ description: RDP and VNC desktops that follow your window's size and adapt to th
     <li>The older RDP security layer without TLS.</li>
     <li>RemoteApp, single remote programs.</li>
     <li>Drive, printer, smart-card and USB redirection. Microphone and camera.</li>
-    <li>More than one remote monitor over RDP. UDP transport; connections use TCP.</li>
+    <li>More than one remote monitor over RDP, and RDP's UDP transport: RDP connections use TCP.</li>
     <li>Files through the clipboard. Over VNC, only text: any text with a Mac signed in with a Mac account, none with a Mac reached otherwise, Latin-1 characters with other servers.</li>
     <li>On Vision Pro and Mac, desktop windows are not restored when you reopen the app.</li>
   </ul>

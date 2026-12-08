@@ -45,6 +45,26 @@ public struct GlassActiveMachine: Identifiable {
     public var notChecked: String? = nil
     /// Terminals there that closed because their sessions had ended, and why, until dismissed (2026-11-19).
     public var closed: GlassClosedTerminals? = nil
+    /// The machine's other names, as the library's search finds it by them: Active's search does too (2026-12-01).
+    public var otherNames: [String] = []
+    /// Every window and set holding sessions here, this device's and the others', each over its sessions
+    /// (`GlassActiveLayout.groups`; the owner, 2026-12-02: "These are sessions (in a group: [window|set])").
+    public var groups: [GlassActiveGroup] = []
+
+    /// What its groups list, by id: listed there, not apart.
+    var grouped: Set<String> { Set(groups.flatMap(\.listed)) }
+
+    /// Open here and in no window or set: a database, a desktop, a file, a terminal no window lists.
+    public var openApart: [GlassOpenSession] {
+        let grouped = grouped
+        return sessions.filter { !grouped.contains($0.id) }
+    }
+
+    /// Running on the machine and in no window or set: detached, or open where nothing shares its windows.
+    public var runningApart: [GlassRunningSession] {
+        let grouped = grouped
+        return running.filter { !grouped.contains($0.id) }
+    }
 }
 
 public extension GlassShellModel {
@@ -56,21 +76,48 @@ public extension GlassShellModel {
     /// Read in a view body: it walks `openSessions()`, which is answered from each capability's
     /// live state, so the sidebar count and the list follow what is actually open.
     func activeMachines() -> [GlassActiveMachine] {
-        var machines = machines(of: registry.openSessions())
+        let open = registry.openSessions()
+        var machines = machines(of: open)
         func machineIndex(owning endpoint: EndpointID) -> Int? {
             guard let owner = host(owningEndpoint: endpoint) else { return nil }
             let key = owner.id.rawValue.uuidString
             if let index = machines.firstIndex(where: { $0.id == key }) { return index }
-            machines.append(GlassActiveMachine(id: key, name: owner.displayName, sessions: []))
+            machines.append(GlassActiveMachine(id: key, name: owner.displayName, sessions: [], otherNames: owner.aliases))
             return machines.count - 1
         }
-        for session in listedRunningSessions {
+        let rows = listedRunningSessions
+        for session in rows {
             guard let index = machineIndex(owning: session.endpointID) else { continue }
             machines[index].running.append(session)
         }
+        // Every window and set holding sessions on each machine, this device's and the others' the machines confirm
+        // (2026-12-02): a group each, with its device's icon, over its sessions.
+        let groups = GlassActiveLayout.groups(
+            here: registry.layoutSnapshot()?.windows ?? [], device: GlassActiveDevice.here(name: deviceName),
+            elsewhere: layoutWindowsElsewhere(), answers: machineAnswers, rows: rows, open: open,
+            running: runningSessions,
+            machine: { endpoint in
+                self.host(owningEndpoint: endpoint).map {
+                    GlassActiveLayout.Machine(key: $0.id.rawValue.uuidString, name: $0.displayName, endpointID: endpoint)
+                }
+            },
+            shellDetail: { self.layoutDetail(of: $0) },
+            namesOnlyByDefault: { self.namesOnlyByDefault($0, endpoints: $1) })
+        for index in machines.indices {
+            machines[index].groups = groups[machines[index].id] ?? []
+        }
+        // A machine with nothing listed but a shell in another device's window, in library order.
+        for host in hosts {
+            let key = host.id.rawValue.uuidString
+            guard let held = groups[key], !machines.contains(where: { $0.id == key }) else { continue }
+            machines.append(GlassActiveMachine(id: key, name: host.displayName, sessions: [], otherNames: host.aliases,
+                                               groups: held))
+        }
         for unchecked in uncheckedMachines {
             guard let index = machineIndex(owning: unchecked.endpointID) else { continue }
-            machines[index].notChecked = unchecked.reason
+            machines[index].notChecked = unchecked.reason + (machineLastAnswered[unchecked.endpointID].map {
+                " " + Self.lastAnsweredSentence($0)
+            } ?? "")
         }
         for closed in closedTerminals {
             guard let index = machineIndex(owning: closed.endpointID) else { continue }
@@ -114,16 +161,19 @@ public extension GlassShellModel {
     /// Sessions grouped by the machine they are on, machines in the order their first session came.
     private func machines(of sessions: [GlassOpenSession]) -> [GlassActiveMachine] {
         var order: [String] = []
-        var grouped: [String: (name: String, sessions: [GlassOpenSession])] = [:]
+        var grouped: [String: (name: String, otherNames: [String], sessions: [GlassOpenSession])] = [:]
         for session in sessions {
             let owner = session.endpointIDs.lazy.compactMap { self.host(owningEndpoint: $0) }.first
                 ?? session.hostID.flatMap { self.host($0) }
             let key = owner?.id.rawValue.uuidString ?? "elsewhere"
             let name = owner?.displayName ?? "Elsewhere"
-            if grouped[key] == nil { order.append(key); grouped[key] = (name, []) }
+            if grouped[key] == nil { order.append(key); grouped[key] = (name, owner?.aliases ?? [], []) }
             grouped[key]?.sessions.append(session)
         }
-        return order.map { GlassActiveMachine(id: $0, name: grouped[$0]!.name, sessions: grouped[$0]!.sessions) }
+        return order.map {
+            GlassActiveMachine(id: $0, name: grouped[$0]!.name, sessions: grouped[$0]!.sessions,
+                               otherNames: grouped[$0]!.otherNames)
+        }
     }
 
     /// Opens a running session here, or takes it over. It leaves the list at once — it is about
@@ -156,10 +206,59 @@ public extension GlassShellModel {
         isCheckingRunningSessions = true
         defer { isCheckingRunningSessions = false }
         let report = await registry.runningReport()
+        #if DEBUG
+        // The demo's sessions came while the machines were being asked: the library's first check began before them,
+        // and its empty answer, from made-up addresses, emptied the Mac's Active picture (2026-12-06).
+        if demoHoldsRunningSessions { return }
+        #endif
         runningSessions = report.sessions
         uncheckedMachines = report.unchecked
+        machineAnswers = report.answered
+        for answer in report.answered { machineLastAnswered[answer.endpointID] = .now }
         noteClosed(report.closed)
         runningSessionsCheckedAt = .now
+    }
+
+    /// "Last answered at 10:42." under a machine that didn't answer this time: today by the time, earlier by the date too.
+    static func lastAnsweredSentence(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let sameDay = calendar.isDate(date, inSameDayAs: now)
+        return "Last answered \(sameDay ? "at" : "on") "
+            + date.formatted(date: sameDay ? .omitted : .abbreviated, time: .shortened) + "."
+    }
+
+    /// Opens another device's window or set here: every session it holds that runs, together in one new window
+    /// (2026-12-02). One running alone opens as it would from its row.
+    @discardableResult
+    internal func open(_ group: GlassActiveGroup) -> GlassOpenTogetherPlan {
+        if group.opens.count == 1, let only = group.opens.first {
+            open(only)
+            return GlassOpenTogetherPlan([only])
+        }
+        return openTogether(group.opens)
+    }
+
+    /// Whether `name` says only the machines `endpoints` are on, and their services' kinds: "alpha", "Terminal on
+    /// alpha", "Terminal", a service's own name where it is one of those, or several machines' names together. A window
+    /// so named goes by its first session's name in Active (the owner, 2026-12-02).
+    func namesOnlyByDefault(_ name: String, endpoints: [EndpointID]) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return true }
+        var defaults: [String] = []
+        for endpoint in endpoints {
+            guard let host = host(owningEndpoint: endpoint) else { continue }
+            defaults.append(host.displayName)
+            for service in host.services where service.endpointID == endpoint {
+                let kind = GlassServicePresentation.displayName(for: service.kind)
+                defaults += [kind, "\(kind) on \(host.displayName)"]
+                if host.namesOnlyByDefault(service) || service.displayName.hasPrefix("\(kind) on ") {
+                    defaults.append(service.displayName)
+                }
+            }
+        }
+        func isDefault(_ part: String) -> Bool {
+            defaults.contains { $0.caseInsensitiveCompare(part) == .orderedSame }
+        }
+        return isDefault(name) || name.components(separatedBy: ", ").allSatisfy(isDefault)
     }
 
     /// How long the machines' answer stands before the library asks again by itself. Each ask
@@ -440,6 +539,19 @@ final class GlassActiveSelection {
                                    message: failures.joined(separator: "\n"))
     }
 
+    /// Only what shows stays chosen (`GlassActiveSearch`, 2026-12-01). A search that hides a chosen row unchooses it, so
+    /// Open and End never reach a session out of sight: "End 4 Sessions" over the one row a search left would end three
+    /// nobody could see.
+    func keep(onlyIn machines: [GlassActiveMachine]) {
+        let shown = Self.choosable(in: machines)
+        if !ids.isSubset(of: shown) { ids.formIntersection(shown) }
+    }
+
+    /// The rows that can be chosen among `machines`: running sessions, and windows open here that gather.
+    static func choosable(in machines: [GlassActiveMachine]) -> Set<String> {
+        Set(machines.flatMap(\.running).map(\.id) + gatherable(in: machines).map(\.id))
+    }
+
     /// Nothing chosen, and out of selection mode.
     func finish() {
         ids = []
@@ -487,7 +599,16 @@ struct GlassActiveConnectionsList: View {
     @State private var collapsed: Set<String> = []
     /// The running sessions chosen to open together or end (W13).
     @State private var selection = GlassActiveSelection()
+    /// What the search field holds (the owner, 2026-12-01: "We also need a search/filter in the active list on all
+    /// devices"). Active's own, not the host list's: the ⚡ should never land on a list narrowed by something typed to
+    /// find a machine.
+    @State private var search = ""
+    /// Machines collapsed while a search is typed; forgotten as it changes.
+    @State private var collapsedWhileSearching: Set<String> = []
     @Environment(\.glassLibraryIsStacked) private var isStacked
+
+    /// The search field's placeholder. Every row is a session; the help page says what else it finds.
+    static let searchPrompt = "Search sessions"
 
     /// The machines to connect to, here where no detail column shows them: a phone, a folded
     /// iPhone Duo, or an iPad window as narrow as one.
@@ -498,11 +619,13 @@ struct GlassActiveConnectionsList: View {
     }
 
     var body: some View {
-        let machines = model.activeMachines()
-        let otherDevices = model.layoutOnOtherDevices()
+        let everything = model.activeMachines()
+        // What the search finds; everything while it is empty. Choosing, opening and ending work on what shows.
+        let finding = GlassActiveSearch(search)
+        let machines = finding.filter(everything)
         let chosen = selection.chosen(in: machines)
         List(selection: offersSelection ? listSelection(machines) : nil) {
-            if machines.isEmpty && otherDevices.isEmpty {
+            if everything.isEmpty {
                 let launcher = launcherInList
                 ContentUnavailableView("Nothing Is Open",
                                        systemImage: "bolt.slash",
@@ -513,13 +636,19 @@ struct GlassActiveConnectionsList: View {
                     .listRowSeparator(.hidden)
                     .selectionDisabled()
                 if let launcher { GlassActiveLauncherSections(model: model, launcher: launcher) }
+            } else if machines.isEmpty {
+                // A search that finds nothing says so, in the system's words, as the host list's does.
+                ContentUnavailableView.search(text: search)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
+                    .accessibilityIdentifier("active-search-empty")
             }
+            // Each machine with what runs there: this device's windows, the other devices' windows as the machine
+            // confirms them, then what is in no window (the owner, 2026-12-02, of the two layouts offered: "I actually
+            // like the second. Machines.").
             ForEach(machines) { machine in
                 machineGroup(machine, chosen: chosen)
-            }
-            // What your other devices have open (the shared layout, 2026-11-22): listed, not yet opened from here.
-            ForEach(otherDevices) { device in
-                GlassActiveOtherDevice(device: device)
             }
         }
         .glassSpatialList()
@@ -535,10 +664,25 @@ struct GlassActiveConnectionsList: View {
         .toolbar {
             ToolbarItem { checkMachinesControl }
         }
+        // The system's search field, where the host list's sits: in the Mac's toolbar, in an iPhone's or iPad's bar.
+        // Active replaces the host list in its column, so the two are never shown together.
+        .searchable(text: $search, prompt: Self.searchPrompt)
         #endif
-        // On the headset the column's header holds what the bar did: Select and Check Machines
+        #if os(iOS)
+        // The bar stays while a search is typed: iOS hides it by default, and with it Select, so what a search found
+        // could not be chosen together on an iPhone (measured in the iOS 27.2 simulator, 2026-12-01).
+        .searchPresentationToolbarBehavior(.avoidHidingContent)
+        #endif
+        // A search that hides a chosen row unchooses it (`keep(onlyIn:)`); so does a row that leaves as the machines
+        // answer while a search is typed.
+        .onChange(of: GlassActiveSelection.choosable(in: machines)) {
+            selection.keep(onlyIn: GlassActiveSearch(search).filter(model.activeMachines()))
+        }
+        .onChange(of: search) { collapsedWhileSearching = [] }
+        // On the headset the column's header holds what the bar did: Select, Check Machines and the search field
         // (W33). The bar's items have no bar to appear in there.
-        .glassSpatialColumn("Active") {
+        .glassSpatialColumn("Active", search: GlassSpatialSearch(text: $search, prompt: Self.searchPrompt,
+                                                                 accessibilityIdentifier: "active-search")) {
             #if os(visionOS)
             selectButton(machines)
             checkMachinesControl
@@ -576,52 +720,56 @@ struct GlassActiveConnectionsList: View {
     private func machineGroup(_ machine: GlassActiveMachine, chosen: [GlassRunningSession]) -> some View {
         // A disclosure per machine, open by default: the point of coming here is to see
         // what is live, not to open folders first. Collapsing is remembered for the sheet.
+        // While a search is typed, what it finds shows: a machine collapsed before is open, and collapsing one then
+        // lasts until the search changes (2026-12-01).
+        let searching = !GlassActiveSearch(search).isEmpty
         DisclosureGroup(isExpanded: Binding(
-            get: { !collapsed.contains(machine.id) },
-            set: { expanded in if expanded { collapsed.remove(machine.id) } else { collapsed.insert(machine.id) } }
-        )) {
-            ForEach(machine.sessions) { session in
-                let gatherable = session.tabGroupID != nil
-                GlassActiveSessionRow(session: session, opensOnTap: !gatherable || opensOnTap) {
-                    // A detached session is still running on its machine: list it there.
-                    // The client takes a moment to leave, so ask once it has.
-                    guard session.closeTitle != "Close" else { return }
-                    try? await Task.sleep(for: .seconds(1))
-                    await model.refreshRunningSessions()
-                }
-                // A window open here is chosen to gather with others into one, where its capability gathers them
-                // (2026-11-15, on the iPhone: "i cant select multiple to add to a set"). Any other: nothing to
-                // open together (W13), and choosing it switches to it.
-                .tag(GlassActiveRowTag(sessionID: session.id))
-                .selectionDisabled(!gatherable)
-                .disabled(!gatherable && selection.isSelecting)
-            }
-            // Each driver followed by its workers, drawn under it as the tab sidebar draws them (agent tabs, the owner,
-            // 2026-11-28: "show the workers under the lead, faded and unselectable … Linked like the tab view").
-            let running = machine.running
-            ForEach(Array(running.enumerated()), id: \.element.id) { index, session in
-                let branch = GlassAgentTreeBranch.of(index, in: running.map { ($0.id, $0.lead) })
-                if session.lead == nil {
-                    GlassRunningSessionRow(session: session,
-                                           opensOnTap: opensOnTap,
-                                           batch: batchActions(for: session, chosen: chosen),
-                                           tabGroups: session.attachment.map { model.registry.tabGroups(for: $0.kind) } ?? [],
-                                           open: { model.open(session, takingOver: $0) },
-                                           openInTabGroup: { model.open(session, inTabGroup: $0) },
-                                           didEnd: { await model.refreshRunningSessions() },
-                                           branch: branch,
-                                           workers: running.filter { $0.lead == session.id }.map(\.title))
-                        .tag(GlassActiveRowTag(sessionID: session.id))
+            get: { !(searching ? collapsedWhileSearching : collapsed).contains(machine.id) },
+            set: { expanded in
+                if searching {
+                    if expanded { collapsedWhileSearching.remove(machine.id) } else { collapsedWhileSearching.insert(machine.id) }
                 } else {
-                    // Not chosen on its own, on any device: a tap opens its driver with it, on it.
-                    GlassRunningSessionRow(session: session,
-                                           opensOnTap: !selection.isSelecting,
-                                           open: { model.open(session, takingOver: $0) },
-                                           didEnd: { await model.refreshRunningSessions() },
-                                           branch: branch)
-                        .selectionDisabled()
-                        .disabled(selection.isSelecting)
+                    if expanded { collapsed.remove(machine.id) } else { collapsed.insert(machine.id) }
                 }
+            }
+        )) {
+            // Open here and in no window or set: a database, a desktop, a file.
+            ForEach(machine.openApart) { session in
+                openRow(session)
+            }
+            // Every window and set holding sessions here, this device's and the others', with its device's icon, over
+            // every session it holds here, a session in two of them under both (the owner, 2026-12-02: "Window and Set
+            // should still be present! These are sessions (in a group: [window|set])"; "Listed in each").
+            ForEach(machine.groups) { group in
+                groupHeader(group)
+                let rows = group.rows
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    switch row {
+                    case .running(let session):
+                        runningRow(session, branch: GlassAgentTreeBranch.of(index, in: rows.map(Self.treeEntry)),
+                                   among: rows.compactMap(\.running), chosen: chosen, inGroup: true)
+                    case .open(let session):
+                        openRow(session, inGroup: true, line: group.lines[session.id])
+                    case .shell(let shell):
+                        GlassActiveShellRow(shell: shell)
+                            .selectionDisabled()
+                    }
+                }
+            }
+            // Running on the machine and in no window or set: detached, or open where nothing shares its windows.
+            let apart = machine.runningApart
+            if !apart.isEmpty, !machine.groups.isEmpty {
+                Text("Not in a Window")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .glassSpatialListRow()
+                    .selectionDisabled()
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("active-not-in-window-\(machine.id)")
+            }
+            ForEach(Array(apart.enumerated()), id: \.element.id) { index, session in
+                runningRow(session, branch: GlassAgentTreeBranch.of(index, in: apart.map { ($0.id, $0.lead) }),
+                           among: apart, chosen: chosen, inGroup: false)
             }
             if let reason = machine.notChecked {
                 Label(reason, systemImage: "info.circle")
@@ -659,6 +807,98 @@ struct GlassActiveConnectionsList: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("active-machine-\(machine.id)")
         }
+    }
+
+    /// Something open here: a window or session of its own, or a tab of a window or set (`inGroup`). Choosing it
+    /// switches to it; a set here is chosen to gather with others where its capability gathers them.
+    @ViewBuilder
+    private func openRow(_ session: GlassOpenSession, inGroup: Bool = false, line: String? = nil) -> some View {
+        let gatherable = !inGroup && session.tabGroupID != nil
+        GlassActiveSessionRow(session: session, opensOnTap: !gatherable || opensOnTap, inGroup: inGroup,
+                              line: line) {
+            // A detached session is still running on its machine: list it there.
+            // The client takes a moment to leave, so ask once it has.
+            guard session.closeTitle != "Close" else { return }
+            try? await Task.sleep(for: .seconds(1))
+            await model.refreshRunningSessions()
+        }
+        // A window open here is chosen to gather with others into one, where its capability gathers them
+        // (2026-11-15, on the iPhone: "i cant select multiple to add to a set"). Any other: nothing to
+        // open together (W13), and choosing it switches to it.
+        .tag(GlassActiveRowTag(sessionID: session.id))
+        .selectionDisabled(!gatherable)
+        .disabled(!gatherable && selection.isSelecting)
+    }
+
+    /// A window or set: its name and its device's icon. Another device's opens its sessions here together; this
+    /// device's switches to it, and a set here is chosen to gather with others, as its row was.
+    @ViewBuilder
+    private func groupHeader(_ group: GlassActiveGroup) -> some View {
+        let gatherable = group.openHere?.tabGroupID != nil
+        let header = GlassActiveGroupRow(
+            group: group, opensOnTap: gatherable ? opensOnTap : !selection.isSelecting,
+            show: group.device.isHere ? showAction(group) : nil,
+            open: {
+                let plan = model.open(group)
+                if let note = plan.note { selection.notice = note }
+            },
+            didClose: {
+                try? await Task.sleep(for: .seconds(1))
+                await model.refreshRunningSessions()
+            })
+        if let here = group.openHere, gatherable {
+            header
+                .tag(GlassActiveRowTag(sessionID: here.id))
+        } else {
+            header
+                .selectionDisabled()
+        }
+    }
+
+    /// Switching to a window or set here: its own entry where it has one (a set), else its first tab's.
+    private func showAction(_ group: GlassActiveGroup) -> (@MainActor () -> Void)? {
+        if let here = group.openHere { return { here.activate() } }
+        switch group.rows.first {
+        case .running(let session): return { model.open(session) }
+        case .open(let session): return { session.activate() }
+        case .shell, nil: return nil
+        }
+    }
+
+    /// A running session's row, with its driver's workers under it as the tab sidebar draws them (agent tabs, the
+    /// owner, 2026-11-28: "show the workers under the lead, faded and unselectable … Linked like the tab view").
+    /// `among`: the rows it is listed with, its workers among them.
+    @ViewBuilder
+    private func runningRow(_ session: GlassRunningSession, branch: GlassAgentTreeBranch, among: [GlassRunningSession],
+                            chosen: [GlassRunningSession], inGroup: Bool) -> some View {
+        if session.lead == nil {
+            GlassRunningSessionRow(session: session,
+                                   inGroup: inGroup,
+                                   opensOnTap: opensOnTap,
+                                   batch: batchActions(for: session, chosen: chosen),
+                                   tabGroups: session.attachment.map { model.registry.tabGroups(for: $0.kind) } ?? [],
+                                   open: { model.open(session, takingOver: $0) },
+                                   openInTabGroup: { model.open(session, inTabGroup: $0) },
+                                   didEnd: { await model.refreshRunningSessions() },
+                                   branch: branch,
+                                   workers: among.filter { $0.lead == session.id }.map(\.title))
+                .tag(GlassActiveRowTag(sessionID: session.id))
+        } else {
+            // Not chosen on its own, on any device: a tap opens its driver with it, on it.
+            GlassRunningSessionRow(session: session,
+                                   inGroup: inGroup,
+                                   opensOnTap: !selection.isSelecting,
+                                   open: { model.open(session, takingOver: $0) },
+                                   didEnd: { await model.refreshRunningSessions() },
+                                   branch: branch)
+                .selectionDisabled()
+                .disabled(selection.isSelecting)
+        }
+    }
+
+    /// A group's row in its tree of agents: a running session by its id and its driver's; anything else alone.
+    private static func treeEntry(_ row: GlassActiveGroup.Row) -> (id: String, driver: String?) {
+        row.running.map { ($0.id, $0.lead) } ?? (row.id, nil)
     }
 
     // MARK: Choosing several (W13)
@@ -878,6 +1118,8 @@ struct GlassActiveBatchActions {
 /// on the machine.
 struct GlassRunningSessionRow: View {
     let session: GlassRunningSession
+    /// Listed in a window or set (2026-12-02): set in under it, its line saying nothing of where it is open.
+    var inGroup = false
     /// False where the list's selection takes the tap (W13): on a Mac, and in selection mode.
     var opensOnTap = true
     /// The chosen rows' actions, when this row is one of several chosen (W13).
@@ -918,8 +1160,10 @@ struct GlassRunningSessionRow: View {
                 .glassAgentTreeMark()
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title)
-                Text(session.subtitle ?? (session.isAttachedElsewhere ? "Open elsewhere" : "Running on the machine"))
-                    .font(.caption).foregroundStyle(.secondary)
+                if let line = session.line(inGroup: inGroup) {
+                    Text(line)
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: openSymbol)
@@ -929,13 +1173,14 @@ struct GlassRunningSessionRow: View {
         .opacity(isWorker ? 0.5 : 1)
         .padding(.leading, isWorker ? GlassAgentTreeBranch.indent : 0)
         .glassAgentTreeLines(branch, reach: Self.treeReach)
+        .padding(.leading, inGroup ? GlassActiveGroupRow.tabIndent : 0)
         .contentShape(.rect)
         // A bell kept on the session, shown on no device since: the bar at the row's edge, as an open window's
         // (`GlassAttention`). Never dimmed with a worker's row: what it wants is as plain as any.
         .glassAttentionBar(session.bellRang ? .bell : nil)
     }
 
-    /// What VoiceOver says after its name: its bell, and a driver's workers.
+    /// What VoiceOver says after its name: its bell and a driver's workers.
     private var spokenValue: String {
         var words: [String] = []
         if session.bellRang { words.append(GlassAttention.bell.word) }
@@ -1024,11 +1269,138 @@ struct GlassRunningSessionRow: View {
     }
 }
 
+/// A window or set over its sessions (`GlassActiveGroup`; the owner, 2026-12-02: "Window and Set should still be
+/// present! … Just which device it's open on is the icon use"): its name, and its device's icon where "On iPhone" was
+/// written. Another device's has Open, which opens its sessions here together; this device's has Show, and a set here
+/// ends from it as its row did.
+struct GlassActiveGroupRow: View {
+    let group: GlassActiveGroup
+    /// False where the list's selection takes the tap: a set here, in selection mode.
+    var opensOnTap = true
+    /// Switching to it: this device's own; nil for another device's.
+    var show: (@MainActor () -> Void)?
+    /// Opening another device's here, every session it holds that runs.
+    let open: @MainActor () -> Void
+    /// After this device's set closed or detached.
+    var didClose: @MainActor () async -> Void = {}
+    /// The set here, waiting on the question before it closes.
+    @State private var asking: GlassOpenSession?
+
+    /// How far its sessions sit in from it.
+    static let tabIndent: CGFloat = 20
+
+    private func close(_ here: GlassOpenSession) {
+        var asked = false
+        here.requestClose { asking = $0; asked = true }
+        if !asked { Task { await didClose() } }
+    }
+
+    /// "Window on iPhone", "Set on this iPhone", "Window on this MacBook Pro and iPhone": what it is and where, for
+    /// VoiceOver and the icons' help.
+    private var place: String {
+        let noun = group.device.groupNoun.capitalized
+        let names = group.devices.map { $0.isHere ? "this \($0.name)" : $0.name }
+        return "\(noun) on " + names.formatted(.list(type: .and))
+    }
+
+    var body: some View {
+        if let here = group.openHere {
+            // A set here ends as its row did: detached, its sessions running on.
+            row
+                .glassAttentionBar(here.wants)
+                .swipeActions(edge: .trailing) {
+                    Button(here.closeTitle, systemImage: here.closeSymbolName, role: .destructive) { close(here) }
+                }
+                .contextMenu {
+                    Button("Switch To", systemImage: "arrow.right.circle") { here.activate() }
+                    Button(here.closeTitle, systemImage: here.closeSymbolName, role: .destructive) { close(here) }
+                }
+                .glassAskingBeforeClosing($asking) { Task { await didClose() } }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "macwindow")
+                .foregroundStyle(.secondary)
+                .frame(width: 22)
+            Text(group.name)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            // An icon for each device it is open on: one window open on several, as its machines keep it (D113 phase 2).
+            HStack(spacing: 4) {
+                ForEach(group.devices) { device in
+                    Image(systemName: device.symbolName)
+                        .accessibilityIdentifier("active-group-device-\(device.symbolName)")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .help(place)
+            if let show {
+                Button("Show", action: show)
+                    .buttonStyle(.borderless)
+                    .disabled(!opensOnTap)
+                    .help("Switch to this \(group.device.groupNoun)")
+                    .accessibilityIdentifier("active-group-show-\(group.id.uuidString)")
+            } else if !group.opens.isEmpty {
+                Button("Open", action: open)
+                    .buttonStyle(.borderless)
+                    .disabled(!opensOnTap)
+                    .help("Open this \(group.device.groupNoun)'s sessions together in a new window here")
+                    .accessibilityIdentifier("active-group-open-\(group.id.uuidString)")
+            }
+        }
+        .padding(.vertical, 2)
+        .glassSpatialListRow()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(group.name)
+        .accessibilityValue(place)
+        .accessibilityIdentifier("active-group-\(group.id.uuidString)")
+    }
+}
+
+/// A shell not in tmux in another device's window (`GlassActiveShell`): only that device can show it, so it is listed
+/// in that window's group and opens nothing here.
+struct GlassActiveShellRow: View {
+    let shell: GlassActiveShell
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "apple.terminal")
+                .foregroundStyle(.tertiary)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(shell.title)
+                    .lineLimit(1)
+                Text(shell.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.leading, GlassActiveGroupRow.tabIndent)
+        .glassSpatialListRow()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("active-shell-\(shell.id.uuidString)")
+    }
+}
+
 /// One live session. Choosing it switches to it; the swipe ends it.
 struct GlassActiveSessionRow: View {
     let session: GlassOpenSession
     /// False where the list's selection takes the tap: a window that can be gathered, in selection mode.
     var opensOnTap = true
+    /// A tab of a window or set, listed under it (2026-12-02): set in.
+    var inGroup = false
+    /// The line its machine gives its session, where it has one (`GlassActiveGroup.lines`): where it is and when used,
+    /// as the same session's row says on another device, not the tab's own line ("Connects when opened").
+    var line: String? = nil
     var didClose: @MainActor () async -> Void = {}
     /// A session whose ending would lose something, waiting on the question.
     @State private var asking: GlassOpenSession?
@@ -1039,12 +1411,14 @@ struct GlassActiveSessionRow: View {
         if !asked { Task { await didClose() } }
     }
 
+    private var subtitle: String? { line ?? session.subtitle }
+
     private func content(wants: GlassAttention?) -> some View {
         HStack(spacing: 10) {
             GlassSessionRowIcon(symbolName: session.symbolName, icon: session.icon, symbolStyle: AnyShapeStyle(.tint))
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title)
-                if let subtitle = session.subtitle {
+                if let subtitle {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -1052,6 +1426,7 @@ struct GlassActiveSessionRow: View {
             Image(systemName: "arrow.right.circle")
                 .foregroundStyle(.tertiary)
         }
+        .padding(.leading, inGroup ? GlassActiveGroupRow.tabIndent : 0)
         .contentShape(.rect)
         // What a terminal in it wants — its bell rang out of sight, its agent waits or finished: the bar at the row's
         // edge, as a Mac sidebar's tab has it (`GlassAttention`; the owner, 2026-11-15, on the iPhone: Active "doesn't
@@ -1090,7 +1465,7 @@ struct GlassActiveSessionRow: View {
         }
         .glassAskingBeforeClosing($asking) { Task { await didClose() } }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(session.title), \(session.subtitle ?? "")")
+        .accessibilityLabel("\(session.title), \(subtitle ?? "")")
         .accessibilityValue(wants?.word ?? "")
         .accessibilityHint("Switches to this session")
         .accessibilityIdentifier("active-session-\(session.id)")

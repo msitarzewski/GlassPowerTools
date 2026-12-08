@@ -87,6 +87,45 @@ public enum TerminalProcessTable {
                     + TimeInterval(info.pbi_start_tvusec) / 1_000_000)
     }
 
+    /// The terminal device a process runs on, by its path (`/dev/ttys004`); nil for none, or where it cannot be read
+    /// (AppleScript's `tty`, 2026-12-03).
+    public static func terminalDevice(of process: pid_t) -> String? {
+        guard process > 0 else { return nil }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(process, PROC_PIDTBSDINFO, 0, &info, size) == size,
+              info.e_tdev != UInt32.max, info.e_tdev != 0,
+              let name = devname(dev_t(bitPattern: info.e_tdev), S_IFCHR) else { return nil }
+        return "/dev/" + String(cString: name)
+    }
+
+    /// The names of the processes on a terminal device, oldest process id first, as `ps -t` lists them; empty where
+    /// the path is no terminal or the table can't be read (AppleScript's `processes`, 2026-12-03).
+    public static func processNames(onTerminal path: String) -> [String] {
+        guard let device = device(ofTerminal: path) else { return [] }
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_TTY, device]
+        var size = 0
+        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [] }
+        let stride = MemoryLayout<kinfo_proc>.stride
+        // Room for a few started between the two calls.
+        var found = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 8)
+        size = found.count * stride
+        guard sysctl(&mib, 4, &found, &size, nil, 0) == 0 else { return [] }
+        return found.prefix(size / stride)
+            .sorted { $0.kp_proc.p_pid < $1.kp_proc.p_pid }
+            .map { process in
+                withUnsafeBytes(of: process.kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            }
+    }
+
+    /// The device number of a terminal device's path; nil for anything else. Only a character device: any other file's
+    /// `st_rdev` is 0, which is `/dev/console`'s, and would list the processes on the console.
+    static func device(ofTerminal path: String) -> dev_t? {
+        var status = stat()
+        guard stat(path, &status) == 0, status.st_mode & S_IFMT == S_IFCHR else { return nil }
+        return status.st_rdev
+    }
+
     /// A TCP connection a process holds: its port here and the port it reaches.
     public struct Connection: Equatable, Sendable {
         public let localPort: UInt16

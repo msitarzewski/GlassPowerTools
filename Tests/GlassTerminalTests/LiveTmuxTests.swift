@@ -45,6 +45,75 @@ struct LiveTmuxTests {
         return false
     }
 
+    /// D113 phase 2 (2026-12-02): the windows each session keeps, as a device writes them and every device reads them.
+    /// Kept and read back; a claim made only where none is kept; a name needing quotes and one ending ";"; `none`,
+    /// which takes the name away; and what tmux does with the run when one session in it is gone.
+    @Test func windowsKeptOnTheHost() async throws {
+        guard let transport = try await transport() else { return }
+        defer { Task { await transport.close() } }
+        guard case .sessions = try await sessions(transport) else {
+            print("tmux is not installed on the test host: nothing to keep windows on")
+            return
+        }
+        let prefix = "gpt-live-\(UUID().uuidString.prefix(8))"
+        let (a, b, c) = (prefix + "-a", prefix + "-b", prefix + "-c")
+        var failure: (any Error)?
+        do {
+            for name in [a, b, c] {
+                _ = try await transport.execute(TerminalTmux.searchPath + "tmux new-session -d -s \(name)")
+            }
+            try await keepWindows(transport, prefix: prefix, a, b, c)
+        } catch {
+            failure = error
+        }
+        // Left as found: the sessions this made, ended before the connection closes.
+        for name in [a, b, c] { _ = try? await transport.execute(TerminalTmux.killCommand(name: name)) }
+        if let failure { throw failure }
+    }
+
+    private func keepWindows(_ transport: SSHTransport, prefix: String, _ a: String, _ b: String, _ c: String) async throws {
+        func kept() async throws -> [String: TerminalTmux.Session] {
+            guard case .sessions(let list) = try await sessions(transport) else { return [:] }
+            return Dictionary(list.filter { $0.name.hasPrefix(prefix) }.map { ($0.name, $0) }, uniquingKeysWith: { x, _ in x })
+        }
+        /// As the app writes them (`TerminalWorkerFollower.keep`): kept only when tmux says so; a failed run, which
+        /// exits non-zero, is not.
+        func keep(_ keeps: [TerminalTmux.WindowKeep]) async throws -> Bool {
+            let command = try #require(TerminalTmux.windowCommand(keeps))
+            let output = try? await transport.execute(command)
+            return output?.contains(TerminalTmux.windowKeptMarker) == true
+        }
+        let window = UUID(), other = UUID()
+
+        // Kept, with a name that needs quoting and ends ";", and read back in the listing every device asks for.
+        #expect(try await keep([.init(session: a, place: .window(window, place: 0), name: "my work; again;"),
+                                .init(session: b, place: .window(window, place: 1), name: "my work; again;")]))
+        var now = try await kept()
+        #expect(now[a]?.window == .window(window, place: 0) && now[b]?.window == .window(window, place: 1))
+        #expect(now[a]?.windowName == "my work; again;" && now[b]?.windowName == "my work; again;")
+        #expect(now[c]?.window == nil && now[c]?.windowName == nil)
+
+        // A claim takes only where none is kept: c, not a.
+        #expect(try await keep([.init(session: a, place: .window(other, place: 5), name: nil, onlyIfUnset: true),
+                                .init(session: c, place: .window(other, place: 6), name: nil, onlyIfUnset: true)]))
+        now = try await kept()
+        #expect(now[a]?.window == .window(window, place: 0), "kept already: left as it was")
+        #expect(now[c]?.window == .window(other, place: 6))
+
+        // Closed out of every window: `none`, its name gone, the session running on.
+        #expect(try await keep([.init(session: b, place: .noWindow, name: "ignored")]))
+        now = try await kept()
+        #expect(now[b]?.window == TerminalTmux.WindowPlace.noWindow && now[b]?.windowName == nil)
+
+        // A session ended since the listing: tmux stops at it, what follows isn't kept, and the run isn't said kept,
+        // so the pass writes again from the next listing, which no longer has it.
+        _ = try await transport.execute(TerminalTmux.killCommand(name: c))
+        #expect(try await keep([.init(session: c, place: .window(window, place: 2), name: nil),
+                                .init(session: a, place: .window(window, place: 3), name: nil)]) == false)
+        now = try await kept()
+        #expect(now[a]?.window == .window(window, place: 0), "tmux stopped at the ended session")
+    }
+
     @Test func attachLeaveReattachEnd() async throws {
         guard let transport = try await transport() else { return }
         defer { Task { await transport.close() } }
@@ -266,7 +335,18 @@ struct LiveTmuxTests {
         }
         let name = "gpt-live-\(UUID().uuidString.prefix(8))"
         let attach = TerminalTmux.attachLine(name: name, takeOver: false, control: true) + "\n"
-        defer { Task { _ = try? await transport.execute(TerminalTmux.killCommand(name: name)) } }
+        var failure: (any Error)?
+        do {
+            try await controlModeRun(transport, attach: attach)
+        } catch {
+            failure = error
+        }
+        // Ended before the connection closes: a deferred task raced the close and left the session on the host.
+        _ = try? await transport.execute(TerminalTmux.killCommand(name: name))
+        if let failure { throw failure }
+    }
+
+    private func controlModeRun(_ transport: SSHTransport, attach: String) async throws {
 
         // A session with a history, then left.
         let first = ControlTab(try await transport.openShell(pty: SSHPTYRequest(columns: 100, rows: 30)), columns: 100, rows: 30)

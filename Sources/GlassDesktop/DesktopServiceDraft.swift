@@ -19,6 +19,7 @@ import SwiftUI
 import GlassShell
 import GlassConnectionKit
 import GlasSecretStore
+import VNCKit
 
 @MainActor @Observable
 final class DesktopServiceDraft: GlassServiceDraft {
@@ -61,6 +62,20 @@ final class DesktopServiceDraft: GlassServiceDraft {
     var graphicsMode: DesktopGraphicsMode
     var mobility: SecretMobilityPolicy
 
+    // MARK: A Mac's own protocol (2026-12-06)
+
+    /// The form chose Screen Sharing because the address is a Mac; said beside the picker.
+    private(set) var choseScreenSharingForMac = false
+    /// The protocol is still the form's to choose: a new desktop whose picker was not moved by hand.
+    private var protocolIsAutomatic: Bool
+    private var probeTask: Task<Void, Never>?
+    /// What answers on an address's Screen Sharing port. Tests replace it.
+    @ObservationIgnored var probe: @Sendable (String) async -> RFBServerProbe.Answer? = {
+        await RFBServerProbe.probe(host: $0)
+    }
+    /// How long typing rests before the address is asked.
+    @ObservationIgnored var probeDelay: Duration = .milliseconds(500)
+
     // MARK: Reveal
 
     private var touched: Set<Field> = []
@@ -86,6 +101,7 @@ final class DesktopServiceDraft: GlassServiceDraft {
         // `.deviceOnly`; following it here would have silently contradicted the decision that
         // Stage 3.5 made precisely so the third credential kind would arrive settled.
         mobility = .iCloudKeychain
+        protocolIsAutomatic = true
     }
 
     init(editing connection: DesktopConnection, app: DesktopAppModel) {
@@ -104,6 +120,59 @@ final class DesktopServiceDraft: GlassServiceDraft {
         audioEnabled = connection.audioEnabled
         graphicsMode = connection.graphicsMode
         mobility = connection.mobility
+        // A saved or imported desktop keeps the protocol it has.
+        protocolIsAutomatic = false
+    }
+
+    isolated deinit { probeTask?.cancel() }
+
+    /// The picker, moved by hand: from now on the protocol is the person's.
+    func chooseProtocol(_ value: DesktopProtocol) {
+        protocolIsAutomatic = false
+        choseScreenSharingForMac = false
+        probeTask?.cancel()
+        probeTask = nil
+        desktopProtocol = value
+    }
+
+    /// A new desktop for a Mac is Screen Sharing: a Mac serves no Remote Desktop, and a desktop saved
+    /// as one only failed (2026-12-06: "The remote desktop could not be opened" for a Mac). The address
+    /// is asked once typing rests; only Apple's own greeting moves the picker — a Linux machine may
+    /// serve both — and an address that stops being a Mac moves it back.
+    func hostAddressDidChange(_ address: String) {
+        guard protocolIsAutomatic else { return }
+        probeTask?.cancel()
+        let host = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !host.isEmpty else {
+            probeTask = nil
+            applyProbe(nil)
+            return
+        }
+        let probe = probe, delay = probeDelay
+        probeTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            let answer = await probe(host)
+            guard !Task.isCancelled else { return }
+            self?.applyProbe(answer)
+        }
+    }
+
+    /// The last probe's work, for tests.
+    var pendingProbe: Task<Void, Never>? { probeTask }
+
+    private func applyProbe(_ answer: RFBServerProbe.Answer?) {
+        guard protocolIsAutomatic else { return }
+        if answer == .mac {
+            guard !choseScreenSharingForMac else { return }
+            choseScreenSharingForMac = true
+            desktopProtocol = .vnc
+            protocolDidChange()
+        } else if choseScreenSharingForMac {
+            choseScreenSharingForMac = false
+            desktopProtocol = .rdp
+            protocolDidChange()
+        }
     }
 
     // MARK: Naming

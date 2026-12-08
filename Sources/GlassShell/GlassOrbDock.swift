@@ -277,6 +277,10 @@ public extension Scene {
         defaultWindowPlacement { _, context in
             let size = GlassConnectionsWindowSize.stored(GlassUITestRun.settingsDefaults.string(forKey: GlassOrbDock.sizeKey) ?? "")
             #if DEBUG
+            if GlassOrbDockModel.demoOpensBelowConnections {
+                // Which windows the dock could open below, for a picture that came out framed wrong (2026-12-06).
+                GlassOrbDockView.logger.info("dock opens with \(context.windows.map { $0.id ?? "unnamed" }.joined(separator: ","), privacy: .public) open")
+            }
             if GlassOrbDockModel.demoOpensBelowConnections, let main = context.windows.first(where: { $0.id == "main" }) {
                 return WindowPlacement(.below(main), size: size)
             }
@@ -1054,7 +1058,8 @@ private struct GlassOrbDockLook: ViewModifier {
 
     func body(content: Content) -> some View {
         GlassLayeredWindow(paintsTheme: true) { content }
-            .glassSpatialWindowGlass()
+            // No pointer surface: the dock has no ornaments to reach, and its clear room around the orbs is the room's.
+            .glassSpatialWindowGlass(pointerSurface: false)
             .glassWindowOverrides(look)
     }
 }

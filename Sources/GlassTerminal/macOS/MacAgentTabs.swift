@@ -410,15 +410,9 @@ final class MacAgentTabs {
             return .refused("This tab has opened \(Self.maximumWorkers) tabs already; close one first (glass close).")
         }
         let command: String?
-        if let argv = request.command {
-            command = argv.map(Self.shellQuoted).joined(separator: " ")
-        } else if let agent = request.agent {
-            guard agent.allSatisfy({ $0.isLetter || $0.isNumber || "._+-".contains($0) }) else {
-                return .refused("glass open: --agent takes a program's name, such as codex or claude")
-            }
-            command = agent
-        } else {
-            command = nil
+        switch Self.typedCommand(request) {
+        case .typed(let typed): command = typed
+        case .refused(let refusal): return refusal
         }
         var handle = makeHandle()
         while existing.contains(where: { $0.tab.agentRole.handle == handle }) { handle = makeHandle() }
@@ -465,6 +459,30 @@ final class MacAgentTabs {
         guard let asked else { return tab }
         guard !asked.hasPrefix("/"), let tab else { return asked }
         return URL(fileURLWithPath: asked, relativeTo: URL(fileURLWithPath: tab, isDirectory: true)).standardizedFileURL.path
+    }
+
+    enum Typed: Equatable {
+        case typed(String?)
+        case refused(AgentTabs.Reply)
+    }
+
+    /// What `open` types into the new tab's shell: the command's words, each as the shell reads it back; a command line
+    /// an agent gave as one string (`AgentTabs.Request.line`), as written; or the agent's name. nil types nothing.
+    nonisolated static func typedCommand(_ request: AgentTabs.Request) -> Typed {
+        if let line = request.line {
+            guard !line.contains(where: \.isNewline) else {
+                return .refused(.refused("glass open: a command line is one line; send the rest to the tab"))
+            }
+            return .typed(line)
+        }
+        if let argv = request.command { return .typed(argv.map(Self.shellQuoted).joined(separator: " ")) }
+        if let agent = request.agent {
+            guard agent.allSatisfy({ $0.isLetter || $0.isNumber || "._+-".contains($0) }) else {
+                return .refused(.refused("glass open: --agent takes a program's name, such as codex or claude"))
+            }
+            return .typed(agent)
+        }
+        return .typed(nil)
     }
 
     /// A word as a shell reads it back unchanged.

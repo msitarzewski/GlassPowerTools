@@ -16,7 +16,9 @@ import GlassConnectionUI
 import UIKit
 
 typealias VisionTerminalPresentation = LayoutPreset.OpeningView
+#endif
 
+#if os(visionOS) || os(iOS)
 /// Matches the Mac overview's status precedence without changing shared
 /// connection-state colors used by the iPhone/iPad connection UI.
 enum VisionTerminalStatus {
@@ -29,7 +31,9 @@ enum VisionTerminalStatus {
         }
     }
 }
+#endif
 
+#if os(visionOS)
 /// Whether a terminal in a window printed something in the last moment, for its orb's pulse
 /// (2026-10-15), as a Mac tab tells it (`MacWorkspaceController.isProducingOutput`).
 @MainActor @Observable
@@ -195,16 +199,24 @@ private struct VisionTerminalSidebarLayout<Sidebar: View, Detail: View>: View {
                     .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius,
                                                                 style: .continuous))
                     .padding(.trailing, Self.gap)
+                    // The gap is the sidebar's to a pointer, so one moves on to the window's edge
+                    // and back (`GlassSpatialPointerSurface`, 2026-12-02): empty, it held the pointer.
+                    .contentShape(.rect)
+                    .glassPointerTraced("tab sidebar")
                     // Back onto the window's own plane: an ornament stands in front of its window.
                     .offset(z: -Self.ornamentDepth)
             }
     }
 }
+#endif
 
+#if os(visionOS) || os(iOS)
 /// One terminal in the window's sidebar, as a Mac tab's row (`MacWorkspaceView.tabRow`): its name,
 /// and under it where it is — its repository and branch, its machine, in tmux — in its state's
 /// colour while not connected; its agent's mark in the agent's colour, pulsing while it prints; a bar at
 /// its leading edge while it wants something — its agent waits or finished, its bell rang (`GlassAttention`).
+/// The iPhone's tab list draws the same rows (2026-12-05, the owner on its menu: "this needs the hierarchical
+/// view like the sidebar").
 private struct VisionTerminalSidebarRow: View {
     let session: TerminalSession
     /// The mark's colour with no agent's own: the window's tint, else its workgroup's.
@@ -212,9 +224,15 @@ private struct VisionTerminalSidebarRow: View {
     /// Its place in the window's tree of agents, and whether it is a worker, set in under its driver.
     var branch: GlassAgentTreeBranch = .none
     var isWorker = false
+    /// A worker's driver, by name: said with the row, since VoiceOver can't see the indent.
+    var driverName: String?
+    /// In the iPhone's list, its place in the window: named as the switcher names it ("Terminal N · server" with no
+    /// name of its own), so a row reads as the title above it does.
+    var switcherPosition: Int?
 
     var body: some View {
-        let name = TerminalWorkgroupOpening.label(session, on: .tabBar)
+        let name = switcherPosition.map { TerminalWorkgroupOpening.slotTitle(session, position: $0) }
+            ?? TerminalWorkgroupOpening.label(session, on: .tabBar)
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
@@ -235,7 +253,8 @@ private struct VisionTerminalSidebarRow: View {
         .glassAttentionBar(wants)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(name)
-        .accessibilityValue([wants?.word, TerminalTabMark.helpersWords(session.terminalHostModel.programStatus.helpersWorking),
+        .accessibilityValue([driverName.map { "worker of \($0)" }, wants?.word,
+                             TerminalTabMark.helpersWords(session.terminalHostModel.programStatus.helpersWorking),
                              whereItIs].compactMap { $0 }.joined(separator: ", "))
     }
 
@@ -297,6 +316,10 @@ struct VisionTerminalWorkgroupView: View {
     @State private var overviewSelection: UUID?
     /// The width of the iPhone's bar, for the room its name has.
     @State private var barWidth: CGFloat = 390
+    /// The iPhone's tab list, open from the name in its bar, and its rows' height, which the list is as tall as up to a
+    /// limit.
+    @State private var showingTabList = false
+    @State private var tabListRowsHeight: CGFloat?
     #endif
     #if os(visionOS)
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -408,7 +431,9 @@ struct VisionTerminalWorkgroupView: View {
         #if os(visionOS)
         .ornament(visibility: showsRefreshCounts ? .visible : .hidden, attachmentAnchor: .scene(.top),
                   contentAlignment: .bottom) {
-            if showsRefreshCounts { TerminalRefreshCountsView() }
+            // Read only, and wholly above the window: no place for a pointer, which would stay in it
+            // (`GlassSpatialPointerSurface`, 2026-12-02).
+            if showsRefreshCounts { TerminalRefreshCountsView().allowsHitTesting(false) }
         }
         #endif
         .onAppear {
@@ -588,30 +613,33 @@ struct VisionTerminalWorkgroupView: View {
 
     /// The Mac's tab menu, for one terminal: Rename Tab…, and Use Automatic Name once named.
     @ViewBuilder
-    private func renameActions(for session: TerminalSession) -> some View {
+    private func renameActions(for session: TerminalSession,
+                               run: @escaping (@escaping () -> Void) -> Void = { $0() }) -> some View {
         // Its tmux session and the rest (2026-11-19, the owner: "a right click > Get Info...").
-        Button("Get Info…", systemImage: "info.circle") { infoSession = session }
+        Button("Get Info…", systemImage: "info.circle") { run { infoSession = session } }
         if session.survivesClose, let name = session.tmuxSessionName {
-            Button("Copy tmux Session Name", systemImage: "doc.on.doc") { TerminalSessionInfo.copy(name) }
+            Button("Copy tmux Session Name", systemImage: "doc.on.doc") { run { TerminalSessionInfo.copy(name) } }
         }
-        Button("Rename Tab…", systemImage: "pencil") { beginRename(session) }
+        Button("Rename Tab…", systemImage: "pencil") { run { beginRename(session) } }
         if session.givenName != nil {
-            Button("Use Automatic Name", systemImage: "arrow.uturn.backward") { session.rename(to: nil) }
+            Button("Use Automatic Name", systemImage: "arrow.uturn.backward") { run { session.rename(to: nil) } }
         }
     }
 
-    /// A tab's menu, as the Mac's names it.
+    /// A tab's menu, as the Mac's names it. `run` carries out the chosen action; from the iPhone's tab list it also
+    /// closes the list.
     @ViewBuilder
-    private func tabActions(for session: TerminalSession) -> some View {
-        renameActions(for: session)
+    private func tabActions(for session: TerminalSession,
+                            run: @escaping (@escaping () -> Void) -> Void = { $0() }) -> some View {
+        renameActions(for: session, run: run)
         TerminalTabMoveActions(workgroupID: workgroupID, canMoveToNewWindow: canMoveToNewWindow,
-                               moveToNewWindow: { moveToNewWindow(session) },
-                               move: { destination in move(session, to: destination) })
+                               moveToNewWindow: { run { moveToNewWindow(session) } },
+                               move: { destination in run { move(session, to: destination) } })
         Divider()
         // As a Mac's sidebar row and the family's tab bar have it (2026-10-31: the owner had two
         // disconnected tabs on Vision Pro, and nothing closed them). A tab in tmux leaves its
         // session running.
-        Button("Close Tab", systemImage: "xmark", role: .destructive) { requestCloseTab(session) }
+        Button("Close Tab", systemImage: "xmark", role: .destructive) { run { requestCloseTab(session) } }
     }
 
     /// Close Tab from a tab's menu: asking first only when closing stops work, as the terminal's
@@ -839,6 +867,9 @@ struct VisionTerminalWorkgroupView: View {
                     // swaps the library root, so leaving it is `showConnections()`.
                     .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections,
                                                    dismissCurrent: { iOSRouter.showConnections() })
+                    // With a hardware keyboard, the terminal fills the screen and the bars float over it, hiding
+                    // after two seconds (the owner, 2026-12-01).
+                    .glassAutoHidingBars()
                     // A container of its own, or the name is every control's inside it, and a
                     // test finds none of them by theirs (2026-10-21, the Duo's laptop bar).
                     .accessibilityElement(children: .contain)
@@ -859,6 +890,7 @@ struct VisionTerminalWorkgroupView: View {
                     .toolbarBackground(.automatic, for: .tabBar)
                     .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections,
                                                    dismissCurrent: { iOSRouter.showConnections() })
+                    .glassAutoHidingBars()
                     // A container of its own, or the name is every control's inside it, and a
                     // test finds none of them by theirs (2026-10-21, the Duo's laptop bar).
                     .accessibilityElement(children: .contain)
@@ -916,7 +948,10 @@ struct VisionTerminalWorkgroupView: View {
                         let drivers = sessions.map { (id: $0.id, driver: $0.driver(in: sessions)?.id) }
                         VisionTerminalSidebarRow(session: session, color: windowLook.tintColor ?? workgroup.colorTag.color,
                                                  branch: GlassAgentTreeBranch.of(index, in: drivers),
-                                                 isWorker: drivers[index].driver != nil)
+                                                 isWorker: drivers[index].driver != nil,
+                                                 driverName: drivers[index].driver
+                                                    .flatMap { id in sessions.first { $0.id == id } }
+                                                    .map { TerminalWorkgroupOpening.label($0, on: .tabBar) })
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
@@ -1092,6 +1127,11 @@ struct VisionTerminalWorkgroupView: View {
                 .opacity(active ? 1 : 0)
                 .allowsHitTesting(active)
                 .accessibilityHidden(!active)
+                // A tab out of sight keeps its size while the keyboard comes and goes: it shrank too, and told its
+                // tmux window, which another device shared, a few rows (108×4 under the keyboard of a phone on its
+                // side, 2026-12-01, from the phone's diagnostics file). Shown, it takes the keyboard's room like the
+                // tab it replaces.
+                .ignoresSafeArea(.keyboard, edges: active ? [] : .all)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("terminal-workgroup-session-\(session.id.uuidString)")
             }
@@ -1123,6 +1163,8 @@ struct VisionTerminalWorkgroupView: View {
             )
             // iPad (W26): a tab's own menu is drawn only in the sidebar, so Tools moves it too.
             .environment(\.terminalTabMoving, tabMoving)
+            // With a hardware keyboard, under the tab bar too, which hides with the others (2026-12-01).
+            .glassAutoHidingBarsInside()
             // A container of its own, so the controls inside keep their names (2026-10-21).
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("terminal-workgroup-session-\(session.id.uuidString)")
@@ -1200,30 +1242,12 @@ struct VisionTerminalWorkgroupView: View {
         }
     }
 
-    /// Each slot by the workgroup's label for it, else "Terminal N · server", with a filled dot
-    /// once it is connected (W4b): choosing one connects it.
+    /// The name of the tab on screen. A tap opens the window's tabs as the sidebar shows them (`phoneTabList`); held, it
+    /// offers that tab's menu, as a Mac tab's names it (W11), and where it can move (W15). Until 2026-12-05 a tap was a
+    /// menu of the tabs, one flat list, which can't set an agent's workers in under it.
     private func compactSessionSwitcher(sessions: [TerminalSession]) -> some View {
         Menu {
-            Picker("Session", selection: $selectedSessionID) {
-                ForEach(Array(sessions.enumerated()), id: \.element.id) { position, session in
-                    // What it wants as its symbol, where a menu has no room for a bar (`GlassAttention.symbolName`);
-                    // else the coding agent running in it, as its tab marks it, in the menu's one colour (the owner,
-                    // 2026-11-16: "That should be a constant when a terminal icon is shown"); else whether it is
-                    // connected.
-                    let wants = session.terminalHostModel.attention
-                    let icon = wants.map { Image(systemName: $0.symbolName) }
-                        ?? GlassTerminalCapability.agent(of: session)?.menuImage
-                        ?? Image(systemName: session.state == .connected ? "circle.fill" : "circle")
-                    Label { Text(TerminalWorkgroupOpening.slotTitle(session, position: position)) } icon: { icon }
-                        .accessibilityValue([wants?.word,
-                                             session.state == .connected ? "Connected" : "Not connected"]
-                            .compactMap { $0 }.joined(separator: ", "))
-                        .tag(Optional(session.id))
-                }
-            }
-            // The terminal on screen, as a Mac tab's menu names it (W11), and where it can move (W15).
             if let shown = sessions.first(where: { $0.id == selectedSessionID }) ?? sessions.first {
-                Divider()
                 tabActions(for: shown)
             }
         } label: {
@@ -1242,15 +1266,95 @@ struct VisionTerminalWorkgroupView: View {
             // colour of the most urgent (`GlassAttention`).
             .glassAttentionBar(GlassAttention.first(sessions.filter { $0.id != selectedSessionID }
                 .map(\.terminalHostModel.attention)))
+        } primaryAction: {
+            showingTabList = true
+        }
+        .popover(isPresented: $showingTabList) {
+            phoneTabList(sessions: sessions)
         }
         // **In the terminal's own light or dark** (the owner, 2026-10-15: "theres no way to switch
         // tabs on iphone"). The title sits over the terminal, not over a bar, and in light mode its
         // text was drawn black on a dark theme's black: the switcher was there and could not be
-        // seen. A theme that follows the system leaves it to the system.
+        // seen. A theme that follows the system leaves it to the system. The tab list too.
         .environment(\.colorScheme, themeColorScheme ?? systemColorScheme)
         .accessibilityLabel("Terminal Sessions")
         .accessibilityValue(selectedSessionName(in: sessions))
         .accessibilityIdentifier("terminal-workgroup-session-switcher")
+    }
+
+    /// The iPhone's tabs as the sidebar shows them (2026-12-05, the owner on the flat menu this replaced: "this needs
+    /// the hierarchical view like the sidebar/tabs"): the sidebar's own rows, each agent's workers set in under it and
+    /// joined by the tree's lines, where each is under its name, the bar of what it wants; the one on screen tinted. A
+    /// tap shows that tab; a hold offers its menu. Either closes the list.
+    private func phoneTabList(sessions: [TerminalSession]) -> some View {
+        let drivers = sessions.map { (id: $0.id, driver: $0.driver(in: sessions)?.id) }
+        let workgroup = sessionManager.workgroup(for: workgroupID)
+        // The mark's colour with no agent's own, as the sidebar's: the window's tint, else its workgroup's.
+        let color = TerminalLook.resolved(workgroup?.windowSettings ?? GlassWindowOverrides(), settings: settingsManager)
+            .tintColor ?? workgroup?.colorTag.color ?? .accentColor
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
+                        let shown = selectedSessionID == session.id
+                        Button {
+                            selectedSessionID = session.id
+                            showingTabList = false
+                        } label: {
+                            VisionTerminalSidebarRow(session: session, color: color,
+                                                     branch: GlassAgentTreeBranch.of(index, in: drivers),
+                                                     isWorker: drivers[index].driver != nil,
+                                                     driverName: phoneDriverName(of: index, drivers: drivers, in: sessions),
+                                                     switcherPosition: index)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(shown ? AnyShapeStyle(Color.primary.opacity(0.12)) : AnyShapeStyle(Color.clear),
+                                            in: shape)
+                                .contentShape(shape)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(shown ? .isSelected : [])
+                        .accessibilityIdentifier("terminal-tab-list-row-\(index)")
+                        .contextMenu {
+                            tabActions(for: session) { action in
+                                action()
+                                showingTabList = false
+                            }
+                        }
+                        .id(session.id)
+                    }
+                }
+                .padding(8)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabListRowsHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onAppear { reader.scrollTo(selectedSessionID, anchor: .center) }
+        }
+        // As wide as the bar leaves room for, and as tall as its rows up to a limit, past which it scrolls; until its rows
+        // are measured, about as tall as they will be, so the popover opens near its size. That height is the most it asks
+        // for, not a size it keeps: with the keyboard up iOS fits the popover into less, and the list takes what it gets
+        // and scrolls in it. Kept at its height, it ran past the popover's edges, the first and last rows cut off where
+        // no scrolling reached them (the owner's Duo, open, 2026-12-07: "the tab switcher needs to scroll properly").
+        .frame(width: min(max(barWidth - 24, 280), 380))
+        .frame(idealHeight: tabListHeight(sessions: sessions), maxHeight: tabListHeight(sessions: sessions))
+        .presentationCompactAdaptation(.popover)
+        // The popover in the terminal's light or dark, as the name it opens from: its surroundings drew in the system's,
+        // a light list over a dark terminal (the simulator, 2026-12-05). A theme that follows the system leaves it be.
+        .preferredColorScheme(themeColorScheme)
+        .accessibilityIdentifier("terminal-tab-list")
+    }
+
+    /// The tab list's height: its rows', measured, or about that before they are, up to 560 points.
+    private func tabListHeight(sessions: [TerminalSession]) -> CGFloat {
+        min(tabListRowsHeight ?? CGFloat(sessions.count) * 54 + 16, 560)
+    }
+
+    /// The name of the driver a worker in the iPhone's tab list is set in under, for VoiceOver, which can't see the
+    /// indent.
+    private func phoneDriverName(of index: Int, drivers: [(id: UUID, driver: UUID?)], in sessions: [TerminalSession]) -> String? {
+        guard let driver = drivers[index].driver, let position = sessions.firstIndex(where: { $0.id == driver }) else { return nil }
+        return TerminalWorkgroupOpening.slotTitle(sessions[position], position: position)
     }
 
     /// The window's overview over its tabs (D99), from its Terminal View: a tab chosen opens; a tap beside the
@@ -1342,6 +1446,11 @@ struct VisionTerminalWorkgroupView: View {
             return
         }
         let ids = liveSessions(in: workgroup).map(\.id)
+        // Auto-focus on activity off for the picture: the monitor redrew as the overview opened and came forward over
+        // the middle tab (2026-12-06's re-shoot), as the setting does for a person.
+        var settings = workgroup.windowSettings
+        settings[TerminalWindowSettings.autoFocusOnActivity] = false
+        sessionManager.setWindowSettings(settings, forWorkgroup: workgroup.id)
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             for id in ids {

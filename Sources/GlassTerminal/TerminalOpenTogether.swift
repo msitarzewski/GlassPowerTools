@@ -21,10 +21,14 @@ struct TerminalTmuxTarget: Hashable, Sendable {
     /// The saved server it runs on; nil for this Mac's own tmux (D47).
     let serverID: UUID?
     let name: String
+    /// When its session was made, when the one opening it knows: its tab only joins that session, and goes if it has
+    /// ended rather than making it again (following another device: a tab not shown yet whose session ended meanwhile).
+    var created: Int? = nil
 
-    init(serverID: UUID?, name: String) {
+    init(serverID: UUID?, name: String, created: Int? = nil) {
         self.serverID = serverID
         self.name = name
+        self.created = created
     }
 
     /// The session an Active row names, when it is a terminal's: nil for anything else, and for
@@ -38,10 +42,10 @@ struct TerminalTmuxTarget: Hashable, Sendable {
 
 extension GlassTerminalCapability {
     /// What Active's row for a tmux session attaches to when it opens with others.
-    static func attachment(serverID: UUID?, name: String) -> GlassRunningAttachment {
+    static func attachment(serverID: UUID?, name: String, created: Int? = nil) -> GlassRunningAttachment {
         GlassRunningAttachment(kind: .ssh,
                                endpointID: serverID.map { EndpointID(rawValue: $0) } ?? localShellEndpointID,
-                               name: name)
+                               name: name, created: created)
     }
 
     /// Active's "Open N in New Window": the chosen sessions, in Active's order, as one request.
@@ -181,9 +185,11 @@ enum TerminalOpenTogether {
                 if let serverID = target.serverID {
                     intent = .ssh(serverID: serverID)
                     intent.sshTmuxSession = target.name
+                    intent.sshTmuxSessionCreated = target.created
                 } else {
                     intent = .local
                     intent.localTmuxSession = target.name
+                    intent.localTmuxSessionCreated = target.created
                 }
                 return MacWorkspaceTabRequest(initialPaneIntent: intent)
             })

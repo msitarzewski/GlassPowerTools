@@ -631,16 +631,35 @@ public final class SwiftTermHostModel: ObservableObject {
         terminalView?.terminalAccessory?.press(key)
     }
 
-    #if os(visionOS)
+    #if os(visionOS) || os(iOS)
     /// Whether the terminal gives an empty keyboard in place of the system's when it takes the keys: while a
     /// hardware keyboard is connected, so visionOS's small keyboard doesn't float by the window (the owner,
-    /// 2026-11-05: "hide the mini keyboard"). Set by the terminal's window from `GlassSystemKeyboard`.
+    /// 2026-11-05: "hide the mini keyboard"); on iPhone and iPad too, and once a hardware keyboard has gone until a tap
+    /// or Show Keyboard asks (2026-12-01: "no on screen keyboard unless I ask for it"). Set by the terminal's window
+    /// from `GlassSystemKeyboard`.
     public var hidesSystemKeyboard = false {
         didSet {
             guard hidesSystemKeyboard != oldValue else { return }
             terminalView?.applySystemKeyboardChoice()
         }
     }
+
+    #if os(iOS)
+    /// The type-ahead chips' row floating just above iOS's keyboard (`TerminalWindowView`): the keyboard's slide
+    /// (`SwiftTermKeyboardSlide`) keeps the cursor's row clear of it too. Zero while the row is empty.
+    public var typeAheadRowHeight: CGFloat = 0 {
+        didSet {
+            guard abs(typeAheadRowHeight - oldValue) > 0.5 else { return }
+            terminalView?.superview?.superview?.setNeedsLayout()
+        }
+    }
+    #endif
+
+    /// A tap on the terminal while it held the keys: the window passes it to `GlassSystemKeyboard`, where it may ask
+    /// for the system keyboard (iPhone and iPad).
+    public var onTapWhileHoldingKeys: (@MainActor () -> Void)?
+    /// The keyboard bar's Show Keyboard, while the system's is held back (iPhone and iPad).
+    public var onShowSystemKeyboard: (@MainActor () -> Void)?
     #endif
 
     /// The terminal's own view, found in the engine's.
@@ -661,7 +680,18 @@ public final class SwiftTermHostModel: ObservableObject {
     /// again: the accessory can't change under it, as reloading input views while the keyboard
     /// moves between halves crashes inside UIKit (UTM's laptop mode found the same).
     public func setKeyboardAccessoryWithheld(_ withheld: Bool) {
+        accessoryWithheldWanted = withheld
+        applyKeyboardAccessoryWithheld()
+    }
+
+    /// What the window last asked for, kept for the terminal's view: a window that opens with the accessory withheld
+    /// asks before the view exists (2026-12-01: an iPad opened with a hardware keyboard kept its accessory).
+    private var accessoryWithheldWanted = false
+
+    /// Withholds the accessory or gives it back, as asked, once the terminal's view is there. Asked again on attach.
+    private func applyKeyboardAccessoryWithheld() {
         guard let terminal = terminalView else { return }
+        let withheld = accessoryWithheldWanted
         if withheld {
             guard let accessory = terminal.inputAccessoryView else { return }
             terminal.withheldAccessory = accessory
@@ -756,6 +786,7 @@ public final class SwiftTermHostModel: ObservableObject {
         followPrompt(of: engine)
         #if os(iOS)
         installKeyboardTools()
+        applyKeyboardAccessoryWithheld()
         #endif
         let viewID = engine.identity
         guard attachedViewID != viewID else {
@@ -959,6 +990,17 @@ public final class SwiftTermHostModel: ObservableObject {
         }
     }
 
+    /// Takes the keyboard now if it can, and says whether it has it. It can only if this terminal may take it, its
+    /// view is in the key window and nothing is being composed. For a caller that decides for itself how long to keep
+    /// asking: a Mac tab clicked in the sidebar asks until the tab's terminal is in its window (the owner, 2026-12-03:
+    /// the sidebar kept the keys, and the down arrow meant for Claude moved to the next tab).
+    @discardableResult
+    public func focusNow() -> Bool {
+        guard allowsFocusOwnership, let engine = terminalEngine, engine.focusIfActive() else { return false }
+        onTerminalFocused?()
+        return true
+    }
+
     public func setFocusOwnershipAllowed(_ allowed: Bool) {
         guard allowsFocusOwnership != allowed else { return }
         allowsFocusOwnership = allowed
@@ -1005,6 +1047,22 @@ public final class SwiftTermHostModel: ObservableObject {
 
     public func getVisibleText(lastNLines: Int = 20) -> [String] {
         terminalEngine?.visibleText(lastNLines: lastNLines) ?? []
+    }
+
+    /// The live screen's rows as text, top to bottom, blank ones included: AppleScript's `contents` (2026-12-03).
+    /// Empty before the terminal has a view.
+    public func screenLines() -> [String] {
+        terminalEngine?.liveScreenRows() ?? []
+    }
+
+    /// Every row kept, the scrollback and then the live screen, oldest first: AppleScript's `history`.
+    public func historyLines() -> [String] {
+        terminalEngine?.historyRows() ?? []
+    }
+
+    /// The columns and rows the terminal has now; nil before it has a view.
+    public var grid: (columns: Int, rows: Int)? {
+        terminalEngine?.currentGrid
     }
 
     /// The Mermaid diagrams on screen now (2026-10-21), for the marks beside them: an object of its
@@ -1529,6 +1587,17 @@ enum SwiftTermBufferText {
         }
     }
 
+    /// Every row the terminal still keeps, oldest first: its scrollback, then the live screen, wherever the view is
+    /// scrolled to. Blank rows stay, as they were printed: AppleScript's `history`, as Terminal gives it (2026-12-03).
+    static func historyRows(of terminal: Terminal) -> [String] {
+        let first = terminal.buffer.totalLinesTrimmed
+        let last = terminal.scrollInvariantCursorRow - terminal.getCursorLocation().y + max(0, terminal.rows) - 1
+        guard last >= first else { return [] }
+        return (first...last).map { row in
+            terminal.getScrollInvariantLine(row: row).map { text(of: $0, in: terminal) } ?? ""
+        }
+    }
+
     /// One cell at the view's font, in points: its grid's frame over its grid; nil before it is measured.
     static func cellSize(of view: TerminalView) -> CGSize? {
         let terminal = view.getTerminal()
@@ -1972,6 +2041,8 @@ private protocol TerminalEngine: AnyObject {
     func activityFingerprint() -> Int
     /// The live screen's rows as text, top to bottom (agent tabs, phase 1e: `TerminalScreenRules`).
     func liveScreenRows() -> [String]
+    /// Every row kept, the scrollback and then the live screen, oldest first (AppleScript's `history`).
+    func historyRows() -> [String]
     var screenCellSize: CGSize? { get }
     func find(_ term: String, towardOlder: Bool) -> SwiftTermFindResult
     func clearSearch()
@@ -2256,6 +2327,22 @@ private final class MinimalTerminalAccessoryView: UIToolbar {
     private weak var installedToolsView: UIView?
 
     #if os(iOS)
+    /// The system keyboard is held back (`SwiftTermHostModel.hidesSystemKeyboard`), and this bar stands alone at the
+    /// foot of the screen: its leading button brings the keyboard rather than putting one away (2026-12-01: "no on
+    /// screen keyboard unless I ask for it").
+    var systemKeyboardHeld = false {
+        didSet { if systemKeyboardHeld != oldValue { updateLeadingItem() } }
+    }
+    private weak var leadingItem: UIBarButtonItem?
+
+    private func updateLeadingItem() {
+        leadingItem?.image = UIImage(systemName: systemKeyboardHeld ? "keyboard" : "keyboard.chevron.compact.down")
+        leadingItem?.accessibilityLabel = systemKeyboardHeld ? "Show Keyboard" : "Dismiss Keyboard"
+        leadingItem?.accessibilityIdentifier = systemKeyboardHeld ? "terminal-accessory-show-keyboard" : nil
+    }
+    #endif
+
+    #if os(iOS)
     func setToolsView(_ view: UIView?) {
         guard view !== installedToolsView else { return }
         installedToolsView = view
@@ -2316,6 +2403,9 @@ private final class MinimalTerminalAccessoryView: UIToolbar {
             action: #selector(dismissKeyboard)
         )
         dismissItem.accessibilityLabel = "Dismiss Keyboard"
+        #if os(iOS)
+        leadingItem = dismissItem
+        #endif
 
         var cursorConfiguration = UIButton.Configuration.tinted()
         #if !os(iOS)
@@ -2464,6 +2554,12 @@ private final class MinimalTerminalAccessoryView: UIToolbar {
 
     @objc private func dismissKeyboard() {
         cancelCursorScrub()
+        #if os(iOS)
+        if systemKeyboardHeld, let show = terminalView?.hostModel()?.onShowSystemKeyboard {
+            show()
+            return
+        }
+        #endif
         onDismissKeyboard()
     }
 
@@ -2615,7 +2711,7 @@ private final class MinimalTerminalAccessoryView: UIToolbar {
     }
 }
 
-#if os(visionOS)
+#if os(visionOS) || os(iOS)
 /// Where a Vision Pro terminal's holds and pinches are also written: the app points it at its
 /// diagnostics file at launch (`VNCDiagnostics`), which can be copied off a headset.
 @MainActor
@@ -2756,7 +2852,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     /// Holding the keyboard, or its window made the key one with it doing so: a tmux session it
     /// shows is sized to it (`SwiftTermHostModel.onTerminalFocused`, 2026-10-22).
     override func becomeFirstResponder() -> Bool {
-        #if os(visionOS)
+        #if os(visionOS) || os(iOS)
         // The keyboard that comes up with the keys: none of the system's while a hardware keyboard types.
         applySystemKeyboardChoice()
         #endif
@@ -2796,13 +2892,17 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     }
     #endif
 
-    #if os(visionOS)
+    #if os(visionOS) || os(iOS)
     /// An empty keyboard, given in place of the system's: the view keeps the keys and nothing comes up.
     private lazy var noSystemKeyboard = UIView(frame: .zero)
 
     /// Gives the system's keyboard or none, as the host model says, and swaps it at once while holding the keys.
     func applySystemKeyboardChoice() {
         let wanted: UIView? = hostModel()?.hidesSystemKeyboard == true ? noSystemKeyboard : nil
+        #if os(iOS)
+        // The keyboard bar's leading button: Show Keyboard while the system's is held back, else Dismiss.
+        terminalAccessory?.systemKeyboardHeld = wanted != nil
+        #endif
         guard inputView !== wanted else { return }
         inputView = wanted
         note("system keyboard \(wanted == nil ? "shown" : "hidden") holding=\(isFirstResponder)")
@@ -3061,11 +3161,25 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         for recognizer in gestureRecognizers ?? [] {
             if let tap = recognizer as? UITapGestureRecognizer, tap.numberOfTapsRequired == 1, tap.isEnabled {
                 tap.require(toFail: doublePinch)
+                #if os(iOS) || os(visionOS)
+                // SwiftTerm's own tap, heard here too: while the system keyboard is held back it may ask for it
+                // (`onTapWhileHoldingKeys`).
+                tap.addTarget(self, action: #selector(tappedWhileHoldingBack(_:)))
+                #endif
             }
         }
         pansWaitForTheHold()
         watchRecognizers()
     }
+
+    #if os(iOS) || os(visionOS)
+    /// A tap on the terminal while the system keyboard is held back: after a hardware keyboard went, in Automatic, it
+    /// asks for it, as a tap does with no keyboard ever connected (`GlassSystemKeyboard.tappedTerminal`).
+    @objc private func tappedWhileHoldingBack(_ tap: UITapGestureRecognizer) {
+        guard tap.state == .ended, let model = hostModel(), model.hidesSystemKeyboard else { return }
+        model.onTapWhileHoldingKeys?()
+    }
+    #endif
 
     /// Scrolling — the view's own pan, and tmux's on the alternate screen — waits for the hold, and
     /// so does any pan made later, when a program asks for the mouse (`mouseModeChanged`): left
@@ -3327,9 +3441,38 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
                 coasting = false
                 note("coast ended \(state)")
             }
+            accessibleRowsFollowScroll()
         }
     }
     #endif
+
+    #if os(iOS)
+    /// Scrolled, by the person or by output: under iOS's keyboard the slide holds while the history is scrolled back
+    /// and follows the cursor again once it is back at the live bottom (`TerminalHardwareKeyContainerView`).
+    override var contentOffset: CGPoint {
+        didSet {
+            (superview?.superview as? TerminalHardwareKeyContainerView)?.followCursorUnderKeyboard()
+            accessibleRowsFollowScroll()
+        }
+    }
+    #endif
+
+    /// The top row the accessibility value was last read from.
+    private var accessibleTop: Int?
+
+    /// A finger's scroll moves the rows shown without SwiftTerm telling its delegate (`setViewYDisp`), so what
+    /// VoiceOver reads stayed the rows from before it until the next output (a terminal on an iPhone Duo's second
+    /// page, 2026-12-04). Read again once the top row changes; output's own scrolling is refreshed when the chunk is
+    /// read (`scrolled(source:position:)`).
+    private func accessibleRowsFollowScroll() {
+        // Not from inside `init`: UIScrollView sets the offset there, before SwiftTerm has made its terminal, which
+        // `getTerminal()` traps on. In a window, the setup is done.
+        guard window != nil, let renderer = hostModel()?.retainedRenderer(), !renderer.isFeedingOutput else { return }
+        let top = getTerminal().buffer.yDisp
+        guard top != accessibleTop else { return }
+        accessibleTop = top
+        renderer.refreshAccessibilityViewport()
+    }
 
     private static func name(of state: UIGestureRecognizer.State) -> String {
         switch state {
@@ -3609,6 +3752,12 @@ private final class TerminalHardwareKeyContainerView: UIView {
         scaler.isOpaque = false
         scaler.backgroundColor = .clear
         addSubview(scaler)
+        #if os(iOS)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillChangeFrame(_:)),
+                                               name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide(_:)),
+                                               name: UIResponder.keyboardWillHideNotification, object: nil)
+        #endif
     }
 
     @available(*, unavailable)
@@ -3618,7 +3767,206 @@ private final class TerminalHardwareKeyContainerView: UIView {
         self.terminalView = terminalView
         scaler.addSubview(terminalView)
         scaler.addSubview(unusedArea)
+        #if os(iOS)
+        keepKeyboardAppearance()
+        #endif
     }
+
+    #if os(iOS)
+    // MARK: The keyboard's slide
+    //
+    // **iOS's keyboard slides the terminal up; it never shortens it** (the owner, 2026-12-02: "On a mobile device, you
+    // can't not see what you're typing"; `SwiftTermKeyboardSlide`). The terminal lies under the keyboard (its window
+    // ignores the keyboard's safe area for it), so its grid is always its whole room's, and the program and tmux never
+    // hear the keyboard come or go. Its drawing, at full size, moves up as far as the cursor's row needs to clear the
+    // keyboard and the type-ahead chips on it. While the person has scrolled back into the history the slide holds
+    // where it was, so what they are reading doesn't move under them as output comes; the oldest rows, above the
+    // top, wait for the keyboard to go down. Back at the live bottom it follows the cursor again. Under Scale (D75)
+    // it doesn't slide: Scale fits its grid into the room above the keyboard, as it did when the keyboard shortened
+    // this view.
+
+    /// Where iOS's keyboard is, in screen coordinates; nil while there is none.
+    private var keyboardScreenFrame: CGRect?
+    /// How far up the drawing is moved now, in points.
+    private var keyboardSlide: CGFloat = 0
+    /// What the keyboard covered when the slide was last worked out: a new cover (the keyboard came, went or the
+    /// view turned) is worked out afresh, even with the history scrolled back.
+    private var slideOverlap: CGFloat = 0
+    /// Set while this view lays the terminal out, when a scroll it causes isn't the person's.
+    private var placingTerminal = false
+    /// What was last noted in the diagnostics file, so output that moves nothing writes nothing.
+    private var lastSlideNote = ""
+    /// The window whose light or dark the keyboard keeps, and the watch on it.
+    private weak var styledWindow: UIWindow?
+    private var windowStyleWatch: (any UITraitChangeRegistration)?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard styledWindow !== window else { return }
+        if let styledWindow, let windowStyleWatch { styledWindow.unregisterForTraitChanges(windowStyleWatch) }
+        styledWindow = window
+        windowStyleWatch = window?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
+            [weak self] (_: UIWindow, _: UITraitCollection) in self?.keepKeyboardAppearance()
+        }
+        keepKeyboardAppearance()
+    }
+
+    /// The terminal is light or dark as its theme is drawn, not as the phone is set (`TerminalWindowView`), and iOS's
+    /// keyboard would follow it: it keeps the phone's (the window's) instead, as it always had.
+    func keepKeyboardAppearance() {
+        guard let terminalView, let window else { return }
+        let appearance: UIKeyboardAppearance = window.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+        guard terminalView.keyboardAppearance != appearance else { return }
+        terminalView.keyboardAppearance = appearance
+        if terminalView.isFirstResponder { terminalView.reloadInputViews() }
+    }
+
+    @objc private func keyboardWillChangeFrame(_ note: Notification) {
+        guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        moveKeyboard(to: end.height > 0.5 ? end : nil, note: note)
+    }
+
+    @objc private func keyboardWillHide(_ note: Notification) {
+        moveKeyboard(to: nil, note: note)
+    }
+
+    /// The keyboard came, went or moved: the drawing goes with it, in the keyboard's own time.
+    private func moveKeyboard(to frame: CGRect?, note: Notification) {
+        keyboardScreenFrame = frame
+        guard window != nil else { return }
+        setNeedsLayout()
+        let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        let curve = note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7
+        UIView.animate(withDuration: duration, delay: 0,
+                       options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState]) {
+            self.layoutIfNeeded()
+        } completion: { _ in
+            self.keepLiveBottom()
+            // iOS's own scroll of the caret clear of the keyboard can come a moment after.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.keepLiveBottom() }
+        }
+    }
+
+    /// iOS scrolls a view that takes typing so its caret clears the keyboard. The terminal lies under the keyboard and
+    /// its drawing moves instead, and that scroll left it a part of a row short of its live bottom, the row being
+    /// typed on out of sight (the simulator, 2026-12-01: 35 of 51). Put back when it is that close; a history
+    /// scrolled back further is the person's, and left.
+    private func keepLiveBottom() {
+        guard let terminalView, !terminalView.isDragging, !terminalView.isDecelerating else { return }
+        let bottom = Self.liveBottom(of: terminalView)
+        let short = bottom - terminalView.contentOffset.y
+        guard short > 0.5, short < terminalView.rowHeight * 1.5 else { return }
+        terminalView.contentOffset.y = bottom
+    }
+
+    /// The scroll offset of the history's live bottom, SwiftTerm's own (`maxContentOffsetY`).
+    private static func liveBottom(of terminalView: ReviewingTerminalView) -> CGFloat {
+        max(0, terminalView.contentSize.height - terminalView.bounds.height + terminalView.adjustedContentInset.bottom)
+    }
+
+    /// At the live bottom, within half a row, as SwiftTerm counts it: not scrolled back.
+    private static func atLiveBottom(_ terminalView: ReviewingTerminalView) -> Bool {
+        terminalView.contentOffset.y >= liveBottom(of: terminalView) - max(1, terminalView.rowHeight / 2)
+    }
+
+    /// How much of `drawing`'s foot the keyboard covers, with the type-ahead chips floating on it, in this view's
+    /// points.
+    private func keyboardOverlap(of drawing: CGRect) -> CGFloat {
+        guard let frame = keyboardScreenFrame, let window else { return 0 }
+        return SwiftTermKeyboardSlide.overlap(keyboard: convert(frame, from: window.screen.coordinateSpace),
+                                              chipsHeight: terminalView?.hostModel()?.typeAheadRowHeight ?? 0,
+                                              drawing: drawing)
+    }
+
+    /// Where the drawing goes for the keyboard now: worked out from the cursor's row, or held while the history is
+    /// scrolled back and the keyboard hasn't moved.
+    private func wantedSlide(_ terminalView: ReviewingTerminalView) -> (slide: CGFloat, overlap: CGFloat, held: Bool) {
+        guard !wantsScaling, keyboardScreenFrame != nil else { return (0, 0, false) }
+        let overlap = keyboardOverlap(of: CGRect(origin: bounds.origin, size: terminalView.frame.size))
+        guard overlap > 0.5 else { return (0, 0, false) }
+        if abs(overlap - slideOverlap) <= 0.5, !Self.atLiveBottom(terminalView) {
+            return (min(keyboardSlide, overlap), overlap, true)
+        }
+        let row = terminalView.rowHeight
+        let terminal = terminalView.getTerminal()
+        let cursorRow = min(max(0, terminal.getCursorLocation().y), max(0, terminal.rows - 1))
+        let slide = SwiftTermKeyboardSlide.offset(overlap: overlap, cursorRowBottom: CGFloat(cursorRow + 1) * row,
+                                                  rowHeight: row, visibleHeight: terminalView.frame.height,
+                                                  pixelScale: traitCollection.displayScale)
+        return (slide, overlap, false)
+    }
+
+    /// Moves the drawing up by `slide`, kept inside this view: what goes above its top is clipped.
+    private func placeSlide(_ terminalView: ReviewingTerminalView,
+                            _ wanted: (slide: CGFloat, overlap: CGFloat, held: Bool)) {
+        keyboardSlide = wanted.slide
+        slideOverlap = wanted.overlap
+        scaler.frame = bounds.offsetBy(dx: 0, dy: -wanted.slide)
+        clipsToBounds = wanted.slide > 0
+        noteSlide(terminalView, wanted)
+    }
+
+    /// Output came, the cursor moved or the history scrolled: the drawing follows the cursor's row, moved only when
+    /// where it wants to be changes, so output that leaves the cursor's row where it was moves nothing.
+    func followCursorUnderKeyboard() {
+        guard !placingTerminal, let terminalView, window != nil else { return }
+        if keyboardScreenFrame != nil, !wantsScaling {
+            let wanted = wantedSlide(terminalView)
+            if abs(wanted.slide - keyboardSlide) > 0.1 || abs(wanted.overlap - slideOverlap) > 0.5 {
+                placeSlide(terminalView, wanted)
+            }
+        }
+        #if DEBUG
+        markCursorForUITests(terminalView)
+        #endif
+    }
+
+    /// Sizes and the slide in the diagnostics file, as the grid is (`sizeChanged`), when they change.
+    private func noteSlide(_ terminalView: ReviewingTerminalView,
+                           _ wanted: (slide: CGFloat, overlap: CGFloat, held: Bool)) {
+        guard let record = TerminalSelectionDiagnostics.record else { return }
+        let terminal = terminalView.getTerminal()
+        let line = """
+            keyboard slide \(Int(wanted.slide.rounded())) of \(Int(wanted.overlap.rounded())) covered\
+            \(wanted.held ? " held, scrolled back" : "") drawing \(Int(terminalView.frame.height)) grid \
+            \(terminal.cols)x\(terminal.rows) cursor row \(terminal.getCursorLocation().y) chips \
+            \(Int(terminalView.hostModel()?.typeAheadRowHeight ?? 0)) \
+            \(terminalView.traitCollection.userInterfaceStyle == .dark ? "dark" : "light")
+            """
+        guard line != lastSlideNote else { return }
+        lastSlideNote = line
+        record(line)
+    }
+
+    #if DEBUG
+    /// UI tests only (`TerminalOnScreenKeyboardUITests`), which can't see where the drawing was moved: an element over
+    /// the cursor's row, inside what moves, so its frame on screen is where the row is drawn. Its value says the slide.
+    private func markCursorForUITests(_ terminalView: ReviewingTerminalView) {
+        guard Self.marksForUITests else { return }
+        let mark = cursorMark ?? {
+            let mark = UIView()
+            mark.isUserInteractionEnabled = false
+            mark.isAccessibilityElement = true
+            mark.accessibilityLabel = "Cursor row"
+            mark.accessibilityIdentifier = "terminal-cursor-row"
+            scaler.addSubview(mark)
+            cursorMark = mark
+            return mark
+        }()
+        let row = terminalView.rowHeight
+        let terminal = terminalView.getTerminal()
+        let cursorRow = min(max(0, terminal.getCursorLocation().y), max(0, terminal.rows - 1))
+        let frame = CGRect(x: terminalView.frame.minX, y: terminalView.frame.minY + CGFloat(cursorRow) * row,
+                           width: terminalView.frame.width, height: row)
+        if mark.frame != frame { mark.frame = frame }
+        let value = "row \(cursorRow) of \(terminal.rows), slide \(Int(keyboardSlide.rounded())) of \(Int(slideOverlap.rounded()))"
+        if mark.accessibilityValue != value { mark.accessibilityValue = value }
+    }
+
+    private var cursorMark: UIView?
+    private static let marksForUITests = ProcessInfo.processInfo.arguments.contains("--ui-testing")
+    #endif
+    #endif
 
     /// The space past a tmux pane shown at another client's size, dotted (`TmuxUnusedAreaView`).
     private let unusedArea = TmuxUnusedAreaView()
@@ -3657,6 +4005,10 @@ private final class TerminalHardwareKeyContainerView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let terminalView else { return }
+        #if os(iOS)
+        placingTerminal = true
+        defer { placingTerminal = false }
+        #endif
         defer { placeUnusedArea() }
         if wantsScaling, kept == nil, terminalView.window != nil, bounds.width > 0, bounds.height > 0 {
             // Laid out as Resize lays it out first, so the grid taken is the window's own.
@@ -3667,15 +4019,27 @@ private final class TerminalHardwareKeyContainerView: UIView {
                 kept = SwiftTermScaledGrid(columns: terminal.cols, rows: terminal.rows, size: .zero)
             }
         }
+        // Under Scale the room is what iOS's keyboard leaves, as when the keyboard shortened this view: it lies under
+        // the keyboard now, for the slide (`SwiftTermKeyboardSlide`), and Scale's grid is fitted above it as before.
+        #if os(iOS)
+        let room = CGSize(width: bounds.width, height: max(1, bounds.height - keyboardOverlap(of: bounds)))
+        #else
+        let room = bounds.size
+        #endif
         guard let grid = kept, let cell = terminalView.cellSize,
               case let content = SwiftTermScaleLayout.contentSize(cell: cell, columns: grid.columns, rows: grid.rows),
-              let fit = SwiftTermScaleLayout.fit(content, in: bounds.size) else {
+              let fit = SwiftTermScaleLayout.fit(content, in: room) else {
             fill(terminalView)
             return
         }
+        #if os(iOS)
+        keyboardSlide = 0
+        slideOverlap = 0
+        clipsToBounds = false
+        #endif
         scaler.transform = .identity
         scaler.bounds = CGRect(origin: .zero, size: content)
-        scaler.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        scaler.center = CGPoint(x: bounds.midX, y: bounds.minY + room.height / 2)
         scaler.transform = CGAffineTransform(scaleX: fit.scale, y: fit.scale)
         if terminalView.frame != scaler.bounds { terminalView.frame = scaler.bounds }
         #if !os(visionOS)
@@ -3752,11 +4116,18 @@ private final class TerminalHardwareKeyContainerView: UIView {
             frame.size.height = (bounds.height / row).rounded(.down) * row
         }
         terminalView.frame = frame
+        #if os(iOS)
+        // Moved up as far as iOS's keyboard asks (`SwiftTermKeyboardSlide`); not at all without one.
+        placeSlide(terminalView, wantedSlide(terminalView))
+        #endif
         #if !os(visionOS)
         drawForPixels(terminalView, shownAt: 1)
         #endif
         #if DEBUG && !os(visionOS)
         markDrawingForUITests(terminalView)
+        #endif
+        #if DEBUG && os(iOS)
+        markCursorForUITests(terminalView)
         #endif
         if wasScaled, !wantsScaling { onScaledGridChange?(nil) }
     }
@@ -3792,16 +4163,34 @@ private final class TerminalHardwareKeyContainerView: UIView {
     }
     #endif
 
-    #if DEBUG && os(visionOS)
+    #if DEBUG
     /// UI tests only: the grid SwiftTerm reports, as `terminal-grid-<columns>x<rows>` on the terminal's
     /// container, for checking that showing the sidebar leaves the terminal's rows and columns alone.
     /// Marked as SwiftTerm reports it: it re-grids after the container's layout, so a mark made there
-    /// is the grid before.
+    /// is the grid before. On iPhone and iPad on an element of its own inside the container, whose own
+    /// identifier is the drawing mark (`markDrawingForUITests`): for checking that bars hiding and
+    /// coming back leave them alone too (`GlassAutoHidingBarsUITests`).
     static func markGridForUITests(_ terminalView: UIView, columns: Int, rows: Int) {
         guard ProcessInfo.processInfo.arguments.contains("--ui-testing") else { return }
         var view = terminalView.superview
         while let candidate = view, !(candidate is TerminalHardwareKeyContainerView) { view = candidate.superview }
+        #if os(visionOS)
         view?.accessibilityIdentifier = "terminal-grid-\(columns)x\(rows)"
+        #else
+        guard let container = view else { return }
+        let tag = 0x67726964
+        let mark = container.viewWithTag(tag) ?? {
+            let mark = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+            mark.tag = tag
+            mark.isUserInteractionEnabled = false
+            mark.isAccessibilityElement = true
+            mark.accessibilityLabel = "Grid"
+            container.addSubview(mark)
+            return mark
+        }()
+        mark.accessibilityIdentifier = "terminal-grid-\(columns)x\(rows)"
+        os.Logger(subsystem: "sh.glas", category: "bars").info("terminal grid \(columns, privacy: .public)x\(rows, privacy: .public)")
+        #endif
     }
     #endif
 
@@ -3995,6 +4384,14 @@ private final class SwiftTermEngine: TerminalEngine {
             onDismissKeyboard: onDismissKeyboard,
             onShownChange: onKeyboardAccessoryShown
         )
+        #if os(iOS)
+        // The terminal's place is the window's layout, never a scroll inset of UIKit's: with bars floating over it
+        // (`GlassAutoHidingBars`), each time they showed UIKit gave the scroll view the bar's 44 points and moved the
+        // text by as much, and back as they hid, so scrolling while output arrived jumped ("very choppy and max
+        // headroom", the owner, 2026-12-01; measured in the simulator: offset 690 → 646 → 690 with each show and hide).
+        terminalView.contentInsetAdjustmentBehavior = .never
+        terminalView.automaticallyAdjustsScrollIndicatorInsets = false
+        #endif
         containerView.isOpaque = false
         containerView.backgroundColor = .clear
         containerView.install(terminalView)
@@ -4236,6 +4633,10 @@ private final class SwiftTermEngine: TerminalEngine {
 
     func liveScreenRows() -> [String] {
         SwiftTermBufferText.liveRows(of: terminalView.getTerminal())
+    }
+
+    func historyRows() -> [String] {
+        SwiftTermBufferText.historyRows(of: terminalView.getTerminal())
     }
 
     var screenCellSize: CGSize? { SwiftTermBufferText.cellSize(of: terminalView) }
@@ -4771,8 +5172,19 @@ public struct SwiftTermHostView: UIViewRepresentable {
         }
 
         public func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
-            #if DEBUG && os(visionOS)
+            #if DEBUG
             TerminalHardwareKeyContainerView.markGridForUITests(source, columns: newCols, rows: newRows)
+            #endif
+            #if os(iOS)
+            // Sizes only, in the diagnostics file: a phone with a hardware keyboard sized a tmux window it shared
+            // with the Mac to 108×4 (2026-12-01), and the phone's system log keeps nothing that says why.
+            let keyboard = source.keyboardLayoutGuide.layoutFrame.height
+            TerminalSelectionDiagnostics.record?("""
+                grid \(newCols)x\(newRows) view \(Int(source.bounds.width))x\(Int(source.bounds.height)) \
+                window \(Int(source.window?.bounds.width ?? 0))x\(Int(source.window?.bounds.height ?? 0)) \
+                keyboard \(Int(keyboard)) responder \(source.isFirstResponder) \
+                accessory \(source.inputAccessoryView != nil)
+                """)
             #endif
             // What VoiceOver reads is the lines on screen, and a new grid breaks them differently:
             // it kept the old size's lines until the next output (a larger text size, a rotation).
@@ -4849,6 +5261,10 @@ public struct SwiftTermHostView: UIViewRepresentable {
                 view.changedRows = (startY, endY)
             }
             #endif
+            #if os(iOS)
+            // Output came or the cursor moved: under iOS's keyboard the drawing follows the cursor's row.
+            (source.superview?.superview as? TerminalHardwareKeyContainerView)?.followCursorUnderKeyboard()
+            #endif
             Task { @MainActor [weak model] in
                 model?.recordDisplayRange(startY: startY, endY: endY)
             }
@@ -4881,6 +5297,8 @@ private protocol TerminalEngine: AnyObject {
     func activityFingerprint() -> Int
     /// The live screen's rows as text, top to bottom (agent tabs, phase 1e: `TerminalScreenRules`).
     func liveScreenRows() -> [String]
+    /// Every row kept, the scrollback and then the live screen, oldest first (AppleScript's `history`).
+    func historyRows() -> [String]
     var screenCellSize: CGSize? { get }
     func find(_ term: String, towardOlder: Bool) -> SwiftTermFindResult
     func clearSearch()
@@ -5281,6 +5699,10 @@ private final class MacSwiftTermEngine: TerminalEngine {
 
     func liveScreenRows() -> [String] {
         SwiftTermBufferText.liveRows(of: terminalView.getTerminal())
+    }
+
+    func historyRows() -> [String] {
+        SwiftTermBufferText.historyRows(of: terminalView.getTerminal())
     }
 
     var screenCellSize: CGSize? { SwiftTermBufferText.cellSize(of: terminalView) }
@@ -6688,6 +7110,12 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
         return group > 0 ? group : nil
     }
 
+    /// The process the terminal started, while it runs.
+    var shellProcess: pid_t? {
+        guard let process = terminalView.process, process.running, process.shellPid > 0 else { return nil }
+        return process.shellPid
+    }
+
     var currentWorkingDirectory: String? {
         guard terminalView.process.running, terminalView.process.shellPid > 0 else { return nil }
         var info = proc_vnodepathinfo()
@@ -6774,6 +7202,10 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
 
     func liveScreenRows() -> [String] {
         SwiftTermBufferText.liveRows(of: terminalView.getTerminal())
+    }
+
+    func historyRows() -> [String] {
+        SwiftTermBufferText.historyRows(of: terminalView.getTerminal())
     }
 
     var screenCellSize: CGSize? { SwiftTermBufferText.cellSize(of: terminalView) }
@@ -6940,6 +7372,10 @@ public final class SwiftTermLocalProcessRuntime {
     /// The program in the terminal's foreground, by its process group's leader: the shell itself when it is idle; nil
     /// when it cannot be read.
     public var foregroundProcess: pid_t? { engine?.foregroundProcess }
+
+    /// The process the terminal started — the shell, or tmux's client for a terminal in tmux — while it runs; nil
+    /// before it starts and after it ends (AppleScript's `busy`, `processes` and `tty`, 2026-12-03).
+    public var shellProcess: pid_t? { engine?.shellProcess }
 
     /// Read the owned shell's directory even when it has no OSC 7 integration.
     public var currentWorkingDirectory: String? {

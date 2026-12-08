@@ -80,6 +80,8 @@ public struct GlassEditorWorkspaceView: View {
     @State private var settingsProject: GlassEditorProject?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openWindow) private var openWindow
+    /// Whether the screen's bars float over the text and hide on their own (`glassAutoHidingBars`, iPhone and iPad).
+    @Environment(\.glassBars) private var bars
     // Optional: the scene injects it, and a preview or a test may not.
     @Environment(GlassEditorRuntime.self) private var runtime: GlassEditorRuntime?
     /// **This window's** settings, then this file's and every editor's, from the gear in the
@@ -325,12 +327,18 @@ public struct GlassEditorWorkspaceView: View {
             sidebar
                 // Wider at an accessibility text size, where a file's name broke mid-word.
                 .glassNavigationColumnWidth()
+                // Each column's own bar hides with the screen's (`glassAutoHidingBars`, iPad).
+                .glassAutoHidingBarsInside()
         } detail: {
             GlassLayeredPanel(cornerRadius: 0, role: .embedded) { detail }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .glassAutoHidingBarsInside()
         }
         .toolbar { toolbarContent(includingDismissal: true) }
         .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections, dismissCurrent: dismissal?.action)
+        // With a hardware keyboard, the text fills the screen and the bars float over it, hiding after two seconds
+        // (the owner, 2026-12-01).
+        .glassAutoHidingBars()
         // **No sidebar without a project.** The sidebar is the project's file tree and holds
         // nothing else — open documents are tabs. With no project open, the control offered to
         // reveal a column that could only ever be blank, so the control goes too: a toggle whose
@@ -462,6 +470,7 @@ public struct GlassEditorWorkspaceView: View {
             // the stack's own back button, and two back controls in one bar is a puzzle.
             .toolbar { toolbarContent(includingDismissal: compactPath.isEmpty) }
             .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections, dismissCurrent: dismissal?.action)
+            .glassAutoHidingBars()
             .task {
                 // Reads the folder the first time it is opened, through whichever reader its
                 // project was opened with — the same call the disclosure triangle makes.
@@ -476,6 +485,7 @@ public struct GlassEditorWorkspaceView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .toolbar { toolbarContent(includingDismissal: compactPath.isEmpty) }
             .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections, dismissCurrent: dismissal?.action)
+            .glassAutoHidingBars()
     }
 
     /// Choosing a file from the list: select it, open it, and push the editor.
@@ -788,10 +798,16 @@ public struct GlassEditorWorkspaceView: View {
                         GlassEditorFoldStrip(model: document.model) { workspace.presentFind() }
                     }
                     .onChange(of: deviceFold.map(\.isAcross) == true, initial: true) { _, laptop in
-                        document.model.keyboardAccessoryWithheld = laptop
+                        document.model.keyboardAccessoryWithheld = laptop || bars.overlay
                         // The project's files, drawn over the left of the window, would cover the
                         // strip's first keys: a fresh fold closes them; the toolbar opens them again.
                         if laptop { columnVisibility = .detailOnly }
+                    }
+                    // And while a hardware keyboard hides the bars on their own: alone at the foot of the screen,
+                    // its one button (Hide Keyboard) took a band from the text and stayed when the bars hid
+                    // (2026-12-01).
+                    .onChange(of: bars.overlay) { _, overlay in
+                        document.model.keyboardAccessoryWithheld = deviceFold.map(\.isAcross) == true || overlay
                     }
                     #else
                     textAndPreview
@@ -807,7 +823,9 @@ public struct GlassEditorWorkspaceView: View {
             // **A bar, not a strip of transparency over the text.** The status line was the last
             // row of a `VStack` with no surface of its own, so the gutter's line numbers showed
             // through it. This is the family's bottom bar — the shape the workgroup detail uses.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // While a hardware keyboard hides the bars on their own, it floats over the text's foot and hides with
+            // them (`glassSessionBottomBar`, 2026-12-01).
+            .glassSessionBottomBar {
                 // A viewer, or Changes, has no lines, encoding or language to report.
                 if document.isText {
                     VStack(spacing: 0) {
@@ -1769,11 +1787,12 @@ private struct EditorKeyCommands: View {
                 .keyboardShortcut("0", modifiers: .command)
         }
         .disabled(!hasText)
-        .labelStyle(.titleOnly)
-        .opacity(0)
+        // `.hidden()`: opacity 0 with `accessibilityHidden` — and `accessibilityElement(children: .ignore)`, and
+        // `accessibilityHidden` before the rest — each left the buttons in the accessibility tree as buttons of no
+        // size, "Find and Replace", "Go to Line"…; hidden, they are out of it and their keys still land (2026-12-04,
+        // the four measured side by side on the iPhone simulator).
+        .hidden()
         .frame(width: 0, height: 0)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 #endif

@@ -19,7 +19,7 @@ struct TerminalSessionInfoTests {
     /// `glass-7` in the full listing format, made at `created`, with `clients` attached.
     private func listed(clients: Int, created: Int = 1_790_000_000) -> String {
         ["glass-7", String(clients), "1", "", "4242", "1789990000", "/tmp/tmux-501/default", "claude", "alpha.example.com",
-         "alpha", "", "/home/ann/src/shop", "", "", "", String(created), "", "alpha.example.com"].joined(separator: "\t") + "\n"
+         "alpha", "", "/home/ann/src/shop", "", "", "", String(created), "", "", "", "alpha.example.com"].joined(separator: "\t") + "\n"
     }
 
     @Test("a terminal's info: its session, machine, when the session was made; and how many other places have it open")

@@ -70,11 +70,12 @@ A session can be open in more than one place at once: on your Mac and your Visio
 
 ## Pick up a session from Active
 
-**Active** lists, under each machine, the tmux sessions running there. A session is called what its tab would be called: the name you gave the tab, else the title its program set, else the Git repository it's in, else the folder it's in, else **Terminal 1**, **Terminal 2** and so on. Under the name is where it is (the repository and branch, or else the folder) unless the name already says it, and then where it's open:
+**Active** lists, under each machine, the tmux sessions running there. A session is called what its tab would be called: the name you gave the tab, else the title its program set, else the Git repository it's in, else the folder it's in, else **Terminal 1**, **Terminal 2** and so on. Under the name is where it is (the repository and branch, or else the folder) unless the name already says it. A session open in a window, on this device or another, is listed under that window, with that device's icon on the window; see [Windows and sets, on every device](library-connect.md#windows-and-sets-on-every-device). The others are listed under **Not in a Window**, where the line says how each is open:
 
 - **Detached**: nobody is attached. It may be one you closed, one from a dropped connection, or one you started on another device.
-- **Open elsewhere**: another device, or a terminal outside Glass Power Tools, is attached.
-- **Open here**: a tab on this Mac shows it. Choosing it brings that tab forward.
+- **Open elsewhere**: something is attached that shares no windows, such as a terminal outside Glass Power Tools.
+
+A session listed under one of this device's windows is open here: choosing it brings its tab forward.
 
 A terminal this device has open over SSH is listed with the open sessions instead, so nothing appears twice. That holds after its connection drops, as an iPhone's do while it's put away: the terminal's row then says **Disconnected** and what the machine last said of its session (where it is, whether it's open elsewhere, when it was used). Choosing it reconnects to the session. On iPhone, iPad and Vision Pro, a terminal whose session **Active** finds has ended closes, and a window left with no terminal closes with it; a machine **Active** couldn't check closes nothing. A Workgroup's terminal that hasn't connected yet stays, and starts its session again when you open it. On a Mac, the row says the session has ended. Choosing it closes the terminal, because nothing is left to go back to; no new session is started in its place. Swipe it to **Detach** and the session is listed under the machine straight away. Your own tmux sessions, with names you gave them, are listed too.
 
@@ -101,7 +102,7 @@ To add them to a terminal window you already have open instead, choose **Open 3 
 
 A window holds up to 32 terminals: any that don't fit stay where they were, and **Active** says which.
 
-They open in the order **Active** lists them, each on its own session, joining whoever is already there. A session that says **Open here** stays where it is and isn't counted. A machine that allows legacy SSH algorithms is left out, because it asks before each connection: open its sessions one at a time. Nothing is saved as a workgroup.
+They open in the order **Active** lists them, each on its own session, joining whoever is already there. A session already open here, listed under one of this device's windows, stays where it is and isn't counted. A machine that allows legacy SSH algorithms is left out, because it asks before each connection: open its sessions one at a time. Nothing is saved as a workgroup.
 
 ## Names travel with the session
 
@@ -109,11 +110,13 @@ When you rename a tab that runs in tmux, on any of your devices, its session kee
 
 When a tab on a Mac opens a session that has a different name from the tab, the session's name wins: it was given on another device while the tab was closed. A session with no name is given the tab's, for example when you renamed the tab while its connection was down.
 
+A session also keeps the window it's in, its place there and the window's name, so a window open on several of your devices stays the same on each; see [Windows follow each other](library-connect.md#windows-follow-each-other).
+
 A session also keeps the repository and branch its tab last showed, so **Active** on your other devices lists them too. If the branch changes while no tab shows the session, other devices show the old branch until a tab shows it again. On the Mac itself, **Active** reads the repository and branch of each of the Mac's own sessions from its folder each time it checks.
 
 ## See a terminal's session
 
-To see which tmux session a terminal is in, right-click its tab in a Mac window's sidebar and choose **Get Info…**. On iPhone, iPad and Vision Pro, touch and hold the tab (or open the menu at the top on iPhone) and choose **Get Info…**. For each terminal in the tab it shows:
+To see which tmux session a terminal is in, right-click its tab in a Mac window's sidebar and choose **Get Info…**. On iPhone, iPad and Vision Pro, touch and hold the tab (on iPhone, its row in the list the name at the top opens, or the name itself) and choose **Get Info…**. For each terminal in the tab it shows:
 
 - **Session**: the tmux session's name, with a button that copies it.
 - **Machine**: this Mac, or the machine the terminal is on.
@@ -141,7 +144,7 @@ Each local terminal you open afterwards runs in its own tmux session on the Mac.
 - **Quit** the app and the sessions keep running. When it opens again, each tab picks up where it was. Windows of SSH terminals in tmux come back too, each terminal on its own session.
 - **Restart the Mac**, or end tmux some other way, and its sessions end with it, along with whatever was running in them. When the app opens again, a tab whose session has ended doesn't come back, and neither does a window left with no tab. Nothing is started again in its place. The app says how many tabs it left closed and why: the Mac restarted (and when), tmux was restarted, tmux isn't running, or the sessions were ended. It also names the Workgroups they came from. Open a Workgroup to start its terminals again, with their folders and startup commands.
 - **Close** a tab, a pane or a window and its session keeps running, as for a terminal in tmux on any other machine. Its tools menu says **Detach** rather than **Disconnect**.
-- **Active** lists the Mac's sessions under **This Mac**. Those a tab shows say **Open here**, and choosing one brings its tab forward. Open the others again, take one over from another terminal, or end one (swipe left and choose **End**, or right-click and choose **End Session…**). Typing `exit` in the session ends it too.
+- **Active** lists the Mac's sessions under **This Mac**, each under the window whose tab shows it, and choosing one brings its tab forward. Open the others again, take one over from another terminal, or end one (swipe left and choose **End**, or right-click and choose **End Session…**). Typing `exit` in the session ends it too.
 - The tab's name follows the program's title, the repository and the folder you `cd` into, as it does without tmux. A Mac's SSH tabs in tmux do the same, from the session on the other machine.
 
 ### Running in the background

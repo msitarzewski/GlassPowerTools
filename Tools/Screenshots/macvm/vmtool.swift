@@ -15,6 +15,7 @@
 //   vmtool place <app> x y w h [title]  move and size the app's front window, or its window with that title (points)
 //   vmtool display [set WIDTHxHEIGHT]  list the main display's modes, or pick one by size in points (HiDPI if any)
 //   vmtool drag x1 y1 x2 y2 / click x y  the left button pressed at one point and let go at the other (points)
+//   vmtool doubleclick x y             two clicks at a point, the second counted as the second (points)
 //   vmtool rightclick x y              the right button at a point: a context menu (points)
 //   vmtool move x y                   the pointer to a point, nothing pressed: what hovering shows (points)
 //   vmtool focus <app> <identifier>   the keyboard to the element with that accessibility identifier
@@ -255,6 +256,26 @@ func drag(from start: CGPoint, to end: CGPoint) {
         : "dragged \(Int(start.x)),\(Int(start.y)) to \(Int(end.x)),\(Int(end.y))")
 }
 
+/// `doubleclick x y`: two clicks at a point, the second carrying a click count of 2, as a hand's double-click does: what
+/// a list's primary action answers (2026-12-03: renaming a terminal tab in its sidebar).
+func doubleClick(at point: CGPoint) {
+    guard AXIsProcessTrusted() else { fail("not trusted for Accessibility", 3) }
+    func post(_ type: CGEventType, count: Int64) {
+        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: count)
+        event?.post(tap: .cghidEventTap)
+        usleep(30_000)
+    }
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
+        .post(tap: .cghidEventTap)
+    usleep(30_000)
+    for count: Int64 in [1, 2] {
+        post(.leftMouseDown, count: count)
+        post(.leftMouseUp, count: count)
+    }
+    print("double-clicked \(Int(point.x)),\(Int(point.y))")
+}
+
 /// `rightclick x y`: the right button pressed and let go at a point, for a context menu (2026-11-19: a tab's Get Info).
 func rightClick(at point: CGPoint) {
     guard AXIsProcessTrusted() else { fail("not trusted for Accessibility", 3) }
@@ -390,6 +411,9 @@ case ("drag", _) where args.count == 5 && args.dropFirst().allSatisfy({ Double($
 case ("click", _) where args.count == 3 && args.dropFirst().allSatisfy({ Double($0) != nil }):
     let v = args.dropFirst().compactMap(Double.init)
     drag(from: CGPoint(x: v[0], y: v[1]), to: CGPoint(x: v[0], y: v[1]))
+case ("doubleclick", _) where args.count == 3 && args.dropFirst().allSatisfy({ Double($0) != nil }):
+    let v = args.dropFirst().compactMap(Double.init)
+    doubleClick(at: CGPoint(x: v[0], y: v[1]))
 case ("rightclick", _) where args.count == 3 && args.dropFirst().allSatisfy({ Double($0) != nil }):
     let v = args.dropFirst().compactMap(Double.init)
     rightClick(at: CGPoint(x: v[0], y: v[1]))

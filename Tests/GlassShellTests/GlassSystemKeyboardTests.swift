@@ -65,17 +65,42 @@ struct GlassSystemKeyboardTests {
         #expect(keyboard.hidesSystemKeyboard)
     }
 
-    @Test("The hardware keyboard going brings the system's back and ends the asking")
-    func disconnectingShowsAndForgetsTheAsking() async {
+    /// The owner, 2026-12-01, of a keyboard that slept: "no on screen keyboard unless I ask for it". It came up by
+    /// itself as the keyboard went, and on an iPhone on its side left the terminal four rows.
+    @Test("The hardware keyboard going keeps the system's down until a tap asks, and ends the asking")
+    func disconnectingKeepsItDownUntilATap() async {
         let center = NotificationCenter()
         let keyboard = GlassSystemKeyboard(connected: true, center: center, defaults: defaults())
         keyboard.shownAnyway = true
         center.post(name: .GCKeyboardDidDisconnect, object: nil)
         await settle { !keyboard.hardwareKeyboardConnected }
-        #expect(!keyboard.hidesSystemKeyboard)
+        #expect(keyboard.hidesSystemKeyboard, "not by itself as the keyboard goes")
         #expect(!keyboard.shownAnyway)
+        keyboard.tappedTerminal()
+        #expect(!keyboard.hidesSystemKeyboard, "a tap on a terminal asks for it")
         center.post(name: .GCKeyboardDidConnect, object: nil)
         await settle { keyboard.hardwareKeyboardConnected }
         #expect(keyboard.hidesSystemKeyboard, "the next keyboard puts it away again")
+    }
+
+    @Test("Once the hardware keyboard has gone, Show Keyboard brings the system's; with Only When Asked a tap doesn't")
+    func afterTheKeyboardWentShowKeyboardAsksAndOnlyWhenAskedIgnoresTaps() async {
+        let center = NotificationCenter()
+        let keyboard = GlassSystemKeyboard(connected: true, center: center, defaults: defaults())
+        center.post(name: .GCKeyboardDidDisconnect, object: nil)
+        await settle { !keyboard.hardwareKeyboardConnected }
+        keyboard.showAnyway()
+        #expect(!keyboard.hidesSystemKeyboard, "Show Keyboard")
+
+        let asked = GlassSystemKeyboard(connected: true, center: center, defaults: defaults())
+        asked.choice = .onlyWhenAsked
+        center.post(name: .GCKeyboardDidDisconnect, object: nil)
+        await settle { !asked.hardwareKeyboardConnected }
+        asked.tappedTerminal()
+        #expect(asked.hidesSystemKeyboard, "Only When Asked: a tap asks for nothing")
+
+        let connected = GlassSystemKeyboard(connected: true, center: NotificationCenter(), defaults: defaults())
+        connected.tappedTerminal()
+        #expect(connected.hidesSystemKeyboard, "with a hardware keyboard a tap asks for nothing")
     }
 }

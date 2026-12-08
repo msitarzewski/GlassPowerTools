@@ -1,13 +1,13 @@
 # Release notes
 
-The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.665 (29 November 2026): a download from
+The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.698 (8 December 2026): a download from
 [glasspowertools.com](https://glasspowertools.com), signed with a Developer ID, notarized by Apple, and
 updated through Sparkle. iPhone, iPad and Vision Pro builds go to a TestFlight beta by invitation; their
 first App Store release will be 1.0, and the Mac will be 1.0 then too. Builds are numbered 0.4.*n* until
 then. These notes say what the app holds and what changed in each build, and are kept current as the
 work lands. What is verified, and how, is in [memory-bank/progress.md](memory-bank/progress.md).
 
-## What it holds (0.4.665)
+## What it holds (0.4.698)
 
 ### One library of machines
 - Every machine you work on, once, with its services — Terminal, Database, Desktop — and Connect
@@ -18,8 +18,10 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   it.
 - On a Mac, the library's record of that same Mac is recognised (by its SSH host key, or you say so):
   its Terminal opens a local shell, its databases are the Mac's own, and its sessions are listed once.
-- Active lists what is open and what is still running on your machines, on every device; Show All
-  Windows lays out every window and tab as cards, grouped by machine, with live pictures.
+- Active lists what runs in tmux on your machines, on every device: under each machine, window by window, with an
+  icon for each device a window is open on, and the sessions in no window; a search narrows it as you type. A window
+  open on two of your devices is the same window on each, its tabs added, closed and moved on one following on the
+  others. Show All Windows lays out every window and tab as cards, grouped by machine, with live pictures.
 - The library, favorites, workgroups and projects sync through iCloud; credentials and trusted host
   keys through iCloud Keychain. Keys made in the Secure Enclave stay on their device.
 - Your Tailscale tailnet's machines, listed in the library under Network ▸ Tailscale and set up there with a
@@ -67,7 +69,13 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 - **Agent tabs, a beta on the Mac, optional and off until you turn it on:** an agent in a tab you allow opens tabs
   beside it with the `glass` command, starts other agents in them and types into them, in the real terminal, where
   you watch. Typing in such a tab takes it over until you hand it back; the tabs an agent opened are listed under it
-  on every device. Nothing is added to an agent's tools.
+  on every device. Nothing is added to an agent's tools unless you choose **Add** for it in Settings, which gives
+  that agent glass's tools of its own.
+- On the Mac, scripts written for Terminal's AppleScript run here with the application's name changed, and a program
+  in a tab can ask macOS to control other apps.
+- On iPhone and iPad, with a hardware keyboard the session fills the screen and its bars fade as you type; the
+  on-screen keyboard slides the terminal up rather than shrinking it, and comes up only when you ask for it. On iPhone,
+  the name at the top lists the window's tabs as the sidebar does.
 - Selecting text as in Apple's own apps on iPhone, iPad and Vision Pro: touch and hold (or pinch and hold) a word,
   double and triple taps, the selection's ends dragged, and Copy offered, even in a program that takes the mouse.
 - On the Mac, local terminals in tmux run in a small background app inside Glass Power Tools, so they keep the
@@ -95,14 +103,15 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ### Remote desktops
 - RDP and VNC, including Apple's own Screen Sharing protocol, which is encrypted after you sign in
-  to a Mac with a Mac account.
+  to a Mac with a Mac account. A Mac is recognised as one: a new desktop for it starts as Screen Sharing, and one
+  saved as Remote Desktop offers to switch. On Vision Pro, a pinch-drag scrolls a Mac's screen.
 - The remote resolution follows the window; a window per remote display; Quality you can set, or
   Automatic, which follows the link's lateness; audio; a shared clipboard both ways, with formatting
   and images; see-through glass on the Mac and Vision Pro.
 
 ### Editor
 - Files on this device or on a server, projects with a file tree, syntax highlighting, and previews
-  for Markdown (with Mermaid diagrams), HTML, SVG and CSV. Images, PDFs, video, audio and 3D models
+  for Markdown (with Mermaid diagrams, carousels and GitHub's callouts), HTML, SVG and CSV. Images, PDFs, video, audio and 3D models
   open as themselves. On the Mac it can be your default text editor. Undo and redo, Find and Replace
   (whole words too), Transformations and the spelling switches TextEdit has, with the same keys on iPad, iPhone
   and Vision Pro.
@@ -124,6 +133,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   Vision Pro where they stand or into one dock. The dock is a row or a column, as long as you make it; its
   orbs are drops of liquid that wobble as windows land and leave, with drops falling into a busy one. It can
   show every open terminal window too, not only those put away.
+- On an iPhone Duo, one library across both pages, opened flat or like a book; stood half open like a laptop, each
+  tool keeps its work above the fold, with the keyboard, keys and a trackpad below and its bars hiding.
 
 ### Known limits
 - The Mac app runs outside App Sandbox (a terminal cannot work inside it), so it will be distributed
@@ -134,6 +145,230 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   "Known and open" in [progress.md](memory-bank/progress.md).
 
 ## Recent builds
+
+### 0.4.698 (8 December 2026)
+- **Mac release, 8 December 2026.** Includes everything since 0.4.665: glass's tools for agents and Codex as a
+  background service (0.4.666–0.4.672), carousels and callouts in the editor's preview (0.4.667), a new icon (0.4.671),
+  Active by window with device icons and search, and windows that follow each other across your devices
+  (0.4.676–0.4.687), AppleScript (0.4.689), a Mac's desktop recognised as Screen Sharing (0.4.694), and on iPhone,
+  iPad, iPhone Duo and Vision Pro everything from 0.4.673 to this.
+- **Stood like a laptop, a remote desktop sits right under the screen's curve.** It starts 30 points down instead of
+  40. A desktop that doesn't fill the room above the fold, such as a Mac over Screen Sharing that keeps its own size,
+  now sits at the top of that room with the spare black below it by the hinge; it used to be centred, with half the
+  black above it. Touches and the pointer land where it is drawn.
+- **The tab list scrolls to every tab with the keyboard up.** With more tabs than the room above the keyboard holds,
+  the list ran past the edges of its popover: its first and last tabs were cut off, and scrolling couldn't reach them.
+  It now fits the room it gets and scrolls through all of them.
+
+### 0.4.697 (7 December 2026, iPhone Duo)
+- **Stood like a laptop, a remote desktop starts below the screen's rounded corners.** It ran up to the very top,
+  where the corners cut off the ends of the desktop's own top bar: a Mac's Apple menu and Control Center, a
+  maximized Windows app's close button, Linux's Activities. It now starts just below the strip with Back and the
+  desktop's controls, full width from there to the fold. The controls still hide after two seconds and come back
+  with a tap, leaving the strip black.
+
+### 0.4.696 (7 December 2026, iPhone Duo)
+- **Stood like a laptop with the keyboard up, the terminal keeps its first row.** Two seconds after a terminal opened,
+  as the bars hid, the whole terminal moved up and its first row went off the top of the screen. It now runs from the
+  top to the fold, keyboard or not, and keeps its rows and columns as the keyboard comes and goes.
+
+### 0.4.695 (6 December 2026, Vision Pro)
+- **Pinch and drag scrolls a Mac.** On a Mac's desktop (Screen Sharing), a pinch moved the mouse with its button down,
+  so a pinch-drag selected text or moved a window instead of scrolling. Now a quick pinch clicks, a pinch-drag scrolls
+  what you pinched over with the content following your hand, and a pinch held still for half a second then moved is
+  a mouse drag, to select text or move a window. A pinch with your palm turned toward you right-clicks. A trackpad
+  paired to the headset works as before, its right click included. Remote Desktop is unchanged: Windows takes a pinch
+  as a touch and scrolls with it itself.
+
+### 0.4.694 (6 December 2026)
+- **A Mac's desktop says it's a Mac.** A desktop saved as Remote Desktop for a Mac failed with "Check the connection
+  and try again", though nothing was wrong with the connection: a Mac doesn't serve Remote Desktop. Now, when the
+  machine refuses Remote Desktop, the app looks for Screen Sharing on it, and if it finds it, says so with **Use
+  Screen Sharing**, which switches the desktop to Screen Sharing (same account and password) and connects again. A Mac
+  signs you in with your Mac account, as Apple's Screen Sharing does; the "VNC viewers may control screen with
+  password" setting can stay off.
+- **A new desktop for a Mac starts as Screen Sharing.** Adding a desktop asks the machine's address, once you stop
+  typing, whether it is a Mac sharing its screen; if it is, the form picks Screen Sharing and says why. A protocol you
+  pick yourself is never changed.
+
+### 0.4.693 (5 December 2026, iPhone and Vision Pro)
+- **The iPhone's tabs as the sidebar shows them.** The name at the top of a terminal opens its window's tabs as the
+  sidebar's rows: each agent's workers set in under it and joined by the tree's lines, where each tab is under its
+  name, and the bar of what it wants. Before, it was a flat menu. Tap a row to show that tab; hold it for its menu
+  (Get Info, Rename, Move, Close). Holding the name still offers the menu of the tab on screen. The list is in the
+  terminal's own light or dark.
+- **VoiceOver says which agent a worker belongs to,** in that list and in the Vision Pro's tab sidebar, where only the
+  indent showed it.
+
+### 0.4.692 (4 December 2026, iPhone, iPad and Vision Pro)
+- **A new document from the library's +.** On iPhone, iPad and Vision Pro the + beside Settings is now a menu: Add
+  Host, then New Document, which opens the Editor on an empty, unsaved document. Before, a blank document was behind
+  Projects' own +, a screen away.
+- **⇧⌘E opens a new editor with a hardware keyboard,** as File ▸ New Editor Window does on the Mac: from the library,
+  and from an editor window of its own.
+- **The editor's unseen key buttons are out of the accessibility tree.** Find and Replace, Go to Line, the text size
+  keys and the rest were in it as buttons of no size, where VoiceOver could come to them; their keys still work.
+
+### 0.4.691 (4 December 2026, iPhone Duo)
+- **Turning an iPhone Duo between a book and a laptop keeps what you opened in front.** Opened stood like a laptop
+  and turned on its side, a session went to the first page beside "Nothing Is Open Here", the library out of sight;
+  it now goes beside the library, which stays where it was. Turned back, the library had filled the window and the
+  session waited out of sight; the session now fills it.
+- **Stood like a laptop after a turn, the terminal starts at the top.** iOS's status bar stayed and the terminal
+  was five rows short.
+- **On its side the other way round, nothing runs under Back.** The terminal and a remote desktop went under the
+  column iOS keeps at the side for the status bar and the bar's buttons.
+
+### 0.4.690 (4 December 2026, iPhone, iPad and Vision Pro)
+- **An iPhone Duo stood like a laptop hides the bars.** A terminal's bars and a remote desktop's band above its screen
+  go after two seconds, as with a hardware keyboard, and the terminal keeps its rows and columns as they come and go. A
+  tap on the upper half brings them back; typing on the keys or moving the trackpad below the fold never does.
+- **With a hardware keyboard, the Duo's inner display hides the bars too,** upright, beside the library, or across
+  both halves, and the terminal's columns no longer change as iOS's column at the side comes and goes with them.
+- **Open flat or like a book, one library.** The first page keeps the library and the second shows what you open from
+  it, saying so while nothing is open there. A second session opens over the library, Back leading to it.
+- **A terminal on the Duo's second page fits it and scrolls with a finger.** It was wider and taller than its page,
+  its input line cut off.
+- **VoiceOver reads the lines a finger scrolled to** in a terminal, not those shown before the scroll (iPhone, iPad
+  and Vision Pro).
+- **A bar that floats over a session keeps its buttons reachable by accessibility** after hiding and coming back:
+  the remote screen under it had taken their place.
+
+### 0.4.689 (3 December 2026)
+- **AppleScript, in Terminal's words.** A script written for Terminal runs in Glass Power Tools with the application's
+  name changed: `do script` types into a tab and presses Return, `do script in new tab` opens a tab running a command,
+  and a tab's `custom title`, `contents`, `history`, `busy`, `processes` and `tty` read as Terminal's do. A window's
+  `selected tab`, `bounds` and `index` work too. Every terminal tab is reachable, this Mac's and those connected to
+  other machines, once macOS has allowed the app sending the script; each `do script` is logged with that app's name.
+  A tab whose closing would stop what runs in it isn't closed by a script. See
+  [Script terminals with AppleScript](site/help/terminal-applescript.md).
+- **Scripts run in a tab can ask to control apps.** A program in a terminal tab, such as a coding agent's `osascript`,
+  counts as Glass Power Tools to macOS, which now lets it ask to control another app, or this one, as iTerm2 and
+  Ghostty do: the app carries Apple's Apple events entitlement and says why it asks.
+
+### 0.4.688 (3 December 2026)
+- **Clicking a tab in a Mac terminal window's sidebar gives the keyboard to its terminal.** The sidebar sometimes
+  kept it, and always did after a click on the tab already shown. The arrow keys then moved to the next tab instead
+  of reaching the program, such as when answering a coding agent. ⌘-click and ⇧-click still leave the keyboard
+  with the sidebar, and a double-click still renames the tab.
+
+### 0.4.687 (2 December 2026)
+- **Windows follow each other across your devices.** A window open on your Mac and your iPhone or Vision Pro is the
+  same window on each: add a tab, close one, move one between windows or reorder them on one device, and within about
+  ten seconds the others do too, without bringing the window forward or changing the tab you're looking at. Renaming a
+  set on iPhone, iPad or Vision Pro renames it on the others and in **Active** everywhere. Closing a whole window
+  closes it only there, and a window from another device still opens only from **Active**. Each window is kept on the
+  machine its tabs' tmux sessions run on, with the sessions, so every device reads the same one; a device that was
+  away takes the windows as the machine has them when it opens. Only tabs kept in tmux follow. **Same Windows on Every
+  Device** in **Settings** ▸ **Privacy** turns it off.
+- **Active lists a window open on several devices once,** with an icon for each, by the name it has here (else on
+  your Mac). A session in one of this device's windows shows the line its machine gives it, such as its repository
+  and branch, instead of **Connects when opened**.
+
+### 0.4.686 (2 December 2026)
+- **Active lists windows and sets again, each with its device's icon.** Under each host, every window and set that
+  has sessions there, this device's own included, shows its name and an icon for the device it's open on (a Mac, an
+  iPad, an iPhone or a Vision Pro) where **On iPhone** was written, with its sessions under it. A session in two
+  windows is listed under each, and none is faded. Sessions in no window follow under **Not in a Window**, saying
+  **Detached** or **Open elsewhere**. A window named only after its host (**Terminal on alpha**) goes by its first
+  session's name. **Open** beside another device's window opens its sessions here together; **Show** beside one of
+  this device's switches to it. Search finds a window by its name or its device's (`ipad`), with everything in it.
+  Rows no longer carry device icons, and the **Open … Window Here** menu item is gone: **Open** does that.
+
+### 0.4.685 (2 December 2026)
+- **Active shows an icon for each device a session is open on,** a Mac, an iPad, an iPhone or a Vision Pro, this one
+  included, instead of listing each device's windows as rows of their own over faded copies of their tabs. Each session
+  is listed once, under its host. Its line says **Detached** when it's open nowhere, and **Open elsewhere** only when
+  something no icon stands for is attached, such as a terminal outside Glass Power Tools; **Open here** is this device's
+  icon now. VoiceOver says the devices' names, and search finds a session by them (`ipad`). To open another device's
+  whole window here, right-click a session in it, or touch and hold it, and choose **Open Studio Mac's Window Here**.
+  Each device says what kind it is with its windows; one on an earlier build is known by its name.
+
+### 0.4.684 (2 December 2026, Vision Pro)
+- **A trackpad's or mouse's pointer crosses a window's edges to its title and toolbar.** It stopped at the edge of the
+  terminal and stayed in the title or the toolbar once there, because the window's glass took no input, and visionOS
+  moves the pointer only onto what does. The glass now takes it, in every window with Glass above 0, and does nothing
+  with it; a tap on a terminal is still the terminal's.
+
+### 0.4.683 (2 December 2026, Vision Pro)
+- **The diagnostics file says where the pointer goes:** each window it enters and leaves, which edge of it, and the kind
+  of view under it, never what's in it.
+
+### 0.4.682 (2 December 2026, Vision Pro)
+- A surface around each window's content for the pointer to cross. It didn't help; 0.4.684 replaced it.
+
+### 0.4.681 (2 December 2026)
+- **A window from your Mac is listed once on a device that has it open.** Open a Mac's window on iPhone, iPad or Vision
+  Pro (**Open** beside it in **Active**), and **Active** there lists it once, by its name on the Mac: **On Mac · Open
+  here**, with **Show** to go to it. Its tabs are no longer faded; choose one to go to that tab. Swipe the window, or
+  touch and hold it, to detach it here. Before, the device's own window was listed above it too, as "Terminal on" the
+  host and how many terminals it had in tmux.
+- **A Mac's window goes by the name you gave it, or its first tab's,** on your other devices, not by the tab selected
+  on the Mac: other devices saw it renamed with each click there, and after a tab closed.
+- **A window that shows a Mac's window keeps the Mac window's name after a tab closes on the Mac.** A terminal whose
+  session has ended no longer counts as one the Mac's window must show.
+
+### 0.4.680 (2 December 2026)
+- **The on-screen keyboard slides the terminal up instead of shrinking it,** on iPhone and iPad. The terminal keeps its
+  rows, columns and text size as the keyboard comes and goes, so the program in it, and tmux, never see a new size: a
+  coding agent doesn't redraw its whole screen each time, and other devices showing the same tmux session aren't
+  resized each time either. It moves up only as far as keeps the cursor's line, and the two lines under it, above the
+  keyboard and the suggestions on it; a cursor high on the screen moves nothing. Put the keyboard away to see the rest.
+  With a keyboard connected, nothing slides.
+
+### 0.4.679 (2 December 2026)
+- **Active shows what's really open on your other devices, as your machines say.** Windows open on your other devices
+  are listed under the hosts they have tabs on, with their tabs in order, instead of under each device's name as it last
+  said. A tab kept in tmux is listed only while its session still runs on its machine, and a window on a Mac only while
+  Glass Power Tools runs there with that window open: a window closed, or left behind by a quit, a crash or a restart,
+  is gone from every device at **Active**'s next check, not whenever that device next runs. A window with tabs on two
+  hosts is listed under both (**On Mac · 2 more tabs on alpha**), and **Open** opens all its sessions together. A host
+  that can't be checked says when it last answered.
+
+### 0.4.677 (1 December 2026)
+- **No on-screen keyboard unless you ask for it,** on iPhone and iPad as on Vision Pro. When a keyboard goes to sleep,
+  is turned off or goes out of reach, the on-screen keyboard no longer comes up by itself over the terminal you were
+  typing in (on an iPhone on its side it left four rows): tap the terminal, or choose Show Keyboard, the keyboard
+  button at the left of the bar at the foot of the screen. Settings ▸ Terminal ▸ On-Screen Keyboard (Automatic or
+  Only When Asked) is on iPhone and iPad too, and Keys ▸ Show Keyboard and Hide Keyboard.
+
+### 0.4.676 (1 December 2026)
+- **Search Active.** On Mac, iPhone, iPad and Vision Pro, a search field narrows Active as you type: every word must
+  be found in a session's name, its window's or tabs' names, its machine's names, or the program or coding agent
+  running in it (`alpha codex`). Collapsed machines open to show what was found, and a chosen session that a search
+  hides is no longer chosen.
+- **A window keeps its Mac name on your other devices.** Terminals opened together from a Mac's tmux sessions take the
+  name their window has on the Mac, rather than "Terminal on" the Mac, once the shared layout reaches iCloud.
+
+### 0.4.675 (1 December 2026)
+- **An iPhone's terminal goes to the glass.** Four points at each side instead of twenty, and on its side it keeps
+  clear of the camera only on the camera's side, with a keyboard or without one.
+- **Scrolling stays put as the bars come and go.** With a keyboard, the bars showing over a terminal moved its text
+  down three rows and back up as they hid, so scrolling while output arrived jumped.
+- **A tab out of sight keeps its size when the keyboard comes up.** On iPhone it shrank too, and told its tmux session,
+  which the Mac may share, its few rows.
+
+### 0.4.674 (1 December 2026)
+- **An iPhone on its side, full width.** With a keyboard connected, a session on an iPhone held sideways keeps clear
+  of the camera only on the camera's side and goes to the edge of the screen on the other, swapping sides as the phone
+  turns: a terminal gains columns.
+- On iPhone and iPad the diagnostics file also notes a terminal's sizes, the keyboard's room and the bars hiding
+  (sizes and states only, never text), for when a terminal's size goes wrong.
+
+### 0.4.673 (1 December 2026)
+- **Full screen with a keyboard on iPhone and iPad.** While a hardware keyboard is connected, a terminal, database,
+  remote desktop or editor fills the whole screen, and its bars float over it in glass and fade two seconds after you
+  last touch the screen. A tap, or a pointer moved, brings them back; typing doesn't. On a remote desktop, where the
+  pointer is the remote computer's, it brings them back at the top or bottom edge. A terminal keeps its rows and
+  columns as the bars come and go, and a remote desktop isn't resized. The keyboard bar's tools (Tools, the arrow
+  pad, Keys) float with the other bars. With VoiceOver or Switch Control on, or without a keyboard, the bars stay.
+- The editor's diagrams use Mermaid 12.4.1.
+
+### 0.4.672 (1 December 2026)
+- **An agent's command written as one line runs.** When an agent gives `open_tab` its command as one string ("sleep
+  300", "npm run dev") rather than word by word, the new tab runs it as that command line; it used to be typed as one
+  quoted word, and the tab said "command not found". A program whose path has a space in it is still run as that
+  program, and a command of more than one line is refused, with what to do instead, before any tab opens.
 
 ### 0.4.671 (30 November 2026)
 - **A new icon.** A hex nut with a dial for its face, three red marks and DEV on it: dark on a light plate, or light

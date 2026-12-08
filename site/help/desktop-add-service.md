@@ -6,7 +6,7 @@ A Desktop service lets you see and control another computer's screen, over Remot
 
 1. Choose **Add Host** to create a new machine, or select an existing host and choose **Add a service…** under **Services**.
 2. Choose **Desktop** in the service picker.
-3. In **Protocol**, choose **Remote Desktop (RDP)** or **Screen Sharing (VNC)**.
+3. In **Protocol**, choose **Remote Desktop (RDP)** or **Screen Sharing (VNC)**. For a Mac, the sheet chooses for you: once you stop typing the machine's address (or straight away, if the host already has one), it asks the machine whether it is a Mac sharing its screen, and if it is, sets **Protocol** to **Screen Sharing (VNC)** and says "This machine is a Mac, so its desktop uses Screen Sharing. Sign in with your Mac account." A protocol you choose yourself is never changed.
 4. Enter the account:
    - For RDP, enter **Username**. It is required.
    - For VNC, **Mac user name** is optional. Enter a Mac account name to sign in to Apple Screen Sharing with that account. Leave it blank for a server that accepts only a VNC password.

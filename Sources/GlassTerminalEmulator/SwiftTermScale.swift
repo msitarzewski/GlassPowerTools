@@ -80,6 +80,55 @@ enum SwiftTermScaleLayout {
     }
 }
 
+/// **iPhone and iPad: the on-screen keyboard slides the terminal up; it never resizes or scales it** (the owner,
+/// 2026-12-02: "On a mobile device, you can't not see what you're typing", after the scaled terminal of 0.4.678 "made
+/// the text way too small"). The terminal keeps the rows and columns it has with the keyboard down, so neither the
+/// program nor tmux hears a new size as the keyboard comes and goes: a resize on each made coding agents repaint their
+/// whole screen, and shrank a Mac window sharing the tmux session. Its drawing, at full size, moves up just far enough
+/// that the cursor's row and `marginRows` more clear the keyboard and anything floating on it (type-ahead's chips),
+/// and never so far that the cursor's row leaves the top. A cursor high on the screen moves nothing. The rule other
+/// tmux-centred iOS terminals settled on (termio, remux: `tasks/2026-12/2026-12-01_iphone-feedback.md`, item 3).
+enum SwiftTermKeyboardSlide {
+    /// Rows kept in sight under the cursor's: the border of a coding agent's input box and the hint line under it.
+    static let marginRows = 2
+
+    /// How much of the drawing's foot is covered, in its own points: from the top of the keyboard, less the
+    /// `chipsHeight` of what floats on it, down to `drawing`'s foot, all in one coordinate space. None without a
+    /// keyboard (a hardware one), for one that doesn't reach the drawing's foot (an iPad's floating keyboard) and for
+    /// one beside it.
+    static func overlap(keyboard: CGRect?, chipsHeight: CGFloat, drawing: CGRect) -> CGFloat {
+        guard let keyboard, keyboard.height > 0.5, !keyboard.isNull, !drawing.isEmpty,
+              keyboard.maxY >= drawing.maxY - 0.5,
+              keyboard.maxX > drawing.minX, keyboard.minX < drawing.maxX else { return 0 }
+        let top = keyboard.minY - max(0, chipsHeight)
+        guard top.isFinite else { return 0 }
+        return min(drawing.height, max(0, drawing.maxY - top))
+    }
+
+    /// How far up the drawing moves while `overlap` points of its foot are covered.
+    /// - Parameters:
+    ///   - overlap: what `overlap(keyboard:chipsHeight:drawing:)` gives; zero without a keyboard.
+    ///   - cursorRowBottom: the foot of the cursor's row, from the drawing's top.
+    ///   - rowHeight: one row's height.
+    ///   - visibleHeight: the drawing's height with the keyboard down.
+    ///   - marginRows: rows kept in sight under the cursor's.
+    ///   - pixelScale: the screen's pixels to a point, so the drawing lands on whole pixels and isn't resampled.
+    static func offset(overlap: CGFloat, cursorRowBottom: CGFloat, rowHeight: CGFloat, visibleHeight: CGFloat,
+                       marginRows: Int = marginRows, pixelScale: CGFloat = 1) -> CGFloat {
+        guard overlap > 0, rowHeight > 0, visibleHeight > 0,
+              overlap.isFinite, cursorRowBottom.isFinite, rowHeight.isFinite, visibleHeight.isFinite else { return 0 }
+        let covered = min(overlap, visibleHeight)
+        let room = visibleHeight - covered
+        // Far enough for the cursor's row and the margin to clear what covers the foot...
+        let wanted = cursorRowBottom + CGFloat(max(0, marginRows)) * rowHeight - room
+        // ...but never more than is covered, and never past the cursor's row's top, which stays in sight.
+        let limit = min(covered, max(0, cursorRowBottom - rowHeight))
+        let scale = pixelScale.isFinite && pixelScale >= 1 ? pixelScale : 1
+        // Wanted rounded up, so a margin row isn't left a part of a pixel under; the limit rounded down.
+        return max(0, min((wanted * scale).rounded(.up) / scale, (limit * scale).rounded(.down) / scale))
+    }
+}
+
 #if os(macOS)
 /// A Mac terminal's place in its pane (D75). Under Resize the terminal fills it, as it always did.
 /// Under Scale this view's bounds are scaled — AppKit draws, hit-tests and converts events through

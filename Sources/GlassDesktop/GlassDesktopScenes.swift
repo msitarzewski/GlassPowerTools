@@ -297,6 +297,10 @@ public struct GlassDesktopBootstrap<Content: View>: View {
                     // desktop with no way to a terminal is the dead end this exists to remove.
                     .glassActiveConnectionsToolbar(show: runtime.showActiveConnections,
                                                    dismissCurrent: { activeDesktop = nil })
+                    // With a hardware keyboard, the remote screen fills the screen and the bars float over it,
+                    // hiding after two seconds; the pointer is the desktop's, so only one moved to the top or bottom
+                    // edge brings them back (2026-12-01).
+                    .glassAutoHidingBars(reveal: .pointerAtEdge)
                     // The ⚡ for the strip under an iPhone Duo's fold, where the desktop puts this bar
                     // away stood like a laptop (D93); Back there is the session's `onClose`.
                     .environment(\.glassActiveConnectionsRoute, runtime.showActiveConnections.map {
@@ -379,7 +383,8 @@ extension View {
     /// toolbar on the window itself; the headset puts it in an ornament.
     @ViewBuilder func desktopWindowBar() -> some View {
         #if os(iOS)
-        NavigationStack { self }
+        // With a hardware keyboard, the bars float over the remote screen and hide on their own, as on a phone.
+        NavigationStack { self.glassAutoHidingBars(reveal: .pointerAtEdge) }
         #else
         self
         #endif

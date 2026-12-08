@@ -11,7 +11,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
     <a class="button primary" href="help/terminal-connect.html">Connect over SSH</a>
     <a class="button" href="index.html">Back to the overview</a>
   </div>
-  <p class="status-note">In the Mac's release, 0.4.665; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>). Tested against OpenSSH 10.2 for shell, SFTP, and RSA and Ed25519 sign-in.</p>
+  <p class="status-note">In the Mac's release, 0.4.698; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>). Tested against OpenSSH 10.2 for shell, SFTP, and RSA and Ed25519 sign-in.</p>
 </section>
 
 <figure class="window-shot">
@@ -140,10 +140,10 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
 
 <section class="band">
   <h2>Pick up where you left off</h2>
-  <p class="intro">With a machine's terminals kept in tmux, Active lists what runs there on every device: open on another device, detached, or open here. Choose one to join it, or take it over. A workgroup keeps each of its terminals' sessions, so after a quit, a crash or an update its windows come back on them with everything still running.</p>
+  <p class="intro">With a machine's terminals kept in tmux, Active lists what runs there on every device: under each machine, the windows its sessions are in, each with an icon for the device it's open on, and the sessions in no window, detached or open elsewhere. Search narrows it as you type. Open another device's window here, or join one session. A window open on two of your devices is the same window on each: add, close or move a tab on one, and the others follow. A workgroup keeps each of its terminals' sessions, so after a quit, a crash or an update its windows come back on them with everything still running.</p>
   <p>Active shows the coding agent's mark beside its terminal, pulsing while the agent works. A bar at a row's edge says when its agent needs you, finished or hit an error, or when a terminal bell rang out of sight, and clears when you look at that terminal. On iPhone, iPad and Vision Pro, <strong>Select</strong> gathers open terminals and running sessions into one window.</p>
   <figure class="window-shot">
-    <img class="bezel only-dark" src="static/shots/macbook-active-dark.webp" width="3860" height="2540" loading="lazy" alt="Active in the Connections window on a Mac: tmux sessions running on alpha (shop, open elsewhere; jobs, detached), on build (release, open elsewhere) and on nas (backups, detached), each with its repository and branch or folder, and when it was last used.">
+    <img class="bezel only-dark" src="static/shots/macbook-active-dark.webp" width="3860" height="2540" loading="lazy" alt="Active in the Connections window on a Mac: tmux sessions running on alpha (shop, in the Shop window on a Mac and the Lab window on Vision Pro; jobs, in no window and detached), on build (release, in the Shop window on a Mac) and on nas (backups, detached), each with its repository and branch or folder, and when it was last used.">
     <img class="bezel only-light" src="static/shots/macbook-active-light.webp" width="3860" height="2540" loading="lazy" alt="The same window in the light appearance.">
     <figcaption>Active on a Mac: sessions running on three machines, to open here.</figcaption>
   </figure>
@@ -154,7 +154,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
   <h2>Every window at a glance</h2>
   <p class="intro">On the Mac, press ⇧⌘\, or pinch in on a terminal, and every window you have open is laid out as live pictures: a group for each terminal window with a picture of each tab, then your databases, desktops and the editor. Type to find a terminal by its name, folder or branch, choose a picture to go there, or drag a tab onto another window's group to move it, still running.</p>
   <figure class="window-shot">
-    <img class="bezel only-dark" src="static/shots/macbook-all-windows-dark.webp" width="3860" height="2540" loading="lazy" alt="Show All Windows on a Mac: the screen dimmed and blurred, a field at the top to type a terminal's name or folder, and every open window as a live picture, in groups. The alpha window's three terminal tabs, the first running btop and selected; Databases, with the shop database; Desktops, with bravo's remote screen; and Editor, with ShippingAddress.swift open.">
+    <img class="bezel only-dark" src="static/shots/macbook-all-windows-dark.webp" width="3860" height="2540" loading="lazy" alt="Show All Windows on a Mac: the screen dimmed and blurred, a field at the top to type a terminal's name or folder, and every open window in groups. The alpha window's three terminal tabs, the first running btop and selected; Databases, with the shop database; Desktops, with bravo's remote screen; and Editor, with ShippingAddress.swift open.">
     <img class="bezel only-light" src="static/shots/macbook-all-windows-light.webp" width="3860" height="2540" loading="lazy" alt="The same, in the light appearance.">
     <figcaption>Show All Windows on a Mac: a terminal window's three tabs, a database, a desktop and the editor.</figcaption>
   </figure>
@@ -164,7 +164,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
 <section class="band">
   <h2>A window's tabs, side by side</h2>
   <p class="intro"><strong>Terminal Overview</strong> (⌥⌘G on the Mac) shows a window's tabs as live pictures: in a grid, as Show All Windows draws them, or as a carousel, one in front and large with the rest turned toward it on either side, like an album view. Swipe, drag or press the arrow keys to go along the row, and click the one in front or press Return to open it. With Auto-focus on activity, the tab that is printing comes forward. On iPhone and iPad, <strong>Terminal View</strong> at the top left chooses Tabs, Grid or Carousel; on Vision Pro it is in the window's bar.</p>
-  <p class="status-note">In the Mac's release, 0.4.665, and in the beta for iPhone, iPad and Vision Pro.</p>
+  <p class="status-note">In the Mac's release, 0.4.698, and in the beta for iPhone, iPad and Vision Pro.</p>
   <div class="gallery">
     <figure>
       <img class="bezel only-dark" src="static/shots/macbook-carousel-dark.webp" width="3860" height="2540" loading="lazy" alt="A terminal window's overview on a Mac, as the carousel: five tabs as live pictures in a row. In front, a coding agent at work on the shop, explaining why the jobs worker keeps restarting; on the left, turned toward it, btop on alpha and another agent; on the right, two more agents; each reflected below, and the one in front named, Claude Code, under the row.">
@@ -192,29 +192,34 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
 
 <section class="band">
   <h2>On each device</h2>
-  <p class="intro">Written from the app's code, and checked on each device on 2026-10-08. On 2026-11-14 the Mac, the iPhone and the Vision Pro ran 0.4.619. Not every newer change has been tried on every device yet, and Scale Text on iPad only in Apple's simulator.</p>
+  <p class="intro">Written from the app's code, and checked on each device on 2026-10-08. On 2026-12-08 the Mac, the iPhone Duo and the Vision Pro ran 0.4.698. Not every newer change has been tried on every device yet, and Scale Text on iPad only in Apple's simulator.</p>
   <div class="two">
     <div>
       <h3>Vision Pro</h3>
       <p>Each connection opens its own window, named after the machine, with its tabs in a sidebar. A pinch on <strong>Terminal View</strong> shrinks the window into a small glass orb with its terminal live inside and its tabs as dots around it, and a hold chooses tabs, grid, carousel or the orb. Orbs can gather in one dock. Select text as Apple's own apps do, with pinches or a trackpad, even while tmux has the mouse. Focus Mode surrounds you with a room of your choosing, and can move, keep time and play its sounds.</p>
       <h3>Mac</h3>
-      <p>A terminal window with tabs and split panes, keyboard shortcuts, a command palette that reaches every machine and service, and a local shell. The plus button lists the terminals already running on each machine, to open one as a tab, and each tab's tooltip names its tmux session, machine, program and folder. When a machine in your library is this Mac, its Terminal opens a local shell rather than an SSH connection to itself. Opening the tab sidebar widens the window rather than taking room from the terminal, so its rows and columns stay as they are. Programs such as Claude Code draw smoothly: the terminal answers the questions they ask before they draw, and takes each screen update as one frame.</p>
+      <p>A terminal window with tabs and split panes, keyboard shortcuts, a command palette that reaches every machine and service, and a local shell. Shrink to Orb puts a window in a dock of Liquid Glass orbs, live and still connected. A tab's tools menu opens the shell's folder in the file browser or the Editor, the Editor following you to a machine you've reached with <code>ssh</code> from a local tab. Scripts written for Terminal's AppleScript run here. The plus button lists the terminals already running on each machine, to open one as a tab, and each tab's tooltip names its tmux session, machine, program and folder. When a machine in your library is this Mac, its Terminal opens a local shell rather than an SSH connection to itself. Opening the tab sidebar widens the window rather than taking room from the terminal, so its rows and columns stay as they are. Programs such as Claude Code draw smoothly: the terminal answers the questions they ask before they draw, and takes each screen update as one frame.</p>
     </div>
     <div>
       <h3>iPad and iPhone</h3>
-      <p>The terminal takes the screen, and the session keeps running when you go back to the library. A bar above the on-screen keyboard has Escape, Tab, Control, arrows, F1–F12 and a cursor pad. Pull down from the top bar to see everything open.</p>
+      <p>The terminal takes the screen, and the session keeps running when you go back to the library. A bar above the on-screen keyboard has Escape, Tab, Control, arrows, F1–F12 and a cursor pad; the keyboard slides the terminal up rather than shrinking it, so a program doesn't redraw. With a hardware keyboard the terminal fills the screen and its bars fade while you type. Touch and hold to select and copy, as in Apple's own apps. On iPhone, the name at the top lists the window's tabs as the sidebar does, agents' workers under them. Pull down from the top bar to see everything open. On an iPhone Duo half open like a laptop, the terminal stays above the fold and the keyboard comes up below it.</p>
+      <figure class="window-shot">
+        <img class="bezel" src="static/shots/duo-laptop-terminal.webp" width="1600" height="1210" loading="lazy" alt="An iPhone Duo half open like a small laptop. Above the fold, a terminal on alpha running btop: the CPU's graph and cores, memory and disks, and the shop's processes with shop-web selected. Below the fold, a strip with Tools, the cursor pad and Keys, then the on-screen keyboard.">
+        <figcaption><strong>iPhone Duo, half open.</strong> The terminal above the fold, the keyboard below it.</figcaption>
+      </figure>
     </div>
   </div>
 </section>
 
 <section class="band" id="agent-tabs">
   <h2>Agents in tabs (beta)</h2>
-  <p class="intro">An optional beta on the Mac, off until you turn it on in Settings, and then only in tabs you allow one at a time. An agent in such a tab runs the <code>glass</code> command to open tabs beside it, start other agents there and type its instructions in, as a paste, after a line saying which tab sent it. The tabs it opens sit under it in the sidebar, and on your other devices too.</p>
+  <p class="intro">An optional beta on the Mac, off until you turn it on in Settings, and then only in tabs you allow one at a time. An agent in such a tab uses glass, as tools you add to it or as the <code>glass</code> command, to open tabs beside it, start other agents there and type its instructions in, as a paste, after a line saying which tab sent it. The tabs it opens sit under it in the sidebar, and on your other devices too.</p>
   <ul class="list">
     <li>It sends only to an agent at rest: never into a permission prompt or a question, which are yours to answer, and never at a shell prompt.</li>
     <li>Type in a tab to take it over; the agent that opened it waits until you hand it back.</li>
     <li>One level: a tab an agent opened can't open tabs itself. It drives only the tabs it opened, at most eight, on this Mac.</li>
-    <li>Nothing is added to an agent's tools or settings. It uses <code>glass</code> when you tell it to.</li>
+    <li>Answering a question in a tab an agent opened, such as a sign-in, doesn't take the tab over.</li>
+    <li>Nothing is added to an agent's tools or settings until you choose <strong>Add</strong> for it in Settings, which gives it glass's tools through its own <code>mcp add</code>; otherwise it uses the <code>glass</code> command when you tell it to.</li>
   </ul>
   <p><a href="help/terminal-agent-tabs.html">Let agents work in tabs</a></p>
 </section>
@@ -242,6 +247,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
     <a class="card" href="help/terminal-sessions.html"><h3>Work in a terminal</h3><p>Windows, tabs, splits, scaling, suggestions, a lost connection, bells, editing the line, links and paths, file previews, search, paste review, snippets, recording.</p></a>
     <a class="card" href="help/terminal-tmux.html"><h3>Keep terminals running</h3><p>tmux sessions, Active, basic terminals, and the Mac's local terminals.</p></a>
     <a class="card" href="help/terminal-agent-tabs.html"><h3>Agents in tabs (beta)</h3><p>Let an agent open tabs, start other agents and type into them, where you can watch.</p></a>
+    <a class="card" href="help/terminal-applescript.html"><h3>AppleScript</h3><p>Scripts written for Terminal, on the Mac: type into tabs, open them, read them.</p></a>
     <a class="card" href="help/terminal-files.html"><h3>Files over SFTP</h3><p>Browse, transfer and edit files on a server.</p></a>
     <a class="card" href="help/terminal-port-forwarding.html"><h3>Port forwarding</h3><p>Local, remote and SOCKS5 forwards.</p></a>
     <a class="card" href="help/terminal-workgroups.html"><h3>Workgroups</h3><p>Save sets of terminals and open them together.</p></a>

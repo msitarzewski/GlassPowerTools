@@ -228,7 +228,8 @@ headset and iPhone, said as such.
   (`tmp/layout-draft/bite.zsh`, `bite.log`: the tie, unknown schema, a session twice, titles at once, never closed,
   never expiring, published before the save, published before the first read; and separately the pause, the restored
   tab ID, the settled guard, a tab getting its session). GlassShellTests 445, GlassTerminalTests 1,320 pass.
-- **Not done yet:** his CloudKit Console deploy of `LayoutItem` (Development schema: record type `LayoutItem`, fields
+- **Done 2026-12-01:** `LayoutItem` deployed to Production (`../2026-12/2026-12-01_iphone-feedback.md`, item 6).
+- **Was not done yet:** his CloudKit Console deploy of `LayoutItem` (Development schema: record type `LayoutItem`, fields
   `item` Bytes, `updatedAt` Date/Time; then Deploy Schema Changes to Production). Until then each save is refused and
   Settings says so. Two devices live: not yet seen. The Mac's snapshot (`layoutTabs`) has no unit test (it needs live
   windows); seen only when the layout syncs.

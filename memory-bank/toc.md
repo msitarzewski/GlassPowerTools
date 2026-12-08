@@ -168,6 +168,8 @@ source applications are obsolete and no longer compile.
 | [Agent tabs](tasks/2026-11/2026-11-27_agent-tabs.md) | An agent in a tab opens tabs, starts other agents and types to them (beta on the Mac): the study, phases 0–3 (state on tabs, the `glass` command, glass's tools as an MCP server, the allowed tab's banner), every VM run and fix; 0.4.654–0.4.670 |
 | [The new icon, everywhere](tasks/2026-11/2026-11-30_new-icon.md) | icon-lab's suite release in the app, the Connections orbs, the site and help (D116); the case-only rename a commit must carry; 0.4.671 |
 | [git-secrets](tasks/2026-11/2026-11-30_git-secrets.md) | Commit, message and push checks, public patterns here and private ones outside, `.gitallowed`, the bite checks and the history scan (D117, rule 68) |
+| [December's index](tasks/2026-12/README.md) | Each December task in order, with its builds, his words and its state |
+| [iPhone and iPad full screen with a keyboard](tasks/2026-12/2026-12-01_ios-auto-hiding-bars.md) | With a hardware keyboard a session fills the screen and its bars float over it, hiding after 2 s; a tap or a pointer brings them back (`GlassAutoHidingBars`); the pinch is the Mac's only |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

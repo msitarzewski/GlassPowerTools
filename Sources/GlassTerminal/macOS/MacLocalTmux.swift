@@ -60,6 +60,9 @@ enum MacLocalTmux {
         /// Has a session keep its own bell (`TerminalTmux.bellHookArguments`), or clears the one it keeps
         /// (`clearBellArguments`) — `true` sets the hook, `false` clears (2026-11-15). Stand-ins: nothing.
         var bell: @Sendable (_ session: String, _ hook: Bool, _ tmux: String) -> Void = { _, _, _ in }
+        /// Keeps sessions' windows on them (`TerminalTmux.windowArguments`, D113 phase 2); true when tmux took them
+        /// all. Stand-ins: false, so a test never writes this Mac's sessions.
+        var keepWindows: @Sendable (_ keeps: [TerminalTmux.WindowKeep], _ tmux: String) -> Bool = { _, _ in false }
 
         nonisolated static let live = Server(
             executablePath: { MacLocalTmux.executablePath() },
@@ -102,6 +105,11 @@ enum MacLocalTmux {
                 guard let arguments = hook ? TerminalTmux.bellHookArguments(session: session)
                                            : TerminalTmux.clearBellArguments(session: session) else { return }
                 _ = MacLocalTmux.run(tmux, arguments)
+            },
+            keepWindows: { keeps, tmux in
+                // Argv, never a shell: a window's name is whatever someone typed.
+                guard let arguments = TerminalTmux.windowArguments(keeps) else { return true }
+                return MacLocalTmux.run(tmux, arguments) != nil
             }
         )
     }

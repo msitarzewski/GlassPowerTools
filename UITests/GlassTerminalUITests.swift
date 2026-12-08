@@ -193,7 +193,7 @@ final class GlassTerminalUITests: XCTestCase {
     private func addHost(named name: String, address: String, terminal fixture: HostFixture? = nil,
                          placeholderUser: String = "tester") throws {
         let empty = element("connection-library-add-host-empty")
-        if empty.waitForExistence(timeout: 3) { press(empty) } else { press("connection-library-add-host") }
+        if empty.waitForExistence(timeout: 3) { press(empty) } else { app.pressLibraryAddHost() }
         type(name, into: "host-editor-name")
         type(address, into: "host-editor-address")
         // A service is required: Add Host pre-selects the first available tab and its fields are

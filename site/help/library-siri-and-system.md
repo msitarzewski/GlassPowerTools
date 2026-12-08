@@ -85,3 +85,7 @@ Also:
 
 - **Open With** ▸ **Glass Power Tools** on a folder, or dropping a folder on the app's Dock icon, opens a terminal there. A `.command` script opened this way runs in a new terminal tab; other files, `.sh` scripts among them, open in the editor (see [Open the Editor](editor-opening.md#open-text-files-from-the-finder)).
 - The Dock icon's menu has **New Terminal Window**, then up to eight of your favorite and recent machines. Choosing a machine connects to its terminal, or to its first service when it has no terminal.
+
+## AppleScript (Mac)
+
+A script written for Terminal runs in Glass Power Tools with the application's name changed to **Glass Power Tools**. It can type into a terminal tab, on this Mac or connected to another machine, open a tab running a command, and read what a tab shows. The first time an app sends Glass Power Tools a script, macOS asks whether to let it. See [Script terminals with AppleScript](terminal-applescript.md).

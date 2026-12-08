@@ -76,7 +76,18 @@ public final class GlassDesktopRuntime {
     public init(layers: GlassLayerStore? = nil, app: DesktopAppModel? = nil) {
         self.layers = layers ?? GlassLayerStore()
         // A window's own settings (W25) are kept on this device, beside All Desktops'.
-        self.app = app ?? DesktopAppModel(windowSettings: DesktopWindowSettingsStore(defaults: GlassUITestRun.settingsDefaults))
+        self.app = app ?? DesktopAppModel(credentialAccess: Self.uiTestCredentials,
+                                          windowSettings: DesktopWindowSettingsStore(defaults: GlassUITestRun.settingsDefaults))
+    }
+
+    /// Passwords kept in memory for a UI-test run that asks (`--ui-testing <uuid>
+    /// --ui-testing-memory-credentials`, Debug only): the macOS VM's ad hoc build has no Keychain
+    /// group, so a desktop's password could not be saved there and no real session could be opened
+    /// (2026-12-06, checking a Mac's trackpad scroll against a real Screen Sharing server).
+    private static var uiTestCredentials: DesktopCredentialAccess? {
+        guard GlassUITestRun.identifier != nil,
+              ProcessInfo.processInfo.arguments.contains("--ui-testing-memory-credentials") else { return nil }
+        return .inMemory()
     }
 
     func enqueue(_ request: Request) {

@@ -23,6 +23,7 @@ import GlasSecretStore
 @testable import GlassRDPTransport
 @testable import GlassVNCTransport
 @testable import GlassDesktop
+import VNCKit
 
 private actor SessionGate {
     private var entered = false
@@ -90,6 +91,8 @@ private final class SessionFixture {
         }
         value.disconnect = { _ in }
         value.resize = { _, size, scale in self.sizes.append(size); self.scaleFactors.append(scale) }
+        // Never the network: a test that wants the Screen Sharing port to answer says so.
+        value.probeScreenSharing = { _ in nil }
         return value
     }
     func model(_ operations: DesktopSessionOperations? = nil) -> DesktopSessionModel {
@@ -1199,4 +1202,244 @@ struct DesktopClipboardWaitTests {
         #expect(model.errorMessage?.contains("clipboard setting") == true)
         model.close()
     }
+}
+
+/// A Mac saved as Remote Desktop (2026-12-06): the owner's Mac refused it, and the window said only
+/// "The remote desktop could not be opened. Check the connection and try again."
+@Suite("A Mac saved as Remote Desktop")
+@MainActor
+struct ScreenSharingInsteadTests {
+    private static let refused = "connect failed: connect failed: Connection refused"
+
+    @Test func refusedRemoteDesktopOnAMacOffersScreenSharing() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        var probed: [String] = []
+        var operations = fixture.operations
+        operations.probeScreenSharing = { host in probed.append(host); return .mac }
+        let model = fixture.model(operations)
+        try await model.connect(username: "alice", domain: nil, password: "test secret")
+        await model.receive(.state(.failed(Self.refused)), attempt: model.attemptID, connection: fixture.connection)
+        #expect(probed == ["server.example"])
+        let failure = try #require(model.failurePresentation)
+        #expect(failure.offersScreenSharing)
+        #expect(failure.title == "This Mac Uses Screen Sharing")
+        #expect(failure.message.contains("Server is a Mac"))
+        #expect(!failure.message.contains("Check the connection"))
+        #expect(failure.details == Self.refused)
+        await model.close().value
+    }
+
+    @Test func anotherVNCServerIsOfferedScreenSharingToo() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        var operations = fixture.operations
+        operations.probeScreenSharing = { _ in .vnc }
+        let model = fixture.model(operations)
+        try await model.connect(username: "alice", domain: nil, password: "test secret")
+        await model.receive(.state(.failed(Self.refused)), attempt: model.attemptID, connection: fixture.connection)
+        let failure = try #require(model.failurePresentation)
+        #expect(failure.offersScreenSharing)
+        #expect(failure.title == "Remote Desktop Isn't On")
+        await model.close().value
+    }
+
+    /// Nothing on the Screen Sharing port either: the failure is the general one, with Reconnect.
+    @Test func nothingOnTheScreenSharingPortKeepsTheGeneralFailure() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        var probed = 0
+        var operations = fixture.operations
+        operations.probeScreenSharing = { _ in probed += 1; return nil }
+        let model = fixture.model(operations)
+        try await model.connect(username: "alice", domain: nil, password: "test secret")
+        await model.receive(.state(.failed(Self.refused)), attempt: model.attemptID, connection: fixture.connection)
+        #expect(probed == 1)
+        let failure = try #require(model.failurePresentation)
+        #expect(!failure.offersScreenSharing)
+        #expect(failure.title == "Unable to Connect")
+        await model.close().value
+    }
+
+    /// A machine that took the connection is a Remote Desktop server with something else wrong: the
+    /// Screen Sharing port is not asked, and nothing suggests switching.
+    @Test func aFailureAfterReachingTheServerIsNotProbed() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        var probed = 0
+        var operations = fixture.operations
+        operations.probeScreenSharing = { _ in probed += 1; return .mac }
+        let model = fixture.model(operations)
+        try await model.connect(username: "alice", domain: nil, password: "test secret")
+        await model.receive(.state(.failed("receive failed: the connection was closed")), attempt: model.attemptID,
+                            connection: fixture.connection)
+        #expect(probed == 0)
+        #expect(model.failurePresentation?.offersScreenSharing == false)
+        await model.close().value
+    }
+
+    /// A desktop that was showing and dropped is "Connection Lost", never a protocol question.
+    @Test func aDroppedDesktopIsNotProbed() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        var probed = 0
+        var operations = fixture.operations
+        operations.probeScreenSharing = { _ in probed += 1; return .mac }
+        let model = fixture.model(operations)
+        try await fixture.ready(model)
+        await model.receive(.state(.failed(Self.refused)), attempt: model.attemptID, connection: fixture.connection)
+        #expect(probed == 0)
+        #expect(model.failurePresentation?.offersScreenSharing == false)
+        await model.close().value
+    }
+
+    /// Use Screen Sharing saves the desktop as Screen Sharing on 5900 with the same account and
+    /// password, and connects again over VNC: a Mac then signs in with that account.
+    @Test func useScreenSharingSavesTheDesktopAndConnectsOverVNC() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        var operations = fixture.operations
+        operations.probeScreenSharing = { _ in .mac }
+        let model = fixture.model(operations)
+        try await model.connect(username: "alice", domain: nil, password: "test secret")
+        await model.receive(.state(.failed(Self.refused)), attempt: model.attemptID, connection: fixture.connection)
+        await model.useScreenSharing()
+
+        let saved = try #require(fixture.app.connections.first)
+        #expect(saved.protocol == .vnc)
+        #expect(saved.port == 5900)
+        #expect(saved.username == "alice")
+        #expect(saved.credentialID == fixture.connection.credentialID)
+        #expect(model.connection.protocol == .vnc)
+        let vnc = try #require(fixture.vncConfigurations.last)
+        #expect(vnc.host == "server.example")
+        #expect(vnc.port == 5900)
+        #expect(vnc.username == "alice")
+        #expect(vnc.password == "test secret")
+        #expect(fixture.connected.last is GlassVNCSession)
+        #expect(model.state == .connecting)
+        #expect(model.failurePresentation == nil)
+        await model.close().value
+    }
+
+    /// A save that fails leaves the desktop as it was and says what to do.
+    @Test func aSwitchThatCannotSaveSaysSo() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        var operations = fixture.operations
+        operations.probeScreenSharing = { _ in .mac }
+        operations.useScreenSharing = { _, _ in throw DesktopError.libraryUnavailable }
+        let model = fixture.model(operations)
+        try await model.connect(username: "alice", domain: nil, password: "test secret")
+        await model.receive(.state(.failed(Self.refused)), attempt: model.attemptID, connection: fixture.connection)
+        await model.useScreenSharing()
+        #expect(model.connection.protocol == .rdp)
+        #expect(model.failurePresentation?.offersScreenSharing == true)
+        #expect(model.screenSharingSwitchError?.contains("choose Screen Sharing") == true)
+        #expect(fixture.vncConfigurations.isEmpty)
+        await model.close().value
+    }
+
+    /// RFB has no domain: a desktop that had one is saved without it, and its password is saved again
+    /// under the account as it now reads, so the next sign-in finds it.
+    @Test func aDomainIsDroppedAndThePasswordKept() async throws {
+        var saved: [RDPCredential] = []
+        let access = DesktopCredentialAccess(retrieve: { _, _, _ in
+            RDPCredential(username: "alice", domain: "LAB", password: "test secret")
+        }, save: { credential, _, _ in saved.append(credential) }, delete: { _, _ in },
+           availability: { _, _ in .available }, migrate: { _, _, _ in })
+        let fixture = try SessionFixture(credentialAccess: access)
+        defer { fixture.clean() }
+        fixture.connection.domain = "LAB"
+        try await fixture.prepare()
+        let switched = try await fixture.app.useScreenSharing(for: fixture.connection)
+        #expect(switched.protocol == .vnc)
+        #expect(switched.domain == "")
+        #expect(switched.port == 5900)
+        let credential = try #require(saved.last)
+        #expect(credential.username == "alice")
+        #expect((credential.domain ?? "") == "")
+        #expect(credential.password.toUTF8String() == "test secret")
+    }
+
+    // MARK: The add form
+
+    @Test func aMacsAddressChoosesScreenSharing() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        let draft = DesktopServiceDraft(app: fixture.app)
+        draft.probeDelay = .zero
+        draft.probe = { host in host == "imac.example" ? .mac : nil }
+        #expect(draft.desktopProtocol == .rdp)
+        draft.hostAddressDidChange("imac.example")
+        await draft.pendingProbe?.value
+        #expect(draft.desktopProtocol == .vnc)
+        #expect(draft.choseScreenSharingForMac)
+        #expect(draft.resolvedPort == 5900)
+        // An address that is not a Mac puts it back.
+        draft.hostAddressDidChange("windows.example")
+        await draft.pendingProbe?.value
+        #expect(draft.desktopProtocol == .rdp)
+        #expect(!draft.choseScreenSharingForMac)
+        #expect(draft.resolvedPort == 3389)
+    }
+
+    /// Only Apple's greeting moves the picker: a Linux machine may serve both.
+    @Test func anotherVNCServerLeavesRemoteDesktop() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        let draft = DesktopServiceDraft(app: fixture.app)
+        draft.probeDelay = .zero
+        draft.probe = { _ in .vnc }
+        draft.hostAddressDidChange("linux.example")
+        await draft.pendingProbe?.value
+        #expect(draft.desktopProtocol == .rdp)
+        #expect(!draft.choseScreenSharingForMac)
+    }
+
+    /// A protocol chosen by hand is the person's: the address never moves it.
+    @Test func aProtocolChosenByHandStays() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        let draft = DesktopServiceDraft(app: fixture.app)
+        draft.probeDelay = .zero
+        draft.probe = { _ in .mac }
+        draft.hostAddressDidChange("imac.example")
+        await draft.pendingProbe?.value
+        #expect(draft.desktopProtocol == .vnc)
+        draft.chooseProtocol(.rdp)
+        #expect(!draft.choseScreenSharingForMac)
+        draft.hostAddressDidChange("imac2.example")
+        await draft.pendingProbe?.value
+        #expect(draft.desktopProtocol == .rdp)
+    }
+
+    /// A saved desktop keeps the protocol it has; its address is not asked.
+    @Test func aSavedDesktopIsNotAsked() async throws {
+        let fixture = try SessionFixture()
+        defer { fixture.clean() }
+        try await fixture.prepare()
+        let draft = DesktopServiceDraft(editing: fixture.connection, app: fixture.app)
+        draft.probeDelay = .zero
+        let asked = ProbeCount()
+        draft.probe = { _ in asked.add(); return .mac }
+        draft.hostAddressDidChange("server.example")
+        await draft.pendingProbe?.value
+        #expect(asked.value == 0)
+        #expect(draft.desktopProtocol == .rdp)
+    }
+}
+
+private final class ProbeCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func add() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
 }

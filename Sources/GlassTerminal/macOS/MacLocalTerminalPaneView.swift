@@ -861,19 +861,22 @@ enum MacLocalTerminalConfiguration {
     ///   a bare shell. Without tmux on the Mac the pane falls back to the shell.
     /// - Parameter joining: the pane has been in `tmuxSession` (2026-11-19): attach only, never make it. Gone, tmux
     ///   says so and leaves, and the pane closes as after an `exit` (`MacLocalTerminalExitPolicy`).
+    /// - Parameter environment: the Mac's environment, the app's own; a test gives one of its own, since the one it runs
+    ///   in may be a Glass tab's, which already sets the agents' switches (2026-12-01).
     static func resolve(shell: String?, directory: String?, tmuxSession: String? = nil,
-                        tmux: String? = nil, joining: Bool = false) -> SwiftTermLocalProcessConfiguration {
+                        tmux: String? = nil, joining: Bool = false,
+                        environment macEnvironment: [String: String] = ProcessInfo.processInfo.environment)
+        -> SwiftTermLocalProcessConfiguration {
         let requestedShell = expandedPath(shell)
         let loginShell = getpwuid(getuid()).flatMap { entry in
             entry.pointee.pw_shell.map { String(cString: $0) }
         }
         let fallbackShell = expandedPath(loginShell)
-            ?? expandedPath(ProcessInfo.processInfo.environment["SHELL"])
+            ?? expandedPath(macEnvironment["SHELL"])
             ?? "/bin/zsh"
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let currentDirectory = expandedPath(directory) ?? home
-        let processEnvironment = environment(from: ProcessInfo.processInfo.environment,
-                                             shell: requestedShell ?? fallbackShell)
+        let processEnvironment = environment(from: macEnvironment, shell: requestedShell ?? fallbackShell)
         // A folder gone by the time the process starts — deleted since this pane opened there
         // (W37: a new terminal opens where the one in front was), or on a volume since unmounted —
         // starts it at Home rather than leaving a pane that cannot start, or a tmux session it
@@ -883,7 +886,7 @@ enum MacLocalTerminalConfiguration {
         let server = MacLocalTmux.server
         let named = tmux != nil
         if let tmuxSession, let tmux = tmux ?? server.executablePath() {
-            let launch = tmuxLaunch(shell: shell, directory: directory)
+            let launch = tmuxLaunch(shell: shell, directory: directory, environment: macEnvironment)
             // A pane reattaching after a restart would start the server itself, in the app's
             // coalition: launchd starts it first (`MacTmuxService`). Not for a tmux the caller
             // names, which is not the server's.
@@ -917,12 +920,14 @@ enum MacLocalTerminalConfiguration {
     /// What a pane's tmux session starts with (D47): the pane's folder, and the environment below.
     /// tmux runs the login shell itself; a shell someone chose is the session's command, which tmux
     /// uses only when it creates the session — so the claim that creates it passes the same.
-    static func tmuxLaunch(shell: String?, directory: String?) -> MacLocalTmux.Launch {
+    static func tmuxLaunch(shell: String?, directory: String?,
+                           environment macEnvironment: [String: String] = ProcessInfo.processInfo.environment)
+        -> MacLocalTmux.Launch {
         // tmux runs the login shell itself when none is chosen: that shell is the one integrated.
         let loginShell = getpwuid(getuid()).flatMap { entry in entry.pointee.pw_shell.map { String(cString: $0) } }
         // Its integration goes to the session, not the server (`TerminalLocalShellIntegration.tmuxEnvironment`).
         let split = TerminalLocalShellIntegration.tmuxEnvironment(
-            environment(from: ProcessInfo.processInfo.environment, shell: expandedPath(shell) ?? loginShell))
+            environment(from: macEnvironment, shell: expandedPath(shell) ?? loginShell))
         let agentTabs = agentTabsEnvironment(split.rest)
         return MacLocalTmux.Launch(
             directory: expandedPath(directory) ?? FileManager.default.homeDirectoryForCurrentUser.path,

@@ -857,9 +857,12 @@ struct DatabaseWorkspaceView: View {
             schemaBrowser
                 .databaseSidebarColumnWidth()
                 .databaseWorkspaceSidebarMaterial()
+                // Each column's own bar hides with the screen's (`glassAutoHidingBars`, iPad).
+                .glassAutoHidingBarsInside()
         } detail: {
             detailSurface
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .glassAutoHidingBarsInside()
         }
         #if os(macOS)
         .toolbar { workspaceToolbar }
@@ -870,6 +873,9 @@ struct DatabaseWorkspaceView: View {
         #else
         .toolbar { workspaceToolbar }
         .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections, dismissCurrent: { showConnections() })
+        // With a hardware keyboard, the tables fill the screen and the bars float over them, hiding after two
+        // seconds (the owner, 2026-12-01).
+        .glassAutoHidingBars()
         #endif
     }
     #endif
@@ -882,6 +888,7 @@ struct DatabaseWorkspaceView: View {
             schemaBrowser
                 .toolbar { workspaceToolbar }
                 .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections, dismissCurrent: { showConnections() })
+                .glassAutoHidingBars()
                 .navigationDestination(for: DatabaseCompactRoute.self) { _ in
                     detailSurface
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -889,6 +896,7 @@ struct DatabaseWorkspaceView: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { workspaceToolbar }
                         .glassActiveConnectionsToolbar(show: runtime?.showActiveConnections, dismissCurrent: { showConnections() })
+                        .glassAutoHidingBars()
                 }
         }
         // Going back is the only way the detail leaves the stack, and the back button is the

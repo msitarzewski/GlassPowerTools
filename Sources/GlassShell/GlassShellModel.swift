@@ -99,6 +99,11 @@ public final class GlassShellModel: GlassServiceStore {
     public internal(set) var uncheckedMachines: [GlassUncheckedMachine] = []
     /// Terminals that closed because their sessions had ended, per machine, and why, until dismissed (2026-11-19).
     public internal(set) var closedTerminals: [GlassClosedTerminals] = []
+    /// What each machine that answered that same ask said runs there, and the windows a Mac's app there holds: what
+    /// Active lists the other devices' windows by (`GlassActiveLayout`, 2026-12-02).
+    public internal(set) var machineAnswers: [GlassMachineAnswer] = []
+    /// When each machine last answered, this run: said under one that doesn't answer now.
+    public internal(set) var machineLastAnswered: [EndpointID: Date] = [:]
     /// The shared layout (2026-11-22, phase 1): what every device has open. Nil until the app supplies a store
     /// (`enableLayoutSync`), so a test or a build with no business with iCloud has none.
     public internal(set) var layoutSync: GlassLayoutSync?
@@ -110,6 +115,8 @@ public final class GlassShellModel: GlassServiceStore {
     /// Screenshots only (`demoRunningSessions`): Active keeps the made-up sessions it was given,
     /// rather than asking machines at made-up addresses, which never answer.
     @ObservationIgnored var demoHoldsRunningSessions = false
+    /// Screenshots only (`demoWindowsElsewhere`): the other devices' windows, in place of the shared layout's.
+    var demoWindowsElsewhere: [GlassLayoutWindowElsewhere]?
     #endif
     /// Connections handed to a capability that has not reported back yet, and when each began
     /// (W29). Removed on the capability's one report, whatever it says.
@@ -2174,6 +2181,23 @@ extension GlassShellModel {
         runningSessions = sessions
         uncheckedMachines = []
         runningSessionsCheckedAt = .now
+        // What Active makes of them, a moment later: the Mac's picture of 2026-12-06 came out empty.
+        let log = Logger(subsystem: "com.glasspowertools", category: "demo")
+        log.info("demo running sessions: \(sessions.count) given")
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            log.info("demo running sessions after 8 s: \(self.runningSessions.count) kept, \(self.listedRunningSessions.count) listed, \(self.activeMachines().count) machines, \(self.hosts.count) hosts")
+        }
+    }
+
+    /// Screenshots only: other devices' windows, as the shared layout would bring them, and the machines' word that the
+    /// running sessions given (`demoRunningSessions`) run there, so Active draws an icon for each device one is open on.
+    public func demoWindowsElsewhere(_ windows: [GlassLayoutWindowElsewhere]) {
+        demoWindowsElsewhere = windows
+        let byMachine = Dictionary(grouping: runningSessions.compactMap(\.attachment), by: \.endpointID)
+        machineAnswers = byMachine.map { endpoint, sessions in
+            GlassMachineAnswer(endpointID: endpoint, sessions: sessions.map { .init(name: $0.name, created: $0.created) })
+        }
     }
 
     /// Screenshots only: other devices' counts, as iCloud would bring them (D81) — each a name and,

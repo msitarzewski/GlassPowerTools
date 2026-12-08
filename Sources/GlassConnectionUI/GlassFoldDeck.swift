@@ -137,11 +137,18 @@ public struct GlassFoldDeck<Work: View, Strip: View, Panel: View>: View {
     public var body: some View {
         VStack(spacing: 0) {
             work
-                // Down to the fold. With the keyboard up its top is the fold, so this is all the
-                // room there is; with it away, the deck has the rest.
-                .frame(height: laptopFold.map { max(0, min(frame.height, $0.globalFrame.minY - frame.minY)) })
+                // Down to the fold, keyboard or not; with the keyboard away, the deck has the rest.
+                .frame(height: laptopFold.map { max(0, $0.globalFrame.minY - frame.minY) })
             if laptopFold != nil { Spacer(minLength: 0) }
         }
+        // From the top. iOS's keyboard room begins 17 points above the fold (the Duo simulator,
+        // 2026-12-07), so with the keyboard up the work runs on past the room's foot to the fold.
+        // Placed as it was, at the foot, it went off the top of the screen instead: a terminal's
+        // first row cut off once the bars hid. Made to fit the room, it lost two rows each time the
+        // keyboard came up, a new size for the program and tmux. The room's height even when the work
+        // is taller (a minimum of zero; with none, a frame is never shorter than what it holds).
+        .frame(minHeight: laptopFold == nil ? nil : 0, maxHeight: laptopFold == nil ? nil : .infinity,
+               alignment: .top)
         .glassGlobalFrame($frame)
         // Placed on the screen rather than in the stack: with the keyboard up the stack ends at the
         // fold, and the strip goes in the keyboard's room above its keys.

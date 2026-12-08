@@ -21,7 +21,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPLv3-c8102e" alt="Licence: GPLv3"></a>
   <img src="https://img.shields.io/badge/runs%20on-Vision%20Pro%20%7C%20Mac%20%7C%20iPad%20%7C%20iPhone-555" alt="Runs on Vision Pro, Mac, iPad and iPhone">
-  <a href="https://github.com/msitarzewski/GlassPowerTools/releases"><img src="https://img.shields.io/badge/Mac-0.4.665-2e7d32" alt="Mac: 0.4.665"></a>
+  <a href="https://github.com/msitarzewski/GlassPowerTools/releases"><img src="https://img.shields.io/badge/Mac-0.4.698-2e7d32" alt="Mac: 0.4.698"></a>
   <a href="https://github.com/sponsors/msitarzewski"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 </p>
 
@@ -73,8 +73,8 @@ work running.
 
 <table>
   <tr>
-    <td width="50%"><img src="site/static/shots/vision-active.webp" alt="Active on Vision Pro: tmux sessions on alpha, build and nas, open on another device or detached."></td>
-    <td width="50%"><img src="site/static/shots/vision-workgroups.webp" alt="A saved workgroup on Vision Pro: four terminals on three machines, each keeping its own tmux session."></td>
+    <td width="50%"><img src="site/static/shots/vision-active.webp" alt="Active on Vision Pro: tmux sessions on alpha, in windows open on a Mac and on Vision Pro, or detached."></td>
+    <td width="50%"><img src="site/static/shots/vision-workgroups.webp" alt="A saved workgroup on Vision Pro: four terminals, each with its startup command, each keeping its own tmux session."></td>
   </tr>
   <tr>
     <td><sub><strong>Move a session between devices.</strong> Active lists what runs in tmux on each machine. Join one here, or take it over: start a build on the Mac and watch it from the headset.</sub></td>
@@ -127,12 +127,12 @@ The same app, with a local shell, menus and windows that are as see-through as y
     <td colspan="2">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="site/static/shots/macbook-all-windows-dark.webp">
-        <img src="site/static/shots/macbook-all-windows-light.webp" alt="Show All Windows on a Mac: a terminal window's three tabs, a database, a remote desktop and the editor, as live pictures in groups.">
+        <img src="site/static/shots/macbook-all-windows-light.webp" alt="Show All Windows on a Mac: a terminal window's three tabs, a database, a remote desktop and the editor, in groups.">
       </picture>
     </td>
   </tr>
   <tr>
-    <td colspan="2"><sub><strong>Show All Windows.</strong> Every terminal tab and every other window at once, as live pictures, a group for each. Type to find one, choose it to go there, or drag a tab into another window. Press ⇧⌘\ or pinch in on a terminal.</sub></td>
+    <td colspan="2"><sub><strong>Show All Windows.</strong> Every terminal tab and every other window at once, a group for each. Type to find one, choose it to go there, or drag a tab into another window. Press ⇧⌘\ or pinch in on a terminal.</sub></td>
   </tr>
 </table>
 
@@ -310,7 +310,7 @@ claims on the website were checked against the code and its test records.
 
 ## Status
 
-The Mac app is at 0.4.665 (its first release was 0.4.491): download it from
+The Mac app is at 0.4.698 (its first release was 0.4.491): download it from
 [glasspowertools.com](https://glasspowertools.com) or this repository's
 [releases](https://github.com/msitarzewski/GlassPowerTools/releases). It is signed with a Developer ID,
 notarized by Apple, and updates itself through Sparkle. It cannot be in the Mac App Store, because a

@@ -31,7 +31,316 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-11-30 — RESUME HERE: on main after 0.4.665: 0.4.666–0.4.671 (agent tabs' fixes and glass's tools, editor carousels and callouts, the new icon), git-secrets, docs; committed and pushed, not released
+## 2026-12-08 — RESUME HERE: shipping 0.4.698 (his "Ship it", Full release)
+
+- **Task:** `tasks/2026-12/2026-12-08_ship-0.4.698.md`. **Authorized by him:** commit and push main, the Mac release
+  (notarized, GitHub v0.4.698, the feed), TestFlight 698 (What to Test, Testers, beta review), staging the site; he runs
+  the server's provision step. Done: release notes at 0.4.698, texts in `<work>/release-698`, site built and checked,
+  privacy scan, the test sweep fixed (all 4,043 pass). Next: commit and push, Mac release from `<work>/release-622-tree`
+  (its older copied changes saved as a patch first), TestFlight from `<work>/release-650-tf-tree`, install on his Mac and
+  headset, the site, live checks, an independent check.
+
+## 2026-12-06 — earlier: 0.4.695 (D46: pinches on a Mac's desktop) on the Mac, Duo and Vision Pro, waiting for his try on the headset; all uncommitted since d073e035
+
+- **Site and docs brought up to 0.4.695 (2026-12-06, local, not published):** `tasks/2026-12/2026-12-06_site-refresh.md`.
+  Privacy and Security pages, the four product pages, 20 help articles, the help index. Open for him: publishing with
+  the next release.
+- **The site's 48 pictures re-shot (2026-12-06), waiting for his direction:** in `<work>/shots-695/new`,
+  shown old beside new on a private contact sheet (artifact) with seven frames marked for him; `site/static/shots`
+  untouched until he says which to use. Picture-taking fixes along the way (probe patches only for their test, Finder's
+  windows closed in the VM, the demo's Active kept, auto-focus off for the carousel, the shop on the Duo's pages):
+  the task note's "Pictures re-shot" section. Raised for him: a dark strip before the fold on the Duo's database page.
+  **2026-12-07:** a 49th, new at his word, the Duo half folded like a laptop with the terminal above the fold and the
+  keyboard below (`duo-laptop-terminal`), on the sheet for where it goes. Taking it found and fixed the terminal's
+  first row going off the top there with the keyboard up (`GlassFoldDeck`; two deck tests extended, each shown to
+  bite; deck suite 8/8 on the Duo simulator, whose simulated hardware keyboard is now off). At his word, 0.4.696 on
+  his Duo (read back 14:02); the Mac and Vision Pro keep 0.4.695 (the deck is iOS only). His try owed.
+  **Then 0.4.697** (his "Bring the top down to the bottom of the curve? ... Yep. Do it."): the laptop desktop starts
+  below its band, clear of the corners; floating bars leave the tree while hidden (accessibility's hit test had found
+  the library kept under the session). On his Duo (read back 15:11); both desktop takes on the sheet for his choice.
+  Open: the library under a Duo session stays in the accessibility tree (Duo note, 2026-12-07 desktop section).
+  **Then "try 30"** (in the tree, not installed): the screen at 30 points; the demo desktop is centred in its area, so
+  its picture moved 5 points (55 down, against 59). Waiting on his word for the proposal to put an undersized desktop
+  at the top in this pose. The never-idle stall investigated, still open (Duo note). Pictures at 30 and 40 on the sheet.
+  **Then 0.4.698** (his "yes, put it at the top, keep 30", then "the tab switcher needs to scroll properly" from his
+  Duo, open, keyboard up): a picture that doesn't fill the room above the fold sits at the top of it (the surface sized
+  to the picture); the phone's tab list takes the popover's room and scrolls (it was held at 560 points). Sheet
+  republished with the top-placed takes, the 40-point one removed. Both proven (each test fails without its change);
+  on his Duo, read back 20:37; the Mac and Vision Pro keep 0.4.695 (both changes iOS only). His try owed. To ask him:
+  with the band shown at 30 it covers the remote's top 10 points. Details: Duo note and tab list note.
+
+- **Scrolling a Mac over Screen Sharing (his "pinch to scroll doesn't work on the mac"):** Apple's scroll message
+  moves a real Mac, and the real Mac app sends a trackpad scroll as it (both in the macOS VM). His headset's log: its
+  trackpad's scrolls reached the Mac; his pinches were clicks and drags on a Mac. He amended D46 ("the facing palm"
+  right-clicks, "pinch, hold, drag is normal"); built as 0.4.695, his try on the headset is the check (read the
+  `pinch-*` notes in its Screen Sharing log). Five light terminal hangs on the headset in 0.4.693, unsymbolicated.
+  `tasks/2026-12/2026-12-06_screen-sharing-scroll.md`. TestFlight upload of 0.4.694 still waits for his word.
+
+- **A Mac's desktop (2026-12-06, his "why can't we use apple's sharing here?", then "Yep, please, then install the
+  latest build on all devices"):** his desktop for a Mac was saved as Remote Desktop and refused ("Check the
+  connection"). Built: a refused Remote Desktop asks Screen Sharing's port and offers Use Screen Sharing; a new desktop
+  for a Mac starts as Screen Sharing. `tasks/2026-12/2026-12-06_screen-sharing-for-macs.md`. Not answered yet: whether
+  to rename `<glass>/memory-bank` so Agent Room's scanner sees the glass repos again.
+- **Backlog rechecked against the code (2026-12-06, his "examine each finding against actual code and let's see how
+  long the list is"):** `tasks/2026-12/2026-12-06_backlog-recheck.md` is now the status of every item (about 157 open;
+  about 20 recorded-open items done or gone; a list of stale records to correct). He suggested Agent Room to track it:
+  its GlassPowerTools project exists (scan unreadable since 11-08: the scanner stops at `<glass>` since that
+  folder got a `memory-bank` that day; cause in the recheck note, fix his call); nothing written there until he says how.
+- **He traded his iPhone for the Duo (owner, 2026-12-05: "iPhone is no more. I traded it for the Duo. So simulators
+  only from now on.").** Device installs go to the Duo and the Vision Pro (and the Mac); a plain iPhone is tested in
+  simulators only. The entries below that name "his iPhone" are history.
+
+- **0.4.693** (`tasks/2026-12/2026-12-05_iphone-tab-list-tree.md`): his "this needs the heirarchical view like the
+  sidebar/ tabs" on the iPhone's flat tab menu; he chose the sidebar's rows. The name opens them in a popover, each
+  agent's workers set in under it with the tree's lines; a row's hold for its menu; the name held for the shown tab's.
+  Verified on the iPhone and Duo simulators, three breaks caught. Release built for iOS and visionOS, macOS compiled;
+  on his Duo at 18:34 (reads back 0.4.693 693, no app crash). The Vision Pro stayed unreachable;
+  `tmp/install-when-reachable-693.zsh` installs the built app when it appears (twelve hours) — read its output and the
+  version back, then check crash reports. (The iPhone was dropped from it: traded for the Duo.)
+- **His Duo's log (2026-12-05):** `log collect` needs a cable and root; he ran a `devicectl` sysdiagnose (it needs a
+  person to accept Apple's notice), unpacked in `<work>/duo-device-logs/sysdiagnose-1205-1252/` (personal
+  data: delete when he says). No app crash in it; he has not said what he was looking for.
+
+- **0.4.692** (`tasks/2026-12/2026-12-04_new-document-from-the-library.md`): his "there's no GUI way to create a new
+  editor. Verify?" — true off the Mac but for Projects' own + — then "do both": the library's + is a menu (Add Host,
+  New Document) on iPhone, iPad and Vision Pro, and ⇧⌘E opens a new editor there with a keyboard. The editor's unseen
+  key buttons are out of the accessibility tree. Verified on the four simulators, three breaks caught. Release builds
+  succeeded. **Installed on his iPhone and Duo at 19:20, read back 692**, by `tmp/install-when-reachable-692.zsh` (all
+  three were unreachable when the builds finished). The Vision Pro stayed unreachable for the watcher's three hours:
+  install the built app (`tmp/dd-vision/Build/Products/Release-xros`) when it is back, and read it back.
+- **Open for him:** the Vision Pro library shows eight of its nine tabs; Projects, the ninth, is missing (since
+  Tailscale became a panel). A layout decision for the headset.
+
+- **0.4.691, installed on his iPhone and Duo, read back 691** (same task note, "Both orientations"): his question "The half open pose has two orientations...
+  did you test both?" No: half open, the pages suite had run on its side only, the deck suite upright only, the bars
+  suite in neither, and no test turns the phone. Found and fixed by turning with a terminal open: the session left
+  beside "Nothing Is Open Here" after laptop → book, the library in front after book → laptop (pages now trade roles,
+  `GlassPageFocus`); the status bar kept by the waiting page after book → laptop (pages agree on it); the terminal
+  and a remote desktop under Back on its side the other way round (`readDeviceInsets`). Two UI tests that passed or
+  failed for the wrong pose fixed. Verified so far: unit tests, the turn check (`tmp/duo/turn-check.zsh`), the
+  no-keyboard bars test failing with the column fix undone; every suite in every pose (`tmp/duo/matrix.sh`; the
+  deck's two hardware-keyboard failures as on d073e035), the bars suite on iPhone 17 Pro and iPad Air, and the
+  SwiftPM suite (4,012, all pass). Release builds for iOS, visionOS and macOS succeeded. Seen, not settled: the
+  deck's tab picture drawn squashed after one particular first turn (simulator).
+- **Open for him:** turn his Duo between book and laptop with a session open; whether the bars should also hide half
+  open on its side without a keyboard (they stay, as before).
+- **0.4.690** (`tasks/2026-12/2026-12-03_duo-bars-and-pages.md`), his Duo asks of 2026-12-03: bars hide stood like a
+  laptop (his "Nice") and with a keyboard on the inner display; side by side the library and what it opens (his
+  choice, D93 amended); the right page's terminal fits and scrolls. Found on the way: a floating bar lost
+  accessibility's hit test after a hide (grouped), VoiceOver's rows didn't follow a finger scroll, and
+  `TerminalCommandSecretsTests.speed` failed beside Release builds (now interleaved). UI suites pass on the Duo
+  simulator in every pose except two deck tests that need Device Hub's hardware keyboard off (his to do; they fail
+  the same on d073e035); 4,009 unit tests pass. Installed and read back 690 on the Vision Pro, iPhone and Duo at
+  about 01:30; the Mac stays 0.4.689 (nothing changes it).
+- **Open for him:** try the Duo (laptop pose, pages, the right page's terminal); switch off Device Hub's hardware
+  keyboard (Simulator setting) so the two deck tests can run; whether the page handle should hide with the bars.
+
+- **0.4.688** (`tasks/2026-12/2026-12-03_mac-tab-click-focus.md`): a click on a tab in the Mac sidebar gives the
+  keyboard to its terminal. Installed on the Mac; headset and iPhone stay on 0.4.687.
+- **0.4.689** (`tasks/2026-12/2026-12-03_applescript.md`): his "Can we take AppleScript instructions?", answered
+  "Every tab, like Terminal". Terminal's dictionary (`Platforms/macOS/GlassPowerTools.sdef`, `MacScripting.swift`);
+  the Apple events entitlement and usage text for scripts run in tabs, as iTerm2 and Ghostty carry. 20 tests, 44
+  breaks bite, the suite's 4,003 pass, the macOS VM ran every word (it found and confirmed the fix of a crash when a
+  new tab was answered). Installed 12:50, read back 689, no crash report. Help `site/help/terminal-applescript.md`.
+- **Open for him:** his first script from his terminal or an agent gets macOS's Automation prompt once.
+- Nothing committed, pushed or released; the last release is 0.4.665.
+
+## 2026-12-02: machines-first Active built; the keyboard slide being built by an agent
+
+- **His word:** "yes, build both": (A) the iPhone keyboard slide, termio's way (grid stays the keyboard-hidden one, so
+  tmux is never resized; text full size; the drawing moves up just enough to keep the cursor's row and two above it
+  over the keyboard and chips; no drag; a hardware keyboard means no slide); (B) machines-first Active, his layout 2.
+  0.4.678 isn't live (checked twice), so it stays on his iPhone until these builds; both go on his iPhone and Mac to
+  try, nothing released.
+- **B built, uncommitted (D118; task note `tasks/2026-12/2026-12-01_iphone-feedback.md` item 7):** Active lists the
+  other devices' windows under each machine as the machines confirm them; a Mac's window only while its app runs and
+  holds it (`~/Library/Application Support/Glass Power Tools/Open Windows`, read by every listing). Help updated.
+  Unit suites pass, seventeen breaks caught, the script checked live on the test VM. Not yet: a real device reading a real
+  Mac's file (comes with the install).
+- **A in progress:** a background agent in the worktree `<work>/wt-keyboard` (baseline copies in
+  `<work>/wt-keyboard-base/`); owned files `SwiftTermHostView.swift`, `SwiftTermScale.swift`,
+  `TerminalWindowView.swift`, `UITests/TerminalOnScreenKeyboardUITests.swift`, a new `TerminalKeyboardSlideTests.swift`.
+  On its report: review its diff against the baseline, copy into the main tree, verify.
+- **0.4.679 on his iPhone (2026-12-02, at his word "ios is back. please deploy there"):** B only, without the keyboard
+  slide; the Release build started after the last source edit; installed with devicectl, read back as 0.4.679 (679).
+  The keyboard slide goes on as 0.4.680 once merged.
+- **Mac 0.4.679 installed (2026-12-02 09:47):** the release clone `<work>/release-622-tree` synced to HEAD + the whole
+  working diff + untracked (compared equal), `release-mac.sh 0.4.679 679` notarized and stapled, its appcast entry
+  reverted (equal to HEAD), installed detached, read back 0.4.679 (679), no crash report. `Open Windows` written 12 s
+  after launch (pid, 3 windows). Nothing pushed, released or deployed.
+- **A merged (2026-12-02):** the agent's five files reviewed and copied in (`TerminalWindowView` reindented, code
+  unchanged); GlassTerminal and GlassShell suites pass (1,538 / 475), tmux 14/14 before and after. Release notes
+  (0.4.680), help (`terminal-sessions.md`, the on-screen keyboard bar), task note item 3, progress updated.
+  Keyboard UI suite 4/4 from the main tree. 0.4.680 on his iPhone, read back 0.4.680 (680). For his word: the chips floating over rows below the cursor's margin (D102), the
+  status bar's clock white while slid.
+- **"It failed" (his screenshot, after a tab closed on the Mac) → 0.4.681, uncommitted:** the Mac window's layout name is
+  its given Workgroup name or its first tab's ("not the last"; "Keep the group name"); a set ignores ended terminals
+  when taking the window's name; "One window entry" (his choice): a window here that shows all of a window elsewhere
+  is listed once as that window, "On Mac · Open here", Show, Detach, its tabs ordinary rows going to theirs. D118
+  amended; task note item 7; release notes 0.4.681; help. Suites 1,539 / 478, ten breaks caught, tmux 14/14.
+  **Installed 2026-12-02:** iPhone 0.4.681 (devicectl, read back 681); Mac 0.4.681 notarized and stapled, appcast
+  entry reverted (equal to HEAD), installed detached 11:54, read back, no crash report, Open Windows rewritten, tmux
+  14/14 after. Nothing pushed, released or deployed.
+- **Then:** he looks at Active on the phone (the Mac's window named "Local Projects", one entry, Show); still unseen: a
+  window closed on the Mac dropping off. Open for his word: the chips over rows below the cursor's margin (D102), the
+  white clock while slid. No commit without his word.
+- **Vision Pro pointer stuck in the title and ornaments (his ask, 2026-12-02: "fix it, then look through the whole app"),
+  in progress, uncommitted:** 0.4.682 (a clear surface behind each plain window + `contentShape` on the sidebar's gap
+  and the chips' clearance) did not help: "it still gets stuck … excluded from the main terminal". 0.4.683 added
+  `GlassPointerTrace` (GlassConnectionUI; every window's hover, band, view types; `pointer` lines in the diagnostics
+  file). His run showed the pointer leaves the terminal window into the title/toolbar/sidebar but never re-enters it
+  from them: title → sidebar → library window → terminal. It reaches only what the system knows takes input (ornament
+  glass, list rows); the window glass had `allowsHitTesting(false)` since 2026-10-10, and the simulator showed a clear
+  `contentShape` takes no system tap while a 1% paint does. **0.4.684 on the headset (read back 684):** the glass takes
+  the pointer (`GlassSpatialWindowGlass(takesPointer:)`, the dock opts out). **2026-12-03: "appears to be fixed" on
+  0.4.687; the headset's trace agrees.** His Glass is 40%;
+  Glass 0 draws no glass, so it still needs an answer (a faint paint: the simulator probe `GlassPointerSurfaceUITests`
+  measures how faint). Refresh counts ornament made non-hit-testable. Task note `2026-12-02_vision-pointer.md`; release
+  notes 0.4.682–0.4.684 written. Open: Glass 0 (0.2% paint), the UI test's bottom band, the app-wide audit.
+- **Mac: a tab clicked in the sidebar gives the keyboard to its terminal (his ask, 2026-12-03: the down arrow meant for
+  Claude moved to the next tab), uncommitted:**
+  - **Cause:** the sidebar's list takes the keyboard on a click. The terminal took it back only as its view appeared
+    (three tries over about 150 ms), and never for the tab already shown.
+  - **Fix:** `MacSidebarClickFocus`, a watcher behind the sidebar. For 1.5 s after a plain click it gives the keyboard
+    back to the shown tab's terminal whenever the list or nobody holds it. It takes from nothing else, and a name
+    field, a key or another click ends it.
+  - **Validation:** reproduced and then fixed in the macOS VM (before: clicks on the tab shown failed 2 of 2 and
+    clicks on other tabs 1 of 4; after: 0 of 6). Double-click rename still works. 15 tests; all 14 rules bite.
+  - Task note `2026-12-03_mac-tab-click-focus.md`.
+- **Active device icons (his "Can we just add an 'open on' icon", his choice "Tab rows + icons") → 0.4.685,
+  uncommitted:** window rows, "Also in" rows, "Not in a Window" and the one-window entry gone; each session once under
+  its machine with an icon per device it's open on (this one in place of "Open here"); "Open <device>'s Window Here" in
+  the row's menu; devices publish their kind (`GlassLayoutWindow.deviceKind`). Supersedes the "On Mac" quieter line. D118
+  amended; task note `2026-12-02_active-device-icons.md`; help, release notes. Suites 1,539 / 480 passed, five breaks
+  caught; seen on the iPhone simulator; `UITests/ActiveDeviceIconsUITests` passes (iOS 27.2 sim) and failed with the row's
+  devices and window menu removed. **Installed 2026-12-02 14:10:** Mac, headset and iPhone read back 0.4.685 (685), no
+  crash report. His Mac's screenshot ("holy smokes"): every session once under his Mac, laptop, iPhone and Vision Pro
+  icons. His tmux 14 → 16: sessions made 14:03 and 14:12, neither by anything run here (tests use their own sockets).
+- **Active windows and sets again (his "Window and Set should still be present! … Just which device it's open on is
+  the icon use"; his choice "Listed in each" and "NEVER want to see '6 tabs - Terminal on [his Mac]'") → 0.4.686,
+  uncommitted:** every window and set holding sessions on a machine is a group under it, this device's own included
+  (`GlassActiveGroup`, `GlassActiveLayout.groups`), its device's icon where "On iPhone" was, Open (another device's) or
+  Show (this one's); a session in two windows listed in each, none faded; running sessions in none under "Not in a
+  Window"; a window named only after its machine goes by its first session's name. Rows carry no device icons; the
+  row menu's window items gone. D118's third amendment; task note `2026-12-02_active-windows-and-sets.md`; help
+  (`library-connect.md` "Windows and sets, on every device", `terminal-tmux.md`, `library-sync.md`), release notes
+  0.4.686. Whole package passed (one stale source check, `GlassWindowShapeTests`, updated for 0.4.684's dock); seven
+  breaks each caught, restored tree passes; `UITests/ActiveGroupsUITests` passes on the iPhone 18 Pro sim and failed
+  with the groups removed. His tmux 16 → 17 during the run: a glass-N session made 15:46, attached, his own tab.
+  **Installed 2026-12-02 16:00:** Mac (running), headset (second try; the first couldn't reach it) and iPhone read
+  back 0.4.686 (686); no crash report on the Mac, and none for the app in either device's crash listing. Next: his
+  look at it; offer the same naming on the devices' own set titles.
+- **His look at 0.4.686 (17:26): "is iPhone out of sync?"** Yes: each device's copy of a window drifts, as following
+  (D113 phase 2) is unbuilt. Proposed, waiting for his word: following with the tmux host leading (his "more the tmux
+  host leads"): the window kept on the host as session options beside `@glass-name`; plus Active naming windows as
+  their devices do, and the machine's line on rows open here. Task note `2026-12-02_active-windows-and-sets.md`, Open.
+- **His "Yep, do these" (evening): following, Active's naming and the machine's line → 0.4.687, in progress,
+  uncommitted.** Built: the host keeps each session's window (`@glass-window`, `@glass-window-name`; listing fields
+  17–18), the planner (`TerminalWindowFollowing`, pure, 20 tests), the pass and its quiet executors on the Mac and off
+  it (`TerminalWorkerFollower`, `Request.followTmuxSessions`), each window's `sharedID` published
+  (`GlassLayoutWindow.sharedID`), Active merging one window's copies into one group with each device's icon
+  (`GlassActiveGroup.devices`, `merging`) and giving a tab open here its machine's line (`lines`). D113 amended
+  (phase 2), help (`library-connect.md` "Windows follow each other", `terminal-tmux.md`), release notes 0.4.687.
+  Proven: Mac package build; whole suite (1,559 + 483 + the rest) passed but the new Active test, since fixed; 17
+  planner rules each caught by a failing test (one test tightened to catch the declined-tab rule). Next: Active's
+  mutation run, the live check on the test VM's tmux 3.6, iOS and visionOS compile, install Mac → iPhone → headset.
+  Task note `2026-12-02_windows-follow.md`.
+- **Following, two independent reviews (night): 17 findings, each checked against the code, fixed.** The executors'
+  adds now run directly (`TerminalWorkerFollower.addHere`; `Request.followTmuxSessions` gone), the off-Mac launch moved
+  to `TerminalWorkgroupOpening.launch` (`selects:`, `made:`), tabs following brings in only join their session
+  (`TerminalTmuxTarget.created`), Vision Pro windows closed by hand rest (`plan(resting:)`), and the planner gained
+  pending arrivals, `followedIn`, `sameTmux`, `claimedHere`, `closedElsewhere` and a device-independent tie. Proven:
+  iOS and visionOS compile (after one fix), live tmux test on the test VM, 32 planner tests, rules each caught by a
+  failing test (17 planner rules before the reviews, the reviews' 15 after them, Active's 8), whole package suite 3,962 passed. A third, narrow review found five more,
+  fixed (`movedAwayCopies`, per-window name rule with `State.claiming`, `State.copies`, first look skips `adding`,
+  `settled` drops given-up adds); 37 planner rules each fail a test when undone; whole suite 3,966 passed.
+  **Installed 22:22: Mac, headset and iPhone read back 0.4.687 (687); no Mac crash report; the Mac kept all 28 of its
+  tmux sessions in 4 windows.** Next: his look (iPhone and headset follow once opened and connected). Uncommitted.
+- **Linux tmux hosts parked as a future upgrade, B-F58** (his "We really need to get the Apple ecosystem nailed"):
+  read-only survey of what is Mac only, Ubuntu 26.04's tmux fixes, a proposed order, in `2026-12-02_linux-hosts.md`.
+
+## 2026-12-01 (later): iPhone and iPad full screen with a hardware keyboard, bars hiding on their own
+
+- **His ask:** "skip antigravity, for now" (VM stopped and reset; agy was never signed in), then: is there a record of
+  an earlier ask to auto-hide the interface on iOS with a keyboard attached (none found, every source searched), does
+  a multifinger pinch show the exposé view (Mac only), and "work on the new iOS auto-hide features ... make the
+  terminal et al take full screen with our interface overlayed on it."
+- **Built, uncommitted, simulators only** (`tasks/2026-12/2026-12-01_ios-auto-hiding-bars.md`): `GlassAutoHidingBars`
+  in GlassShell; terminal, remote desktop, database and editor on iPhone and iPad. With a hardware keyboard the
+  content fills the window, the bars float over it, hide after 2 s, come back on a tap or a pointer move (a desktop:
+  pointer at the top or bottom edge); the keyboard accessories are withheld and their tools float with the bars.
+  Without one nothing changes. Help: `site/help/library-connect.md` "Full screen with a keyboard on iPhone and iPad".
+- **Interpretation to confirm with him:** full screen applies only while a hardware keyboard is connected (without one
+  the bars would cover the terminal's rows for good). Files (a sheet) and the in-content tab strips are left as they
+  are.
+- **His reply mid-work:** "It has the simulator UI... 27.3 hs it." Unclear: likely that the Duo posture controls are
+  in the Simulator of Xcode 27.3 (installed as Xcode-beta.app); not acted on. Ask before driving the Simulator's UI on
+  his screen.
+- **Bites done** (UI and unit, see the task note). **0.4.673 (673)** at his "build to iPhone and iPad": on his iPhone,
+  read back; no iPad paired with the Mac, a watcher installs on the first one reachable (12 h).
+- **His first look (0.4.673):** on the phone with a keyboard, glass-44 (Codex) lost its input line; tmux showed the
+  phone had sized the shared window to 108×4. Not reproduced in the simulator. 0.4.674 on his iPhone: landscape goes
+  to the edge away from the camera, and the diagnostics file records sizes; waiting on him to reproduce, then copy the
+  file (`devicectl device copy from ... Library/Caches/com.glasspowertools/Diagnostics/screen-sharing.log`).
+- **His next feedback** (`tasks/2026-12/2026-12-01_iphone-feedback.md`): six problems tracked. Fixed and on his
+  iPhone (0.4.675–0.4.676): full width, the scroll jump as bars came and went, hidden tabs resizing their tmux
+  windows. Built by two agents in worktrees and merged: Search in Active (every device) and Mac window names
+  elsewhere (works only once `LayoutItem` is deployed to CloudKit production: his call). 0.4.676 (676) on his iPhone,
+  read back; the Mac's 0.4.676 built in `<work>/release-622-tree` (given the whole working diff, compared equal),
+  notarized, feed entry reverted, no release; installed 13:33 with the detached installer: running, no crash reports,
+  tmux 51 clients and 51 sessions before and after. Outputs in `<work>/release-676-local/out`.
+  Asked him: when a hardware keyboard sleeps, put the terminal's keyboard away?; on its side, keep the rows under
+  iOS's keyboard rather than send tmux 4 rows?; deploy `LayoutItem`?
+- **His answers:** (1) "like vision pro ... no on screen keyboard unless I ask for it" — built (0.4.677, on his
+  iPhone, read back; the Mac unchanged, stays 0.4.676); (2) asked again, explained: keep the rows under iOS's keyboard
+  rather than send tmux 4 rows?; (3) "yes" to deploying `LayoutItem` — done: he signed in, I created it in Development,
+  showed the diff (only `LayoutItem` added), he clicked Deploy; Production lists it. (2, again) his "Can we shrink the
+  whole terminal (scale it) instead?": possible with D75's kept grid; upright about 55%, on its side about 15% under
+  iOS's keyboard; proposed a floor of about half, the rest sliding up under the keyboard; awaiting his word.
+- **His word:** "yes, build the scaling with a half-size floor and allow the user to move with tap and drag maybe?"
+  Built (0.4.678): the terminal lies under iOS's keyboard (`ignoresSafeArea(.keyboard)` on the iOS terminal surface;
+  the bottom bar kept in place unseen while the keyboard's bar has the tools; type-ahead's chips float above the
+  keyboard), so its grid is always its whole room's. `TerminalHardwareKeyContainerView` draws it top-aligned in the
+  room above the keyboard (and the chips) at the scale that fits, floor 0.5 (`SwiftTermKeyboardScale`); past that its
+  foot goes under the keyboard with the cursor's row in sight, a drag at the live bottom of the history moves it, a
+  key typed follows the cursor again. Scale (D75) fits into that room too. A first build kept the grid the terminal
+  had as the keyboard came: rotating with the keyboard up (iOS hides and shows it) kept 102x8, hence the redesign.
+  The Show Keyboard bar alone (a hardware keyboard asleep) also scales it, slightly; with a hardware keyboard
+  attached iOS reports a zero-height frame below the screen (his phone's log), so nothing scales.
+  Checks: `TerminalOnScreenKeyboardUITests` (3, iPhone 17 Pro Max sim) pass; the rotation test bites (without the
+  safe-area line: 102x10 against 102x18); `TerminalKeyboardScaleTests` (5) pass; a drag probe (removed) logged the
+  offset moving 65→21 down and 21→55 up with the history at its bottom. Layout sync on the Mac: refusals stopped
+  after 15:30 (success isn't logged). Suites: iPhone 35 pass but the three clipboard refusals (environmental); iPad
+  Air 13 pass run alone (Get Info is iPhone-only); unit terminal 1,528, shell 466; Mac and visionOS build; tmux 51/51.
+  0.4.678 (678) on his iPhone, read back. The Mac stays 0.4.676 (nothing Mac-facing changed since).
+- **His word, after using it:** "The sclaing isn't lovely ... revert all of those scaling changes made above and think
+  about a new approach", only today's ("not what already existed via toggle/settings"). **Reverted** (task note item
+  3): the working tree is back to 0.4.677's keyboard behaviour; D75's Scale untouched; the iOS build succeeds. 0.4.678
+  stays on his iPhone until the next approach. A new approach to propose to him, not built.
+- **Ghost windows after a crash** (task note item 7): his Mac restarted twice this evening (between 20:38 and 20:52,
+  and at 21:04); by its own log the Mac app had closed its published windows by 20:53, so the ghosts are probably
+  another device's (the iPhone's sets of tmux sessions the restart ended) or saves that never arrived; not settled
+  (the account's records and the phone's sets couldn't be read). His word: "we need to make sure they're short
+  lived." A design to put to him: a device's windows listed elsewhere only while it is heard from; each device
+  closing everything of its own it no longer has; tabs checked against a machine's fresh session list; no publishing
+  under a temporary device id.
+- **Next, on his word:** a commit (with 0.4.672's fix and Mermaid 12.4.1).
+
+## 2026-12-01 — glass's tools checked with real models; 0.4.672 local on every device; the fix uncommitted
+
+- **His ask:** "run the agent tool checks in the VM then I'd like a new build for all platforms (local)".
+- **Checks** (`tasks/2026-11/2026-11-27_agent-tabs.md`, "Phase 3 with real models"): Codex 0.172 and Pi 1.7 on the
+  host's Ollama model called all six tools in an allowed tab; Codex also through its shared service under launchd (a
+  server added while it ran reached a new thread; the tab not allowed refused). Pi found a defect: a command given as
+  one string was typed as one quoted word. Fixed (uncommitted: `AgentTabsMCP.swift`, `AgentTabsCommand.swift`,
+  `MacAgentTabs.swift`, two tests; 1,520 terminal and 448 shell tests pass), checked in the VM.
+- **Antigravity:** waiting on his Google sign-in in the VM (still running, its sign-in screen in the allowed tab).
+  When done: sign it out (`/logout`), stop the VM, `macvm.sh reset`. Unload the host's Ollama model if still loaded.
+- **0.4.672 (672), local, not released:** Mac notarized and installed 06:41 (no crash reports, tmux 61/53 before and
+  after); iPhone and Vision Pro installed 06:42, read back. Release notes have 0.4.672.
+- **Next, on his word:** commit the fix (and the records); a release ≥ 0.4.672.
+
+## 2026-11-30 — on main after 0.4.665: 0.4.666–0.4.671 (agent tabs' fixes and glass's tools, editor carousels and callouts, the new icon), git-secrets, docs; committed and pushed, not released
 
 - **State:** committed and pushed to main 2026-12-01 at his word ("commit and push... but local builds only... not
   for users"): source only. No release: no feed entry, GitHub release, site deploy or TestFlight; 0.4.665 is still the
@@ -557,7 +866,7 @@ use the disposable test VM only).
   simulators (seen failing without the panel); the macOS VM. Found and fixed on the way: the iPhone panel's reason
   line not drawn (selectable text), the Mac panel mid grey (now the theme's light or dark).
 - **0.4.613:** built for all three; on the Mac 16:08 (read back, running, no crash reports). The iPhone and headset
-  were unavailable: a watcher installs each when it is reachable (`~/Software/glass/tmp/install-devices-613.zsh`).
+  were unavailable: a watcher installs each when it is reachable (`<work>/install-devices-613.zsh`).
 - **Next after this:** his other user requests.
 
 ## 2026-11-09 — 0.4.612 shipped (Mac release, TestFlight 612)
@@ -726,7 +1035,7 @@ use the disposable test VM only).
 - **Uncommitted in the tree:** 0.4.592 (Vision repaint band + draw counts), 0.4.593 (the bell notice), 0.4.594–0.4.596
   (the Editor's undo, Edit menu, iPad/Vision keys). Nothing committed or pushed since 2147bcc5; each on his word.
 - **Installed:** 0.4.596 on all three, read back (iPhone and headset 2026-11-05); since then 0.4.597 (above). Release
-  builds ready in `~/Software/glass/tmp/dd-vision` and `dd-ios-dev`; install and read back when he says they're awake.
+  builds ready in `<work>/dd-vision` and `dd-ios-dev`; install and read back when he says they're awake.
 - **Waiting on him:** (1) the keyboard question — build "hide the mini keyboard while a hardware keyboard is
   connected" (an empty input view; probed in the visionOS simulator, unproven on the headset) for terminals and the
   RDP desktop, plus a "has the keyboard" mark per window? Editor too? Task note
@@ -780,7 +1089,7 @@ use the disposable test VM only).
   Vision and iPhone now":** the Duo laptop picture taken again (the demo desktop can now resize, DEBUG flag), the
   carousel on the home and terminal pages (Mac from the VM, Vision Pro from the simulator). 0.4.591 Release built
   for iPhone and Vision Pro; both devices were unavailable to devicectl, so not installed yet
-  (`~/Software/glass/tmp/install-591.sh` installs and reads back). Commit and push at his word; the site deploy
+  (`<work>/install-591.sh` installs and reads back). Commit and push at his word; the site deploy
   needs his staging on the host.
 
 ## 2026-11-03 — the overview and carousel off the Mac (D99)
@@ -1033,7 +1342,7 @@ use the disposable test VM only).
 - **Then (0.4.561) his "stretch wide to fill the card, and show the sidebar too if open!"** (his screenshot showed the
   0.4.560 picture working; the one before was taken before it drew): the card is the whole editor window — its frame
   view on the Mac (the content view alone left a blank band under the toolbar; probe pictures in
-  `~/Software/glass/tmp/probe-560`), `drawHierarchy` of the window on iPad and iPhone — filling the card from the top
+  `<work>/probe-560`), `drawHierarchy` of the window on iPad and iPhone — filling the card from the top
   (`GlassEditorWindowPicture.swift`, `GlassEditorPictureWindowReader`). The headset keeps the file's own picture: its
   window shrinks into an orb, so a window picture would be the orb. Desktops still fit whole. Test
   `theWholeWindowIsDrawnJustAfterItIsAsked` bit. He asked what Terminal Overview is: the 2×2 toolbar button (grid or
@@ -1041,7 +1350,7 @@ use the disposable test VM only).
   Built for all three; Mac and iPhone run 0.4.561 (read back, no new Mac crash report); headset 0.4.554.
 - **Then his side-by-side (0.4.562, Mac only): the card's file list was empty.** macOS 26 holds a sidebar inside an
   `NSGlassEffectView`; `cacheDisplay` of the window, of the glass's content view, and `CALayer.render` all leave its
-  rows out (probes in `~/Software/glass/tmp/probe-560`), while the `NSTableView` drawn by itself draws them. The
+  rows out (probes in `<work>/probe-560`), while the `NSTableView` drawn by itself draws them. The
   picture is the window, then every list inside glass drawn in at its visible rect. Test
   `theSidebarsRowsAreInThePicture` (checks alpha: glass is not drawn, so empty is clear) bit when the lists were left out.
   Mac runs 0.4.562 (read back, no new crash report); iPhone 0.4.561; headset 0.4.554.
@@ -1082,7 +1391,7 @@ use the disposable test VM only).
   moved off screen. Not done, awaiting his "ship it": release notes for 0.4.550–0.4.565, commit, dry run, notarize,
   push, GitHub release, site. Headset/TestFlight held: the stall is open and the Diagnostics switches are in Settings.
 - **Then "it still happens. Every letter affects the screen" (headset 0.4.565; 0.4.566 for it):** the diagnostics file
-  (`~/Software/glass/tmp/headset-diag/screen-sharing-1431.log`) gave the reason: every key a whole repaint, "every
+  (`<work>/headset-diag/screen-sharing-1431.log`) gave the reason: every key a whole repaint, "every
   line", ~one per key (e.g. keys 26 → 130 whole repaints in 5 s). Cause, read in SwiftTerm 1.20: `endSynchronizedOutput`
   calls `refresh(startRow: 0, endRow: rows - 1)`, and Claude Code wraps each frame (each typed letter's) in a
   synchronized update (DEC 2026); SwiftTerm keeps only a start/end range, so the true rows are lost. Fix in our view:
@@ -2014,7 +2323,7 @@ tree clean; everything committed, nothing pushed. The owner is out and will test
 **Phase 5 spike, done as far as it can go unattended (22:10; `tasks/2026-10/2026-10-13_file-provider-spike.md`):**
 - A macOS File Provider extension (`GlassPowerToolsFiles`) links the SSH stack (31 MB) and signs with the Keychain
   group through the team profile. Pinned-only trust and SFTP reading already exist.
-- **The owner's call:** register one scratch-VM domain with him present, to prove it at run time, then decide on
+- **The owner's call:** register one test-VM domain with him present, to prove it at run time, then decide on
   read-only browsing per machine.
 - The target is inert (no domain) and embedded in Mac builds. Nothing from the spike has been installed.
 
@@ -2288,7 +2597,7 @@ off-network for 0.4.362 — install it when reachable). Full story: `tasks/2026-
   (4) High Performance mode (HEVC media stream, virtual displays, AAC-ELD) from remotex `vnc_apple_media.rs` (clone in
   the scratchpad `ext/remotex`), behind a switch, probe first; (5) owner to verify scroll and clipboard with the Mac.
   Older open items: drag-select past the screen in tmux (Select All takes history, ec226f9); light/dark theme pair;
-  title capsule sizes; SSH new tabs in the remote folder (scratch only).
+  title capsule sizes; SSH new tabs in the remote folder (the test VM only).
 
 ## 2026-10-11 (midday) — where things stand
 
@@ -2311,7 +2620,7 @@ start in the current folder, W38 Retina at 1x / Keep Display Proportions / the M
 **Waiting on the owner:** `Tests/LiveDesktop/.build/release/GlassVNCProbe 127.0.0.1 5900 <user> - --retina-1x
 --second-session --cursor 20`, then `--display <retina id> --retina-1x --pointer-check`.
 **Open questions for him:** a light/dark terminal theme pair (D63 plan item 1); title capsule sizes (terminal ≈29 pt vs
-desktop ≈37 pt); SSH new tabs in the remote folder (testable on scratch).
+desktop ≈37 pt); SSH new tabs in the remote folder (testable on the test VM).
 
 ## 2026-10-10 (evening) — where things stand
 
@@ -2411,7 +2720,7 @@ D51's `modifiedAt` is never saved (`Models.swift:2338`); tmux runs without a UTF
   `SpatialEventGesture`, which takes all input and carries no mouse buttons, so the trackpad's
   two-finger right-click would be lost. Proposed fix: switch between a hands mode and a trackpad
   mode on what is in use. Pending: does trackpad hover still reach UIKit while the gesture is on?
-- The slow production query (100 rows, 9.5 s): our tunnel and MySQL path measured fast on scratch
+- The slow production query (100 rows, 9.5 s): our tunnel and MySQL path measured fast on the test VM
   (50 MB of rows in 0.2 s); the owner was given two queries to split data volume from the server.
 - Vision Pro tab bars expanding together across windows; release steps (Sparkle key, Developer ID
   profile, site deploy, scrub, history rewrite and first push — owner's word only).

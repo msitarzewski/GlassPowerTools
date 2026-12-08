@@ -994,6 +994,9 @@ public struct GlassEditorScenes: Scene {
                 .glassRegistersWindowOpener()
                 .modifier(GlassEditorRestoredWindowGuard(runtime: runtime, windowID: windowID))
                 .modifier(GlassEditorSupersededWindowCloser(workspace: runtime.windowWorkspace(for: windowID)))
+                #if !os(macOS)
+                .background { GlassEditorNewWindowKey(runtime: runtime) }
+                #endif
         } defaultValue: {
             runtime.newWindowID()
         }
@@ -1024,6 +1027,29 @@ public struct GlassEditorScenes: Scene {
         #endif
     }
 }
+
+#if !os(macOS)
+/// ⇧⌘E off the Mac, with a hardware keyboard: a new editor on one new, empty document, as the Mac's File ▸ New Editor
+/// Window (the owner, 2026-12-04: "There's already a shift command E for editor"). No menu bar holds it here, so a
+/// window does, once: the Connections window, where an iPhone draws every session, and each editor window of its own
+/// — as an editor window holds its other keys (`EditorKeyCommands`).
+public struct GlassEditorNewWindowKey: View {
+    private let runtime: GlassEditorRuntime
+    @Environment(\.openWindow) private var openWindow
+
+    public init(runtime: GlassEditorRuntime) { self.runtime = runtime }
+
+    public var body: some View {
+        // `.hidden()`, not opacity 0 and `accessibilityHidden`: those left the button in the accessibility tree, a
+        // "New Editor Window" button of no size; hidden, it is out of it and still takes its key (2026-12-04, measured
+        // on the iPhone simulator beside three other ways — see `EditorKeyCommands`).
+        Button("New Editor Window") { runtime.show([runtime.prepareNewEditorWindow()], with: openWindow) }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+            .hidden()
+            .frame(width: 0, height: 0)
+    }
+}
+#endif
 
 public extension GlassEditorRuntime {
     static let windowID = "editor"

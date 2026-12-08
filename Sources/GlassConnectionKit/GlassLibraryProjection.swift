@@ -116,11 +116,9 @@ public struct GlassLibraryProjection<ID: Hashable & Sendable>: Sendable {
         case .collection(let id):
             candidates = (collections.first { $0.id == id }?.itemIDs ?? []).compactMap { index[$0] }
         }
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return candidates }
+        guard !GlassLibrarySearch.query(searchQuery).isEmpty else { return candidates }
         return candidates.filter { item in
-            ([item.name, item.subtitle] + item.searchTerms + item.tags)
-                .contains { $0.localizedCaseInsensitiveContains(query) }
+            GlassLibrarySearch.matches(searchQuery, in: [item.name, item.subtitle] + item.searchTerms + item.tags)
         }
     }
 

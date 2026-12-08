@@ -81,7 +81,7 @@ final class GlassShellTagFieldUITests: XCTestCase {
 
     private func openHostEditor(named name: String) {
         let empty = element("connection-library-add-host-empty")
-        if empty.waitForExistence(timeout: 3) { press(empty) } else { tap("connection-library-add-host") }
+        if empty.waitForExistence(timeout: 3) { press(empty) } else { app.pressLibraryAddHost() }
         let field = element("host-editor-name")
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         press(field); field.typeText(name)

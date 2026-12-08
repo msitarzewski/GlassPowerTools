@@ -1191,6 +1191,14 @@ the jump machine's own service. Evidence: `tasks/2026-10/2026-10-05_db-through-a
 pinch-and-move drags. Measured palm direction separates cleanly (task note). The pose needs a SwiftUI
 spatial gesture that takes all input and has no mouse buttons, so the owner's idea — behave by device —
 becomes a hands mode and a trackpad mode switched on what is in use. Not approved or built.
+**Amended and approved 2026-12-06, implemented (0.4.695), not yet tried by him on the headset.** Asked
+which pinch should scroll a Mac (his "pinch to scroll doesn't work on the mac"), the owner: "maybe the
+'right-click' is the facing palm and pinch, hold, drag is normal". Over a Mac's desktop (Screen Sharing)
+a quick pinch clicks; a pinch-drag scrolls, the content following the hand; a pinch held half a second
+then moved drags; a palm toward the wearer right-clicks. While a trackpad's pointer is over the desktop
+the spatial gesture stands aside, so the trackpad keeps its buttons. Remote Desktop unchanged (Windows
+takes pinches as touches). `DesktopHandPinch`, `DesktopHandGesture`;
+`tasks/2026-12/2026-12-06_screen-sharing-scroll.md`.
 
 ## D47 — Local terminals kept in tmux — Approved 2026-10-07
 **Owner:** running an agent inside the app's local terminal, an install ended it. Offered a watcher
@@ -1264,7 +1272,7 @@ A workgroup on one host is one tmux session, its tabs that session's windows, an
 windows' panes, all drawn natively, with native scrollback, find and selection. The layout lives on
 the host, so a crash or another device brings it back as it was. Limit: a session lives on one
 host, so a workgroup spanning hosts is one session per host. **Before deciding:** a spike against
-the scratch VM. **Near term instead:** W4b (each tab remembers its own session) and a sessions
+the test VM. **Near term instead:** W4b (each tab remembers its own session) and a sessions
 browser per host in Active (W6).
 
 ## D54 — Terminal windows are reopened by the app, not by macOS — Implemented 2026-10-09
@@ -2036,6 +2044,29 @@ Not done: Swap Pages, the system's Split View check, step 7 (a tool alone, held 
 keyboard sending real chords and the trackpad together, with three recordable shortcuts, rather than a trackpad the
 iPhone keyboard replaces. A microphone button was left out (speech and microphone permissions; his call).
 
+**Amended 2026-12-03, the pages' roles — Approved by the owner; implemented in 0.4.690 (uncommitted).** Of two
+libraries side by side on his Duo: "The landscape dual pane view is a mess. It shows two sidebars, essentially." Of the
+layouts offered he chose "Library + what you open". Side by side, the first page keeps the library and the second shows
+what is opened from it, saying so while nothing is open there (`GlassShellLibraryPage`, `glassPageHoldsLibrary`).
+What the library asks for goes to the second page while that one is empty and, once it shows something, over the
+library on the first page, Back leading to it (`GlassPageFocus.pageForRequests`). Folded, across both halves, or with
+room for one page, each page is the library again. The pages also take the window's whole width: the Duo's vertical
+bar, iOS's column for the status bar and the bar's buttons, is given to the page at that side as its own inset, so a
+session's rows and columns no longer change as the column comes and goes with the bars. Evidence:
+`tasks/2026-12/2026-12-03_duo-bars-and-pages.md`.
+
+**Amended 2026-12-04, turning between poses — Implemented (mine, following his "Library + what you open"; uncommitted,
+next build).** He asked whether both orientations of the half-open pose were tested. Turning between them with
+something open broke his choice. Opened with one page (stood like a laptop, or folded), then turned or unfolded to two,
+the session stayed on the first page beside "Nothing Is Open Here", the library out of sight. Opened beside the library,
+then turned to a laptop or folded, the library filled the window and the session waited out of sight. Now: two pages
+coming side by side with something open on the library's page alone trade roles and sides (`cameSideBySide`), so the
+library is where it was and the session, the same view, beside it; one page left shows the page with something open
+when the page in use shows only its library (`leftOnePage`). With one page shown, both pages say what the shown page
+says about the status bar (`GlassStatusBarHiddenKey`): iOS heeded the waiting page's stack, and its library kept the
+status bar and 82 points on a laptop-stood Duo. Whether two pages fit is told by the window's size, not its safe area.
+Evidence: the same task note, "Both orientations".
+
 ## D94 — Databases and desktops in Workgroups — Implemented 2026-11-01 (uncommitted)
 **Owner:** "finish the duo, then workgroups. Remember that reuse is essential. DRY, and KISS." (B-F40.)
 **Decision (mine, under that direction):** a saved workgroup also lists databases and remote desktops, by their
@@ -2465,6 +2496,21 @@ publishes nothing until its last run's windows are back (`TerminalWorkgroupsToRe
 `MacWorkspacePreviewRegistry.layoutReady`) and nothing while the Mac quits; a failed pass waits 30 s doubling to
 15 min before changes are tried again. **Needs his CloudKit Console deploy of `LayoutItem` to production** before it
 syncs. Plan, evidence and tests: `tasks/2026-11/2026-11-21_shared-layout.md`.
+**Amended by D118 (2026-12-02):** Active no longer lists the layout as each device last said, under "On <device>";
+it lists what the machines confirm. `LayoutItem` was deployed to production on 2026-12-01.
+**Amended 2026-12-02, phase 2 (following) — Approved:** the tmux host keeps each window, not the layout records. The
+owner, of drifting copies ("is iPhone out of sync? … note how each device is separate?"), then "Less than Mac leads,
+but more the tmux host leads, maybe?", then "Yep, do these" to the list offered him. Each session keeps its window as
+user options beside `@glass-name`: `@glass-window` (`<window id>:<place>`, or `none`: closed out of every window, its
+session running on) and `@glass-window-name`. Every device reads them in the listing it already asks for and writes
+them over a terminal it already has connected (this Mac's own tmux by argv). A change here is written; a change there
+is done here quietly (never a window forward or the tab shown changed); a launch takes the host's word; a session in no
+window is claimed set-if-unset (this Mac's own at once, others after a wait). Closing a tab closes it in that window
+everywhere; closing a window closes it only on that device until phase 3. A window from another device still doesn't
+open by itself. Each window publishes the window it is (`sharedID`) so Active lists it once with each device's icon.
+Not in this phase: Linux hosts beyond what any tmux host gets (B-F58), control-mode notifications (`refresh-client
+-B`; Ubuntu 26.04's tmux 3.6a has a control-mode crash fixed only in proposed), tabs not in tmux.
+Plan and evidence: `tasks/2026-12/2026-12-02_windows-follow.md`.
 
 ## D114 — D66's host runs from its own copy of the app, which updates never touch — Implemented 2026-11-23 (0.4.646, released in 0.4.650)
 **Why.** The host ran the app's own executable and outlived updates by design; an update replaced that executable
@@ -2536,3 +2582,73 @@ and each message. The hooks are copies of `Tools/Secrets/hook` in the hooks fold
 as narrow as its text, with its reason: a test's token of x's, a key's first line closed at once in code and help,
 test fixtures. An independent check found the first allowances too wide; narrowed (the task note). Rule 68.
 **Seen:** `tasks/2026-11/2026-11-30_git-secrets.md`.
+
+## D118 — Active lists what the machines confirm: the layout names windows, the machines say what's open — Approved 2026-12-02, implemented (0.4.679, not released)
+**Why.** The owner, 2026-12-01, of windows listed after his Mac restarted: "There were 0.0 tabs open on my [Mac], yet
+the iPhone insisted … we need to make sure they're short lived." D113 listed each device's windows as it last
+published them, so a device that crashed, quit or never came back left them listed. A 20-minute check-in per device was
+proposed and turned down: "we could have dead tabs for 19 minutes and that's not OK. Can we combine the two views in
+active and show what's really there and actually open on the remote machine … and which windows and child tabs belong
+to those windows? Like a true layout sync that we discussed?" Of two layouts shown, he chose the machines first: "I
+actually like the second. Machines."
+**Decided.** The layout (D113) says what a window is called, where it is open and which tabs it holds; whether any of it
+is there is the machines' word, given each time Active asks them (on show, on refresh, Check Machines). A tab in tmux
+is listed only while its session runs on its machine (name and creation time, D111). A Mac's window only while that
+Mac's app runs and holds it: the app writes its process id, its layout device id, its executable's name and its open
+windows' ids to `~/Library/Application Support/Glass Power Tools/Open Windows` whenever its windows change, and every
+listing of that machine reads the file and asks `ps` what that process runs now (a file, not a tmux option: a Mac
+whose terminals aren't in tmux runs no tmux server). Windows on iPhone, iPad and Vision Pro, and on a Mac that can't
+be checked, are listed by their confirmed tabs. A plain shell is listed only in a window its Mac's app holds, and
+never opened elsewhere (as D113). A machine that doesn't answer confirms nothing and says when it last answered.
+Windows are listed under each machine they have tabs on ("On Mac · 2 more tabs on alpha"); Open opens the whole
+window's sessions together. The "On <device>" sections are gone. A device whose preferences couldn't be read (a
+temporary device id) publishes nothing.
+**Limits.** A Mac's windows are confirmed only where that Mac is in the asking device's library with its Terminal
+service in tmux; otherwise they are listed by their tabs, so a crashed Mac's window of sessions still running
+elsewhere stays listed until those sessions end. Nothing ever deletes the stale records themselves (phase 3).
+**Seen:** `tasks/2026-12/2026-12-01_iphone-feedback.md`, item 7.
+**Amended 2026-12-02 (0.4.681, approved by the owner's choice of "One window entry").** On the iPhone, with his
+Mac's window "Local Projects" opened there, Active listed the iPhone's own set as an old-style row ("Terminal on" his
+Mac, its terminals in tmux) above the Mac's window, every tab of it faded "Open here", and the window had taken its
+selected tab's name. Now: (1) a Mac window's name in the layout is the one it was given (its tabs' Workgroup), else its
+first tab's, never the selected tab's ("It should be the name of the window I gave it or the first tab, not the last";
+"Keep the group name"). (2) A terminal whose tmux session has ended doesn't stop a set taking the window's name. (3) Each
+open terminal says which tmux session it shows (`GlassOpenSession.shows`); a tab of another device's window shown here
+is drawn as an ordinary row that goes to that tab, and a window here that shows all of a window's running tabs and no
+other running session is listed once, as that window: "On Mac · Open here", Show, and Detach by swipe or menu
+(`GlassActiveWindow.openHere`, `GlassActiveMachine.listedAsWindows`). It is still counted. Of two windows elsewhere
+showing the same sessions, the one its Mac's app holds takes it.
+**Amended 2026-12-02 (0.4.685, approved by the owner's choice of "Tab rows + icons"), superseding the 0.4.681
+amendment's (3).** Of his Mac's Active, with an iPhone's window listed as a row ("Terminal on" his Mac · On iPhone ·
+Open) over its tabs faded "Also in …", and a headset's windows listed likewise: "This is weird. Can we just add an
+'open on' icon that represents the device it's open on?" Now Active draws no window rows, no "Also in" rows, no "Not
+in a Window" header and no one-window entry. Each session is one row under its machine, as any open or running session
+is, with an icon per device it is open on (`GlassActiveDevice`, `GlassActiveDeviceIcons`): this device's where it is
+open here (in place of "Open here"), and each other device the machines confirm, by the same rules as before
+(`GlassActiveLayout.placements`). Icons are in one order on every row (Macs, iPads, iPhones, Vision Pros; then by
+name). The row's line keeps where it is and when it was used, and says "Detached", or "Open elsewhere" only where no icon
+stands for the client attached (`GlassRunningSession.presence`, `line(devices:)`); the Mac's Exposé and the terminal's
+own state line still say "Open here". Opening another device's window here whole moved to the row's menu, "Open
+<device>'s Window Here", for a window holding the session with others. A shell not in tmux in another device's window
+is a row with that device's icon that opens nothing. VoiceOver says "Open on …"; search finds rows by their devices'
+names. Each device publishes its kind with its windows (`GlassLayoutWindow.deviceKind`, optional, so the schema
+version is unchanged and older builds ignore it); a window published without one is published again, and an earlier
+build's is known by its device's name (`GlassDeviceKind(record:name:)`), else drawn as a screen. A Mac with an internal
+battery is a laptop.
+**Amended 2026-12-02 (0.4.686, approved by the owner's choice of "Listed in each"), superseding the 0.4.685
+amendment's rows and icons.** Of his Mac's Active on 0.4.685, every session once with icons: "Window and Set should
+still be present! These are sessions (in a group: [window|set]) and should be represented as such. Just which device
+it's open on is the icon use." Asked how a session in two windows should show, he chose "Listed in each", and added:
+"take the name of the first session/tab - NEVER want to see '6 tabs - Terminal on [his Mac]' that's not helpful". Now
+every window and set holding sessions on a machine is a group under it (`GlassActiveGroup`, `GlassActiveLayout.groups`),
+this device's own included (from its layout snapshot, whose windows and tabs now carry the open session standing for
+them here, never published), with one icon, its device's, where "On <device>" was written. Each lists every session
+it holds there, a session in two windows under each, none faded; a window across machines is a group under each.
+This device's groups come first, then the others' by device kind and name, each device's in the layout's order. A
+window named only after its machines goes by its first session's name, as its row names it. Another device's group
+has Open (its running sessions together, here); this device's has Show, and a set here keeps its row's swipe, menu
+and gathering. Running sessions in no group follow under "Not in a Window", their line saying Detached, Open elsewhere,
+Open here or Open here and elsewhere; in a group the line says only where it is and when used
+(`GlassRunningSession.line(inGroup:)`). Rows carry no device icons, and the row menu's "Open <device>'s Window Here"
+is gone. Search finds a group by its name or its device's, with all it holds, else the sessions in it found. The
+confirmation rules are unchanged.

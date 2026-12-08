@@ -100,7 +100,8 @@ public final class GlassLayoutSync {
                 let me = device()
                 let outcome = GlassLayoutPublishing.outcome(snapshot: snapshot, account: account,
                                                              published: loadPublished(), device: me.key,
-                                                             deviceName: me.name, now: now())
+                                                             deviceName: me.name,
+                                                             deviceKind: GlassDeviceKind.current.rawValue, now: now())
                 try await backend.save(outcome.items)
                 for item in outcome.items { account.take(item) }
                 savePublished(outcome.published)

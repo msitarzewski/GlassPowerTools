@@ -72,7 +72,7 @@ final class GlassAllWindowsPaneUITests: XCTestCase {
         if empty.waitForExistence(timeout: 3) {
             empty.tap()
         } else {
-            app.descendants(matching: .any).matching(identifier: "connection-library-add-host").firstMatch.tap()
+            app.pressLibraryAddHost()
         }
         let name = app.textFields["host-editor-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10), "the Add Host sheet")

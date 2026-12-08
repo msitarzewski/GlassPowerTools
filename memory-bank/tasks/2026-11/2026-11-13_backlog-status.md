@@ -1,5 +1,8 @@
 # Backlog status — 2026-11-13
 
+**Superseded 2026-12-06 by `../2026-12/2026-12-06_backlog-recheck.md`** (every item rechecked against the code; this
+note's statuses are kept as history).
+
 **Asked (the owner):** "What remains from the original task lists? It seems like I've just been making stuff up!"
 **What this is:** every ID in the 2026-10-12 inventory (`../2026-10/2026-10-12_backlog-inventory.md`), checked
 against the code on `main` (c45faa60, plus the uncommitted 0.4.617), the commits since 2026-10-12, the notes,

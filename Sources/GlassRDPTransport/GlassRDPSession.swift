@@ -76,6 +76,15 @@ public actor GlassRDPSession {
         return engineConfiguration
     }
 
+    /// Whether a failure is the machine not taking the connection at all — refused, unreachable,
+    /// timed out — rather than something said once connected. RDPKit names the stage it failed in
+    /// (`ConnectionPreflightError.connect`, "connect failed: …"), and that stage comes before any
+    /// byte of RDP: a machine that answers there with something else, such as a Mac's Screen
+    /// Sharing, was never a Remote Desktop server.
+    public nonisolated static func failedToReachServer(_ failure: String) -> Bool {
+        failure.hasPrefix("connect failed:")
+    }
+
     /// The engine's capability profile for a mode: H.264 4:2:0 is graphics pipeline 8.1 with AVC420
     /// enabled; without H.264 is 8.0, which has none (MS-RDPEGFX 2.2.3).
     nonisolated static func profile(_ mode: GlassRDPGraphicsMode) -> RDPGraphicsCapabilityProfile {

@@ -142,7 +142,43 @@ nonisolated struct AgentTabsMCPTests {
         rig.call("open_tab", ["command": ["pi", "--model", "x"], "cwd": "sub"])
         request = rig.asked.last
         #expect(request?.command == ["pi", "--model", "x"])
+        #expect(request?.line == nil)
         #expect(request?.directory == "sub", "the app takes it from the asking tab's folder")
+    }
+
+    @Test("open_tab: a command written as one string is typed as a command line; a program's path stays one word")
+    func openCommandLine() throws {
+        let rig = Rig()
+        rig.reply = .reply(AgentTabs.Reply(ok: true, text: "w7k2p"))
+        // Pi on a local model (2026-12-01) wrote `command: "sleep 300"`, which its tool layer passed as one word.
+        rig.call("open_tab", ["command": ["sleep 300"]])
+        #expect(rig.asked.last?.line == "sleep 300")
+        #expect(rig.asked.last?.command == nil)
+        rig.call("open_tab", ["command": "npm run dev"])
+        #expect(rig.asked.last?.line == "npm run dev", "a string where the words were expected, as written")
+        rig.call("open_tab", ["command": "htop"])
+        #expect(rig.asked.last?.command == ["htop"], "one word without a space is a program")
+        #expect(rig.asked.last?.line == nil)
+
+        // A program whose path has a space in it is run as that program, not split by the shell.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("glass mcp \(UUID().uuidString.prefix(6))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let program = folder.appendingPathComponent("my tool").path
+        #expect(FileManager.default.createFile(atPath: program, contents: Data("#!/bin/sh\n".utf8),
+                                               attributes: [.posixPermissions: 0o755]))
+        rig.call("open_tab", ["command": [program]])
+        #expect(rig.asked.last?.command == [program])
+        #expect(rig.asked.last?.line == nil)
+        #expect(AgentTabsMCP.commandLine("/no such folder/tool --flag", isProgram: { _ in false })
+                == "/no such folder/tool --flag", "a path to nothing is a command line, as a person would type it")
+
+        let asked = rig.asked.count
+        rig.call("open_tab", ["command": ["echo one\necho two"]])
+        #expect(rig.isError == true)
+        rig.call("open_tab", ["command": 3])
+        #expect(rig.isError == true)
+        #expect(rig.asked.count == asked, "refused here, before the app opens a tab")
     }
 
     @Test("send_to_tab: text and handle; Enter unless told; nothing to send is refused here")

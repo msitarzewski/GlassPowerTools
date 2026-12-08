@@ -60,6 +60,10 @@ public nonisolated enum AgentTabs {
         /// open: the agent to start by name (`codex`, `claude`, `pi`…), or a command line.
         public var agent: String?
         public var command: [String]?
+        /// open: a command line typed as written, for an agent that gave `open_tab` its command as one string ("sleep
+        /// 300"), not word by word (Pi on a local model, 2026-12-01: quoted as one word, the tab said "command not
+        /// found"). Never set by the `glass` command, whose words come from a shell that has already split them.
+        public var line: String?
         public var directory: String?
         public var name: String?
         /// send: the text, and whether Enter follows it.

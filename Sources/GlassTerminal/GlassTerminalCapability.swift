@@ -18,6 +18,15 @@ import GlassLayers
 import GlassSSHTransport
 import GlassTerminalEmulator
 
+#if os(iOS)
+/// An iPhone's or iPad's terminal sizes (its grid, the room and keyboard it had, what tmux was told), also written by
+/// `write`: the app's diagnostics file, which `devicectl` can copy off the device (2026-12-01).
+@MainActor
+public func glassTerminalRecordLayout(to write: @escaping (String) -> Void) {
+    TerminalSelectionDiagnostics.record = write
+}
+#endif
+
 #if os(visionOS)
 /// A Vision Pro terminal's holds and pinches, also written by `write` — the app's diagnostics file,
 /// which can be copied off a headset (`TerminalSelectionDiagnostics`).
@@ -298,6 +307,11 @@ public final class GlassTerminalRuntime {
     /// menus that already say "Terminal on" (2026-10-12: "New Terminal on ▸ Terminal on alpha").
     /// Supplied by the composition root, by the same seam; nil leaves them the server's own name.
     public var hostName: (@MainActor (UUID) -> String?)?
+    /// The windows open on the account's other devices, with their tabs, as the shared layout last said (D113): a
+    /// window here named after its machine goes by the name its terminals' window has there (the owner, 2026-12-01:
+    /// "not the name assigned to them on Mac"). Supplied by the composition root, which holds the layout; nil, or an
+    /// empty answer, leaves every window its own name.
+    public var windowsElsewhere: (@MainActor () -> [GlassLayoutWindowElsewhere])?
 
     /// What a menu that says "Terminal on" calls a saved server: its machine's name; for a
     /// terminal named something else, both. A "Terminal on …" name is the default a host sheet
@@ -947,9 +961,28 @@ public final class GlassTerminalCapability: GlassCapability {
                 mark: { Self.agent(of: session)?.markImage },
                 backdrop: { [runtime] in Self.backdrop(window: GlassWindowOverrides(), runtime: runtime) },
                 lastActivity: { session.terminalHostModel.lastActivityAt },
-                icon: Self.loneIcon(of: session)
+                icon: Self.loneIcon(of: session),
+                searchTerms: { Self.searchWords(of: session) },
+                shows: session.purpose == .terminal ? Self.shows(session) : nil
             )
         }
+    }
+
+    /// What Active's search finds a terminal by besides its name and its machine's (the owner, 2026-12-01: "We also
+    /// need a search/filter in the active list on all devices"): the program in front, its coding agent by name
+    /// ("codex", "claude"), its tmux session's name, and on a Mac the window holding it and what its tab knows runs
+    /// there.
+    static func searchWords(of session: TerminalSession) -> [String] {
+        var words = [session.tmuxPane?.program, agent(of: session)?.displayName, session.tmuxSessionName].compactMap { $0 }
+        #if os(macOS)
+        words += MacWorkspacePreviewRegistry.shared.searchWords(sessionID: session.id)
+        #endif
+        return words
+    }
+
+    /// The same for a tmux session as a machine's listing gives it: its program, its agent and its name there.
+    static func searchWords(of listed: TerminalTmux.Session) -> [String] {
+        [listed.command, agent(of: listed)?.displayName, listed.name].compactMap { $0 }
     }
 
     /// A terminal in no workgroup's mark, as its tab draws it (the owner, 2026-11-16); nil for a file browser, which
@@ -1058,7 +1091,9 @@ public final class GlassTerminalCapability: GlassCapability {
                 },
                 // Chosen in Active with others and gathered into one (2026-11-15). Off the Mac, where a workgroup is
                 // the window; a Mac's terminal windows are its workspaces, whose tabs drag between them.
-                tabGroupID: Self.gatherableTabGroup(workgroup)
+                tabGroupID: Self.gatherableTabGroup(workgroup),
+                // Found by its window's name where the row says its one terminal's instead; its tabs add their own.
+                searchTerms: { [Self.windowName(of: workgroup, live: live)] }
             )
         }
     }
@@ -1110,8 +1145,17 @@ public final class GlassTerminalCapability: GlassCapability {
                 TerminalSessionMark.placed(placement, session: session,
                                            color: Self.markColor(workgroupID: workgroupID, manager: manager, runtime: runtime))
             },
-            attention: { session.terminalHostModel.attention }
+            attention: { session.terminalHostModel.attention },
+            searchTerms: { Self.searchWords(of: session) },
+            shows: Self.shows(session)
         )
+    }
+
+    /// The tmux session a terminal shows, as its machine lists it (`GlassOpenSession.shows`); nil outside tmux.
+    static func shows(_ session: TerminalSession) -> GlassRunningAttachment? {
+        session.tmuxSessionName.map {
+            attachment(serverID: session.server.id, name: $0, created: session.tmuxSessionCreated)
+        }
     }
 
     /// A waiting tab's state, in its card: it connects when chosen.
@@ -1132,9 +1176,11 @@ public final class GlassTerminalCapability: GlassCapability {
     /// "Terminal on …" while the window had the name. A workgroup with a name of its own, or with
     /// several terminals, goes by the window's name (`windowName`). Without the spinner an agent turns at the start of its title,
     /// which the iPhone drew as a green emoji, and which the row's mark already says (the owner, 2026-11-16).
-    static func title(of workgroup: TerminalWorkgroup, live: [TerminalSession]) -> String {
+    /// `elsewhere`: the other devices' windows (`windowName`); nil reads the app's.
+    static func title(of workgroup: TerminalWorkgroup, live: [TerminalSession],
+                      elsewhere: TerminalWindowsElsewhere? = nil) -> String {
         guard workgroup.givenName == nil, live.count == 1, let only = live.first, workgroup.name == only.server.name else {
-            return windowName(of: workgroup, live: live)
+            return windowName(of: workgroup, live: live, elsewhere: elsewhere)
         }
         return TerminalSessionNaming.steady(TerminalWorkgroupOpening.label(only, on: .active))
     }
@@ -1142,11 +1188,21 @@ public final class GlassTerminalCapability: GlassCapability {
     /// A window's own name: the one given it; else, where Connect named it after its machine and it holds one lead
     /// and that lead's workers (`lead(of:)`), the lead's, as its tab names it (agent tabs; the owner, 2026-11-29, on
     /// the iPhone's Active saying "Terminal on …" over a lead and two workers: "the window title should take the name
-    /// of the orchestrating tab or the name assigned"); else what it was opened as.
-    static func windowName(of workgroup: TerminalWorkgroup, live: [TerminalSession]) -> String {
+    /// of the orchestrating tab or the name assigned"); else, where it is named after its machines and holds several
+    /// terminals, the name of the window on another device that shows them all (the owner, 2026-12-01, of the
+    /// iPhone's Active: "windows with multiple tabs show as 'Terminal on [his Mac]' not the name assigned to them on
+    /// Mac"); else what it was opened as. One terminal keeps its own name, as `title` gives it: it is one tab of that
+    /// window, and every such set saying the window's name would tell none apart.
+    /// - Parameter elsewhere: the other devices' windows; nil reads the app's (`TerminalWindowsElsewhere.current`).
+    static func windowName(of workgroup: TerminalWorkgroup, live: [TerminalSession],
+                           elsewhere: TerminalWindowsElsewhere? = nil) -> String {
         if let given = workgroup.givenName { return given }
-        guard let lead = lead(of: live), workgroup.name == lead.server.name else { return workgroup.name }
-        return TerminalSessionNaming.steady(TerminalWorkgroupOpening.label(lead, on: .active))
+        if let lead = lead(of: live), workgroup.name == lead.server.name {
+            return TerminalSessionNaming.steady(TerminalWorkgroupOpening.label(lead, on: .active))
+        }
+        guard live.count > 1, TerminalWindowsElsewhere.isNamedAfterMachines(workgroup.name, live: live),
+              let there = (elsewhere ?? .current).name(holding: live, other: workgroup.name) else { return workgroup.name }
+        return there
     }
 
     /// D44: a row says when its terminals are in tmux, and ending it is a detach when they all

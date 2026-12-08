@@ -2,8 +2,10 @@
 //  DuoPagesUITests.swift
 //  GlassPowerToolsUITests
 //
-//  Two pages on an iPhone Duo held like a book (D93): a library on each, and whatever each opens.
-//  Run on the Duo simulator held like a book (Device Hub: Partially Open); anywhere else there is
+//  Two pages on an iPhone Duo held like a book or open flat (D93): the library on the first, what it
+//  opens on the second, and a second thing opened over the library (the owner, 2026-12-03, of a library
+//  on each: "The landscape dual pane view is a mess. It shows two sidebars, essentially"). Run on the
+//  Duo simulator held like a book or open (Device Hub: Partially Open, or Open); anywhere else there is
 //  one page, and the tests skip. Driven from the demo surfaces, which connect to nothing.
 //
 
@@ -29,10 +31,11 @@ final class DuoPagesUITests: XCTestCase {
     /// Where page `index` is (a UI-test mark, `glass-page-<index>`).
     private func page(_ index: Int) -> CGRect { element("glass-page-\(index)").frame }
 
-    private func launch(_ surface: String) throws {
+    private func launch(_ surface: String, keyboard: String? = nil) throws {
         app = XCUIApplication()
         app.launchArguments += ["--ui-testing", UUID().uuidString, "--ui-testing-seed-hosts", "alpha@192.0.2.10:ssh+database",
                                 "--demo-open", surface]
+        if let keyboard { app.launchArguments += ["--demo-hardware-keyboard", keyboard] }
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
         guard element("glass-page-1").waitForExistence(timeout: 30) else {
@@ -69,43 +72,86 @@ final class DuoPagesUITests: XCTestCase {
         inner.minX >= outer.minX - 1 && inner.maxX <= outer.maxX + 1
     }
 
-    /// A terminal on a page is the page's width. Its bar, kept off the fold for a terminal across
-    /// both halves, was pushed past the page and made the terminal wider than it, its text clipped
-    /// at both edges (2026-10-31).
-    func testATerminalFitsItsPage() throws {
+    /// The library's scopes, which only a page showing the library draws.
+    private var libraries: XCUIElementQuery {
+        app.descendants(matching: .any).matching(identifier: "glass-library-scope-all-connections")
+    }
+
+    /// With nothing open, one library: on the first page, and on the second what it opens, which says nothing is
+    /// open there yet.
+    func testOneLibraryAndAPageForWhatItOpens() throws {
+        try launch("none")
+        XCTAssertTrue(element("glass-opened-page-empty").waitForExistence(timeout: 15), "the second page's empty state")
+        XCTAssertNotNil(onPage(0, libraries), "the library on the first page")
+        XCTAssertNil(onPage(1, libraries), "no second library on the second page")
+        XCTAssertNotNil(onPage(1, app.descendants(matching: .any).matching(identifier: "glass-opened-page-empty")),
+                        "the empty state on the second page")
+    }
+
+    /// What the library opens goes on the page beside it, the library staying, and fits that page. Its bar, kept off
+    /// the fold for a terminal across both halves, was once pushed past the page and made the terminal wider than
+    /// it, its text clipped at both edges (2026-10-31).
+    func testATerminalOpensBesideTheLibraryAndFitsItsPage() throws {
         try launch("terminal")
         let terminal = terminals.firstMatch
         XCTAssertTrue(terminal.waitForExistence(timeout: 30), "the terminal")
         sleep(2)
-        XCTAssertTrue(within(terminal.frame, page(0)), "the terminal at \(terminal.frame) is wider than its page at \(page(0))")
+        XCTAssertNotNil(onPage(1, terminals), "the terminal opened on the second page")
+        XCTAssertNotNil(onPage(0, libraries), "the library stayed on the first page")
+        XCTAssertTrue(within(terminal.frame, page(1)), "the terminal at \(terminal.frame) is wider than its page at \(page(1))")
     }
 
-    /// A session is on one page at a time: chosen on the other, it moves there, and the page it
-    /// left goes back to its library.
-    func testASessionMovesToThePageThatAsks() throws {
-        try launch("terminal")
+    /// With a hardware keyboard the bars hide on their own, and the terminal beside the library keeps its rows and
+    /// columns as they come and go, inside its page (the owner, 2026-12-03: on his Duo the pages shrank with iOS's
+    /// column at every show and hide, the terminal re-gridding 42 ↔ 58 columns; and once it was 850 × 1136 points
+    /// in a 669-point window, "I couldn't scroll (wiht my finger) and the input didn't show... is was cut off").
+    func testWithAKeyboardTheTerminalBesideTheLibraryKeepsItsGrid() throws {
+        try launch("terminal", keyboard: "on")
+        let grid = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "terminal-grid-"))
+            .firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 30), "the terminal's grid")
+        let back = app.buttons["terminal-workgroup-connections"].firstMatch
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: back)
+        XCTAssertEqual(XCTWaiter().wait(for: [hidden], timeout: 8), .completed, "the bars hid")
+        let whileHidden = grid.identifier
+        shoot("hidden \(whileHidden)")
+        let terminal = try XCTUnwrap(onPage(1, terminals), "the terminal on the second page")
+        XCTAssertTrue(within(terminal.frame, page(1)), "the terminal at \(terminal.frame) fits its page at \(page(1))")
+        XCTAssertLessThanOrEqual(terminal.frame.maxY, app.windows.firstMatch.frame.maxY + 1,
+                                 "the terminal at \(terminal.frame) runs below the window")
+        terminal.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 3), "a tap brought the bars back")
+        shoot("shown \(grid.identifier)")
+        XCTAssertEqual(grid.identifier, whileHidden, "the bars coming back changed the terminal's rows or columns")
+        XCTAssertTrue(within(terminal.frame, page(1)), "the terminal at \(terminal.frame) fits its page at \(page(1))")
+    }
+
+    /// A finger scrolls a terminal beside the library back through its history (the owner, 2026-12-03, of a terminal
+    /// on the second page: "I couldn't scroll (wiht my finger)"). The terminal reads out the rows in view.
+    func testAFingerScrollsTheTerminalBesideTheLibrary() throws {
+        try launch("terminal-history")
         XCTAssertTrue(terminals.firstMatch.waitForExistence(timeout: 30), "the terminal")
-        XCTAssertNotNil(onPage(0, terminals), "the terminal opened on the first page")
-
-        // The second page's library: Active, and the terminal's window there.
-        let active = try XCTUnwrap(onPage(1, app.staticTexts.matching(identifier: "Active")) ??
-                                   onPage(1, app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Active'"))),
-                                   "Active in the second page's library")
-        active.tap()
-        shoot("active")
-        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'active-session-terminal:'"))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "the terminal's window under Active")
-        rows.firstMatch.tap()
         sleep(2)
-        shoot("chosen")
+        let terminal = try XCTUnwrap(onPage(1, terminals), "the terminal on the second page")
+        let live = terminal.value as? String ?? ""
+        XCTAssertTrue(live.contains("line 200"), "the history's end in view: …\(live.suffix(120))")
+        terminal.swipeDown(velocity: .slow)
+        let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT (value CONTAINS 'line 200')"), object: terminal)
+        XCTAssertEqual(XCTWaiter().wait(for: [back], timeout: 5), .completed,
+                       "a swipe down left the history's end in view: …\((terminal.value as? String ?? "").suffix(120))")
+        shoot("scrolled back")
+    }
 
-        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.onPage(1, self.terminals) != nil && self.onPage(0, self.terminals) == nil
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 15), .completed,
-                       "the terminal is on the second page alone (\(terminals.count) shown)")
-        XCTAssertNotNil(onPage(0, app.staticTexts.matching(identifier: "All Connections")),
-                        "the first page went back to its library")
+    /// A session is on one page at a time: a second one, opened while the page beside the library shows the first,
+    /// goes over the library, Back leading to it; and Show on the Other Page moves a session, the page it left going
+    /// back to what it had.
+    func testASecondSessionGoesOverTheLibrary() throws {
+        try launch("pages")
+        let queries = app.descendants(matching: .any).matching(identifier: "db-query-editor")
+        XCTAssertTrue(queries.firstMatch.waitForExistence(timeout: 30), "the database")
+        XCTAssertNotNil(onPage(1, terminals), "the terminal, opened first, beside the library")
+        XCTAssertNotNil(onPage(0, queries), "the database, opened second, over the library")
+        XCTAssertNil(onPage(0, libraries), "the library under the database")
     }
 
     /// The page's handle: Use Both Pages puts a tool alone across both halves, the other page
@@ -114,63 +160,99 @@ final class DuoPagesUITests: XCTestCase {
         try launch("terminal")
         let terminal = terminals.firstMatch
         XCTAssertTrue(terminal.waitForExistence(timeout: 30), "the terminal")
-        let page = page(0)
-        let handle = element("glass-page-handle-0")
-        XCTAssertTrue(handle.waitForExistence(timeout: 10), "the first page's handle")
+        let page = page(1)
+        let handle = element("glass-page-handle-1")
+        XCTAssertTrue(handle.waitForExistence(timeout: 10), "the second page's handle")
         handle.tap()
         let both = app.buttons["Use Both Pages"].firstMatch
         XCTAssertTrue(both.waitForExistence(timeout: 10), "Use Both Pages in the handle's menu")
         both.tap()
         let spread = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let terminal = self.terminals.firstMatch
-            return terminal.exists && terminal.frame.maxX > page.maxX + 100
+            return terminal.exists && terminal.frame.minX < page.minX - 100
         }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [spread], timeout: 15), .completed,
                        "the terminal across both halves (\(terminals.firstMatch.frame), its page \(page))")
-        XCTAssertFalse(element("glass-page-1").exists, "the other page waits under it")
+        XCTAssertFalse(element("glass-page-0").exists, "the other page waits under it")
         shoot("both")
 
-        element("glass-page-handle-0").tap()
+        element("glass-page-handle-1").tap()
         let two = app.buttons["Use Two Pages"].firstMatch
         XCTAssertTrue(two.waitForExistence(timeout: 10), "Use Two Pages in the handle's menu")
         two.tap()
         let back = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.element("glass-page-1").exists && self.within(self.terminals.firstMatch.frame, self.page(0))
+            self.element("glass-page-0").exists && self.within(self.terminals.firstMatch.frame, self.page(1))
         }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [back], timeout: 15), .completed, "two pages again, the terminal on its own")
     }
 
-    /// Swap Pages: the terminal on the left goes to the right, the library comes to the left, and
+    /// With a hardware keyboard, a terminal alone across both halves hides its bars as on one page, and keeps its rows
+    /// and columns as they come and go (the owner, 2026-12-03: "On the wide display, in single pane mode, and a
+    /// hardware keyboard attached, hide the controls like above. Both portrait and landscape").
+    func testWithAKeyboardATerminalAcrossBothHalvesHidesItsBars() throws {
+        try launch("terminal", keyboard: "on")
+        XCTAssertTrue(terminals.firstMatch.waitForExistence(timeout: 30), "the terminal")
+        let page = page(1)
+        let handle = element("glass-page-handle-1")
+        XCTAssertTrue(handle.waitForExistence(timeout: 10), "the second page's handle")
+        handle.tap()
+        let both = app.buttons["Use Both Pages"].firstMatch
+        XCTAssertTrue(both.waitForExistence(timeout: 10), "Use Both Pages in the handle's menu")
+        both.tap()
+        let spread = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let terminal = self.terminals.firstMatch
+            return terminal.exists && terminal.frame.minX < page.minX - 100
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [spread], timeout: 15), .completed,
+                       "the terminal across both halves (\(terminals.firstMatch.frame), its page \(page))")
+
+        let grid = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "terminal-grid-"))
+            .firstMatch
+        let back = app.buttons["terminal-workgroup-connections"].firstMatch
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: back)
+        XCTAssertEqual(XCTWaiter().wait(for: [hidden], timeout: 8), .completed, "the bars hid")
+        let whileHidden = grid.identifier
+        shoot("both, hidden \(whileHidden)")
+        terminals.firstMatch.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 3), "a tap brought the bars back")
+        shoot("both, shown \(grid.identifier)")
+        XCTAssertEqual(grid.identifier, whileHidden, "the bars coming back changed the terminal's rows or columns")
+        let hiddenAgain = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: back)
+        XCTAssertEqual(XCTWaiter().wait(for: [hiddenAgain], timeout: 8), .completed, "the bars hid again")
+        XCTAssertEqual(grid.identifier, whileHidden, "the bars hiding again changed the terminal's rows or columns")
+    }
+
+    /// Swap Pages: the terminal on the right goes to the left, the library goes to the right, and
     /// each keeps what it shows.
     func testSwapPages() throws {
         try launch("terminal")
         XCTAssertTrue(terminals.firstMatch.waitForExistence(timeout: 30), "the terminal")
-        let fold = (page(0).maxX, page(1).minX)
-        XCTAssertLessThan(terminals.firstMatch.frame.midX, fold.0, "the terminal starts on the left")
-        element("glass-page-handle-0").tap()
+        let fold = (min(page(0).maxX, page(1).maxX), max(page(0).minX, page(1).minX))
+        XCTAssertGreaterThan(terminals.firstMatch.frame.midX, fold.1, "the terminal starts on the right")
+        element("glass-page-handle-1").tap()
         let swap = app.buttons["Swap Pages"].firstMatch
         XCTAssertTrue(swap.waitForExistence(timeout: 10), "Swap Pages in the handle's menu")
         swap.tap()
         let swapped = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.terminals.firstMatch.exists && self.terminals.firstMatch.frame.midX > fold.1
+            self.terminals.firstMatch.exists && self.terminals.firstMatch.frame.midX < fold.0
         }, object: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [swapped], timeout: 15), .completed, "the terminal on the right")
-        let library = app.staticTexts.matching(identifier: "glass-library-scope-all-connections").firstMatch
-        XCTAssertTrue(library.exists && library.frame.midX < fold.0, "the library on the left")
+        XCTAssertEqual(XCTWaiter().wait(for: [swapped], timeout: 15), .completed, "the terminal on the left")
+        let library = libraries.firstMatch
+        XCTAssertTrue(library.exists && library.frame.midX > fold.1, "the library on the right")
         shoot("swapped")
     }
 
-    /// Show on the Other Page, from the second page's Active: the database it shows goes to the
-    /// first page, which puts away its terminal for it.
+    /// Show on the Other Page, from the library's Active: the database it shows over the library goes
+    /// to the second page, which puts away its terminal for it.
     func testShowOnTheOtherPage() throws {
         try launch("pages")
         let queries = app.descendants(matching: .any).matching(identifier: "db-query-editor")
         XCTAssertTrue(queries.firstMatch.waitForExistence(timeout: 30), "the database")
-        XCTAssertNotNil(onPage(1, queries), "the database opened on the second page")
+        XCTAssertNotNil(onPage(0, queries), "the database opened over the library")
 
-        // The database's ⚡: the second page's library, on Active.
+        // The database's ⚡: the library under it, on Active.
         let bolts = app.buttons.matching(identifier: "active-connections-bolt")
-        let bolt = try XCTUnwrap(onPage(1, bolts), "the database's ⚡")
+        let bolt = try XCTUnwrap(onPage(0, bolts), "the database's ⚡")
         bolt.tap()
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'active-session-database:'"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "the database under Active")
@@ -185,16 +267,16 @@ final class DuoPagesUITests: XCTestCase {
         // Switch To opens a database's workspace at its root: its databases.
         let roots = app.navigationBars.matching(identifier: "Databases")
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.onPage(0, roots) != nil
+            self.onPage(1, roots) != nil
         }, object: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 15), .completed, "the database is on the first page")
-        XCTAssertNil(onPage(0, terminals), "the first page put its terminal away for it")
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 15), .completed, "the database is on the second page")
+        XCTAssertNil(onPage(1, terminals), "the second page put its terminal away for it")
     }
 
-    /// All Windows, held from the first page's ⚡ over both pages: the card it holds for the page in
-    /// use opens there.
+    /// All Windows, held from the first page's ⚡ (the database's, over the library) over both pages: the
+    /// card it holds for the page in use opens there.
     private func openAllWindowsFromTheFirstPage() throws {
-        let bolt = try XCTUnwrap(onPage(0, app.buttons.matching(identifier: "active-connections-bolt")), "the terminal's ⚡")
+        let bolt = try XCTUnwrap(onPage(0, app.buttons.matching(identifier: "active-connections-bolt")), "the database's ⚡")
         bolt.press(forDuration: 1.2)
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'all-windows-card-'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10), "All Windows' cards")
@@ -213,40 +295,40 @@ final class DuoPagesUITests: XCTestCase {
         try launch("pages")
         let queries = app.descendants(matching: .any).matching(identifier: "db-query-editor")
         XCTAssertTrue(queries.firstMatch.waitForExistence(timeout: 30), "the database")
-        XCTAssertNotNil(onPage(0, terminals), "the terminal on the first page")
+        XCTAssertNotNil(onPage(1, terminals), "the terminal on the second page")
         try openAllWindowsFromTheFirstPage()
-        card("database").tap()
+        card("terminal").tap()
         sleep(2)
         shoot("chosen")
 
-        let roots = app.navigationBars.matching(identifier: "Databases")
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.onPage(0, roots) != nil && self.onPage(0, self.terminals) == nil
+            self.onPage(0, self.terminals) != nil && self.onPage(0, queries) == nil
         }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 15), .completed,
-                       "the database on the first page, its terminal put away")
+                       "the terminal on the first page, its database put away")
     }
 
-    /// Show on the Other Page, from a card's menu in All Windows: the terminal goes to the second
-    /// page, which puts away its database, and the first page goes back to its library.
+    /// Show on the Other Page, from a card's menu in All Windows: the database goes to the second
+    /// page, which puts away its terminal, and the first page goes back to its library.
     func testAllWindowsShowsOnTheOtherPage() throws {
         try launch("pages")
         let queries = app.descendants(matching: .any).matching(identifier: "db-query-editor")
         XCTAssertTrue(queries.firstMatch.waitForExistence(timeout: 30), "the database")
         try openAllWindowsFromTheFirstPage()
-        card("terminal").press(forDuration: 1.2)
+        card("database").press(forDuration: 1.2)
         let other = app.buttons["Show on the Other Page"].firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 10), "Show on the Other Page in the card's menu")
         other.tap()
         sleep(2)
         shoot("shown")
 
+        let roots = app.navigationBars.matching(identifier: "Databases")
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.onPage(1, self.terminals) != nil && self.onPage(0, self.terminals) == nil
-                && self.onPage(1, queries) == nil
+            (self.onPage(1, roots) != nil || self.onPage(1, queries) != nil) && self.onPage(1, self.terminals) == nil
+                && self.onPage(0, queries) == nil && self.onPage(0, self.libraries) != nil
         }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 15), .completed,
-                       "the terminal alone on the second page")
+                       "the database alone on the second page, the library back on the first")
     }
 }
 #endif

@@ -30,8 +30,10 @@ if [ -n "${DEMO_ENVIRONMENTS:-}" ]; then
   IFS=: read -ra ROOM_PATHS <<< "$DEMO_ENVIRONMENTS"
   for item in "${ROOM_PATHS[@]}"; do cp -R "$item" "$ROOMS/"; done
 fi
-# The database surface opens a made-up shop, built fresh and placed in the app's Documents.
-if [ "${SURFACE%%-*}" = "database" ] || [ "$SURFACE" = "diagram" ] || [ "$SURFACE" = "workspace" ] || [ "$SURFACE" = "dock" ]; then
+# The database surface opens a made-up shop, built fresh and placed in the app's Documents. `pages` (an iPhone Duo's two
+# pages) opens it too: without it the page showed a two-row stand-in (2026-12-06).
+if [ "${SURFACE%%-*}" = "database" ] || [ "$SURFACE" = "diagram" ] || [ "$SURFACE" = "workspace" ] || [ "$SURFACE" = "dock" ] \
+   || [ "$SURFACE" = "pages" ]; then
   DATA="$(xcrun simctl get_app_container "$SIM" com.glasspowertools data)"
   mkdir -p "$DATA/Documents"
   python3 "$(dirname "$0")/make-demo-db.py" "$DATA/Documents/demo-shop.sqlite" >/dev/null

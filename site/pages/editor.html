@@ -11,7 +11,7 @@ description: Edit files on this device or on a server over SFTP. Projects with a
     <a class="button primary" href="help/editor-opening.html">Open the Editor</a>
     <a class="button" href="index.html">Back to the overview</a>
   </div>
-  <p class="status-note">In the Mac's release, 0.4.665; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>).</p>
+  <p class="status-note">In the Mac's release, 0.4.698; in a beta by invitation for iPhone, iPad and Vision Pro (<a href="mailto:msitarzewski@gmail.com?subject=Glass%20Power%20Tools%20beta&amp;body=The%20email%20of%20my%20Apple%20Account%2C%20for%20the%20TestFlight%20invitation%3A%0D%0A%0D%0AMy%20devices%20(iPhone%2C%20iPad%2C%20Vision%20Pro)%3A%0D%0A">request access</a>).</p>
 </section>
 
 <figure class="window-shot">
@@ -45,7 +45,11 @@ description: Edit files on this device or on a server over SFTP. Projects with a
     </div>
     <div class="card">
       <h3>Git</h3>
-      <p>What changed, staged a whole file, a hunk or single lines at a time; commit and amend; pull, push and fetch; history, branches, stashes, tags, conflicts and blame. It runs git where the folder is: the Mac's own, or the server's over the project's connection. A folder on an iPhone, iPad or Vision Pro itself has no git to run.</p>
+      <p>What changed, in a diff viewer unified or side by side; staged a whole file, a hunk or single lines at a time; commit and amend; pull, push and fetch; history, branches, stashes and tags; merges, rebases, cherry-picks, reverts and resets; conflicts and blame. It runs git where the folder is: the Mac's own, or the server's over the project's connection. A folder on an iPhone, iPad or Vision Pro itself has no git to run.</p>
+    </div>
+    <div class="card">
+      <h3>Editing</h3>
+      <p>Undo and redo, Find and Replace with whole words, Transformations and TextEdit's spelling switches. Return keeps the indent; indent and outdent, tabs or spaces file by file, ⌘/ to comment lines out, and commands to move, duplicate, delete, join and sort lines. The Mac's keys work on iPad, iPhone and Vision Pro with a keyboard.</p>
     </div>
     <div class="card">
       <h3>Fifteen languages</h3>
@@ -53,7 +57,7 @@ description: Edit files on this device or on a server over SFTP. Projects with a
     </div>
     <div class="card">
       <h3>Preview</h3>
-      <p>Markdown with Mermaid diagrams, HTML, SVG, and CSV or TSV as a table. The preview follows your edits.</p>
+      <p>Markdown with Mermaid diagrams, carousels of slides and GitHub's callouts, HTML, SVG, and CSV or TSV as a table. The preview follows your edits.</p>
     </div>
     <div class="card">
       <h3>Viewers</h3>
@@ -61,7 +65,7 @@ description: Edit files on this device or on a server over SFTP. Projects with a
     </div>
     <div class="card">
       <h3>Careful saves</h3>
-      <p>A save keeps the file's encoding and line endings. Before every save, and when its window comes forward, the Editor checks whether the file changed since you opened it, and asks what to do if it did.</p>
+      <p>A save keeps the file's encoding and line endings. Before every save, and when its window comes forward, the Editor checks whether the file changed since you opened it, and asks what to do if it did. Unsaved changes come back if the app closes unexpectedly.</p>
     </div>
     <div class="card">
       <h3>Settings at four levels</h3>
@@ -77,11 +81,11 @@ description: Edit files on this device or on a server over SFTP. Projects with a
 
 <section class="band">
   <h2>On each device</h2>
-  <p class="intro">Written from the app's code. On 2026-11-14 the Mac, the iPhone and the Vision Pro ran 0.4.619.</p>
+  <p class="intro">Written from the app's code. On 2026-12-08 the Mac, the iPhone Duo and the Vision Pro ran 0.4.698.</p>
   <ul class="list">
-    <li><strong>Vision Pro and iPad:</strong> an editor window with the file list on the left and tabs across the top. On Vision Pro the window's controls, Preview among them, are the row below the window. Projects in the library also opens a new document, or files and folders. With a keyboard, ⌘S saves, and asks where for a new document.</li>
-    <li><strong>Mac:</strong> the same, with File, Text and Git menus: New Editor Window, Open for files and folders, Clone Repository…, Find and Replace, Go to Line, and each part of Source Control with Pull, Push and Fetch. Viewers use Quick Look.</li>
-    <li><strong>iPhone:</strong> the Editor fills the screen, and each folder is its own screen. Your documents and unsaved changes are kept when you step back to the library.</li>
+    <li><strong>Vision Pro and iPad:</strong> an editor window with the file list on the left and tabs across the top. On Vision Pro the window's controls, Preview among them, are the row below the window. The library's + opens a new document, and Projects opens files and folders. With a keyboard, ⇧⌘E opens a new editor, and ⌘S saves, asking where for a new document.</li>
+    <li><strong>Mac:</strong> the same, with File, Text and Git menus: New Editor Window, Open for files and folders, Clone Repository…, Find and Replace, Go to Line, and each part of Source Control with Pull, Push and Fetch. Viewers use Quick Look. It can be the Mac's default text editor.</li>
+    <li><strong>iPhone:</strong> the Editor fills the screen, and each folder is its own screen. The library's + opens a new document. Your documents and unsaved changes are kept when you step back to the library.</li>
   </ul>
 </section>
 
@@ -107,8 +111,8 @@ description: Edit files on this device or on a server over SFTP. Projects with a
     <a class="card" href="help/editor-git.html"><h3>Git</h3><p>Hunks and lines, history, branches, stashes, conflicts and blame.</p></a>
     <a class="card" href="help/editor-files-and-tabs.html"><h3>Files and tabs</h3><p>The file list, preview tabs and new files.</p></a>
     <a class="card" href="help/editor-saving.html"><h3>Save your work</h3><p>First saves, changed files and closing.</p></a>
-    <a class="card" href="help/editor-languages.html"><h3>Languages and Find</h3><p>The fifteen languages, the status bar, Go to Line.</p></a>
-    <a class="card" href="help/editor-preview-and-viewers.html"><h3>Preview and viewers</h3><p>Markdown, Mermaid, HTML, SVG, CSV and media.</p></a>
+    <a class="card" href="help/editor-languages.html"><h3>Languages and Find</h3><p>The fifteen languages, the status bar, Go to Line, Find and Replace, the Edit menu.</p></a>
+    <a class="card" href="help/editor-preview-and-viewers.html"><h3>Preview and viewers</h3><p>Markdown, Mermaid, carousels, HTML, SVG, CSV and media.</p></a>
     <a class="card" href="help/editor-settings.html"><h3>Editor settings</h3><p>Text size, line numbers and wrapping.</p></a>
   </div>
 </section>

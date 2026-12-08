@@ -1,6 +1,6 @@
 # Connect and switch between sessions
 
-You start a session from a host in the library, and you return to any open session from **Active** or **Show All Windows**. This page covers the Connect controls, which service a host opens, the Mac's Command Palette, how to switch to or close open sessions, and shrinking windows into orbs on Vision Pro, where they stand or together in a dock.
+You start a session from a host in the library, and you return to any open session from **Active** or **Show All Windows**. This page covers the Connect controls, which service a host opens, the Mac's Command Palette, how to search, switch to or close open sessions, and shrinking windows into orbs on Vision Pro, where they stand or together in a dock.
 
 ## Connect from the host list
 
@@ -54,9 +54,56 @@ Siri, the Shortcuts app, Spotlight, Control Center, Handoff, `ssh://` links and,
 
 Sessions are grouped under the host they belong to, with a count for each host. A host whose Terminal service keeps sessions running with tmux also lists the tmux sessions running there, by the names their tabs have, and a host **Active** couldn't check says why; see [Keep terminals running with tmux](terminal-tmux.md). Sessions that belong to no host in the library are grouped under **Elsewhere**. A terminal running an AI coding agent shows the agent's mark, as its tab does: for a window, the agent in the terminal it shows; for a tmux session, the agent running there when **Active** last checked the machine. Collapse a host's group with its disclosure arrow. When nothing is open, **Active** says **Nothing Is Open** and lists your machines under **Terminal**, **Database** and **Desktop**; choose one to connect to that service.
 
-### What your other devices have open
+### Windows and sets, on every device
 
-Below the hosts, **Active** lists the terminal windows open on your other devices, under **On** and each device's name: every window with its tabs, each tab's machine, and whether it's kept in tmux. A tab that isn't in tmux says which device it's on, because only that device can show what runs in it. The list is as each device last said, through iCloud, and it doesn't open anything yet. To leave a device's windows out, turn off **Same Windows on Every Device** on that device, in **Settings** ▸ **Privacy**; its windows leave the list on your other devices, and theirs leave its **Active**.
+Under each host, **Active** lists every window and set that has sessions on that host: this device's own and your other devices' (a set is a group of tabs on iPhone or iPad, which have no windows). Each shows its name and an icon for the device it's open on: a Mac, an iPad, an iPhone or a Vision Pro. Its sessions are listed under it. A session open in two windows, such as one on your Mac and one on your Vision Pro, is listed under each. A window with tabs on two hosts is listed under both, with that host's sessions under each. This device's windows come first, then your other devices', Macs first, then iPads, iPhones and Vision Pros. VoiceOver says the window's name, then where it is, such as "Window on Studio Mac".
+
+A window or set goes by the name you gave it. One named only after its host, such as **Terminal on alpha**, goes by the name of its first session instead.
+
+Your other devices' windows show what your machines say each time **Active** checks them, not what a device last said:
+
+- **A tab kept in tmux** is listed only while its session still runs on its machine.
+- **A window on a Mac** is listed only while Glass Power Tools runs on that Mac with the window open, as the Mac itself says when **Active** checks it. A window you close, or one left behind by a quit, a crash or a restart, leaves the list on every device at its next check. For this, the Mac must be in your library, with its Terminal service keeping sessions running with tmux.
+- **Windows on Vision Pro and sets on iPhone and iPad**, and windows on a Mac **Active** can't check, are listed by their tabs: while any of their tmux sessions runs.
+- **A host Active couldn't check** lists none of your other devices' windows, and says when it last answered, if it answered earlier.
+
+**Open**, beside another device's window, opens every tmux session it holds here, together in one window, a tab each, on every host it has tabs on. **Show**, beside one of this device's, switches to it. A set on this iPhone or iPad ends from its swipe or its menu, as its row did.
+
+Sessions running on a host and in no window are listed after its windows, under **Not in a Window**. There, **Detached** means a session is open nowhere, and **Open elsewhere** means something is attached that shares no windows, such as a terminal outside Glass Power Tools or a device with **Same Windows on Every Device** turned off.
+
+A tab on another device that isn't in tmux is listed in its window only while its Mac says that window is open, with **Not in tmux · Opens only on** that device, because only that device can show what runs in it.
+
+A window open on several of your devices is listed once, with an icon for each device it's open on. It goes by the name it has on this device, else on your Mac. A session in it that's open here shows the same line as on its machine: where it is, such as its repository and branch.
+
+### Windows follow each other
+
+A window open on two or more of your devices is the same window on each. Make a change on one device and, within about ten seconds, your other devices make it too, without bringing the window forward or changing the tab you're looking at:
+
+- **Add a tab**, or move one in from another window, and it's added on your other devices. A window that's full there leaves it out.
+- **Close a tab**, and it's closed in that window on every device. Its tmux session keeps running: **Active** lists it under **Not in a Window**.
+- **Reorder the tabs**, and they're reordered everywhere.
+- **Rename a window or set** on Vision Pro, iPad or iPhone, and it has that name in **Active** on every device and on your other iPhone, iPad and Vision Pro. A Mac's window keeps its own title, the tab it shows, as it always has.
+
+Closing a whole window closes it only on that device, and so does closing its last tab, which closes the window. A window from another device doesn't open by itself: open it from **Active**. On Vision Pro, a window you close stops following while it's closed; open it again and it catches up with what changed meanwhile. A session open in two windows on the same device follows in one of them; the other is left as it is. A tab brought in from another device only joins its session: if the session ends before you look at the tab, the tab closes rather than starting a new one.
+
+Each window is kept on the machine where its tabs' tmux sessions run, with those sessions, so every device that asks the machine what runs there reads the same window. Your Mac keeps the windows of its own terminals this way. A device follows a machine while one of its terminals is connected to it; one that isn't catches up when it next connects, and a device opening after being away takes the windows as the machine has them. Only tabs kept in tmux follow: a basic terminal stays on its own device. Turn this off with **Same Windows on Every Device** in **Settings** ▸ **Privacy**.
+
+**On Vision Pro, iPad and iPhone**, a window of two or more terminals that you haven't named, and that one of these windows shows all of, goes by that window's name: for example, terminals you opened from your Mac's tmux sessions take the name their window has on your Mac, in **Active**, **Move Tab To**, Show All Windows and on its orb. A window holding a coding agent and the terminals it opened keeps the agent's terminal's name. To leave a device's windows out, turn off **Same Windows on Every Device** on that device, in **Settings** ▸ **Privacy**; its windows leave the list on your other devices, and theirs leave its **Active**.
+
+### Search Active
+
+With many sessions open, type in the **Search sessions** field and **Active** shows only the sessions that match, narrowing as you type.
+
+- **On Mac:** the field is in the window's toolbar, where **Search connections...** is when the library shows hosts.
+- **On iPad:** the field is under the **Active** title. In a window as narrow as an iPhone, it is at the bottom of the screen, as on iPhone.
+- **On iPhone:** the field is at the bottom of the screen.
+- **On Vision Pro:** the field is under the **Active** title, at the top of the list.
+
+A session matches when each word you type is found in its name, the line under its name, its window's name or one of its tabs' names, the name of the window or set it's listed in and of that one's device, its host's name or other names (**Also known as**), or the program or AI coding agent running in it. `codex` shows the sessions running Codex, `claude` those running Claude Code, `alpha codex` those running Codex on alpha, and `ipad` the sets on your iPad with everything in them. Upper and lower case do not matter. For a tmux session, what runs in it is what the machine said when **Active** last checked it. Typing a host's name shows everything on that host, and only then the host's notes, such as why it couldn't be checked. Windows open on your other devices are found by the device's name, the window's name, and their tabs' names and machines.
+
+While you search, a host whose group you collapsed opens to show what was found; it is collapsed again when you clear the search. When nothing matches, **Active** says **No Results**. Clear the field to see everything again.
+
+To open or end several of the sessions found, choose **Select**, or on Mac ⌘-click or ⇧-click them. Only sessions you can see stay chosen: a chosen session that a search hides is no longer chosen, so **Open** and **End** never reach one you can't see. On iPhone the bar with **Open** and **End** takes the search field's place while you choose; choose **Done** to bring the field back with what you typed.
 
 ## Switch to a session
 
@@ -138,17 +185,29 @@ In **Active**, swipe left on a session and choose **Close**, or right-click it (
 
 A terminal kept in tmux says so under its name, and its action is **Detach** instead: it leaves the session running on the machine, where **Active** then lists it as **Detached**.
 
+## Full screen with a keyboard on iPhone and iPad
+
+While a hardware keyboard is connected, such as a Magic Keyboard, a terminal, database, remote desktop or editor fills the whole screen. Its bars float over it and fade away two seconds after you last touch the screen. Typing doesn't bring them back.
+
+- Tap anywhere, or move the pointer, and the bars come back over what you were looking at. The tap still does what it does there.
+- The bars stay while your finger is on the screen, while the pointer rests on one, and while a sheet is open over the session.
+- On a remote desktop the pointer is the remote computer's, so only moving it to the top or bottom edge of the screen brings the bars back. A tap with your finger brings them back anywhere.
+- A terminal keeps its rows and columns as the bars come and go, and a remote desktop isn't resized. The keys the on-screen keyboard's bar would hold (**Tools**, the arrow pad and **Keys**) float at the bottom with the other bars.
+- With VoiceOver or Switch Control on, the bars always stay. Without a hardware keyboard, nothing changes, except on an iPhone Duo stood like a laptop.
+
+**On iPhone Duo**, with a keyboard, the same happens on the inner screen: upright, on a page beside the library, where the session fills its page, and across both pages. Stood like a small laptop, the bars hide this way with or without a keyboard, because its keys are in the lower half: a session's bars, and a remote desktop's band above its screen, go after two seconds, and a terminal keeps its rows and columns as they come and go. Only a tap, or a pointer moved, on the upper half brings them back; typing on the keys or moving the trackpad below the fold never does. See [Two at once on iPhone Duo](#two-at-once-on-iphone-duo).
+
 ## Two at once on iPhone Duo
 
-Held half open like a book, or open flat on its side, iPhone Duo's inner screen shows two pages, one each side of the fold. Each page is the iPhone as you know it: the library, and whatever you open from it, with its own back button and ⚡. Put a terminal on one page and a database on the other, or any two sessions.
+Held half open like a book, or open flat on its side, iPhone Duo's inner screen shows two pages, one each side of the fold. The first page keeps the library; the second shows what you open from it, and says **Nothing Is Open Here** while nothing is open there. A session on either page has its own back button and ⚡. Put a terminal beside the library, or a terminal on one page and a database on the other.
 
-- What you open goes to the page you last touched.
-- To open something on the other page, touch and hold a machine in the library and choose **Connect on the Other Page**; or in the menu beside **Connect**, choose **On the Other Page** and then a service. In **Active**, touch and hold a session and choose **Show on the Other Page**. The other page first puts away what it was showing, as its back button would: a terminal, database or editor stays open in **Active**, and a remote desktop is closed.
-- A session is on one page at a time. Choose it on the other page and it moves there; the page it left goes back to its library.
+- What you open from the library goes to the second page while neither page shows anything. Once the second page shows something, what you open next opens over the library on the first page, with Back leading to the library.
+- To open something on the other page, touch and hold a machine in the library and choose **Connect on the Other Page**; or in the menu beside **Connect**, choose **On the Other Page** and then a service. In **Active**, or on a card in **All Windows**, touch and hold a session and choose **Show on the Other Page**. The other page first puts away what it was showing, as its back button would: a terminal, database or editor stays open in **Active**, and a remote desktop is closed.
+- A session is on one page at a time. Choose it on the other page and it moves there; the page it left goes back to the library, or, on the second page, to **Nothing Is Open Here**.
 - Each page has three dots at its top, above its bar. Touch them for:
   - **Use Both Pages:** this page spreads across the whole screen, for one session on its own: a remote desktop across both halves, a terminal twice as wide, the library's list beside a machine's details, the editor's files beside the code, or a database's tables beside the query and its results. The other page waits underneath, with what it was showing. **Use Two Pages**, from the same dots, brings it back.
   - **Swap Pages:** the two pages trade sides, each keeping what it shows.
-- Folded, or stood like a small laptop, the page you were using fills the screen; the other page keeps its session, and both are there again when you open the phone like a book.
+- Folded, upright, or stood like a small laptop, one page fills the screen: the one you were using, unless it shows only the library while the other page shows a session, which then fills it instead. The other page keeps what it shows. Open the phone like a book again and both pages come back; a session open over the library, with nothing on the other page, goes beside the library, which stays on its side.
 
 ## Bring the library back on Vision Pro
 

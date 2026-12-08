@@ -5,7 +5,8 @@ Every machine in the library is a host with one or more services. You create and
 ## Add a host
 
 1. Open the sheet in one of these ways:
-   - Choose **Add Host** (+). **On Vision Pro:** it is in the bar below the library window.
+   - **On Mac:** choose **Add Host** (+), above the host list.
+   - **On iPhone, iPad and Vision Pro:** choose **Add** (+), beside **Settings**, then **Add Host**. **On Vision Pro:** it is in the bar below the library window.
    - Right-click the empty space in the host list, or touch and hold it (pinch and hold on Vision Pro), and choose **Add Host**.
    - **On Mac:** with the library window in front, choose **File** ▸ **New Host** (⌘N).
 2. Under **Machine**, enter a **Name**, such as `alpha`, and an **Address**: a hostname such as `alpha.example.com` or an IP address such as `192.0.2.10`. Do not include a user name, a port or spaces; those belong to the service.

@@ -12,26 +12,6 @@ import Observation
 import GlassConnectionKit
 import GlassLayers
 
-/// Another device's windows as Active lists them.
-public struct GlassLayoutDevice: Identifiable, Equatable {
-    public struct Window: Identifiable, Equatable {
-        public let id: UUID
-        public let name: String
-        public let tabs: [Tab]
-    }
-
-    public struct Tab: Identifiable, Equatable {
-        public let id: UUID
-        public let title: String
-        /// Where it is: its machine and whether it's kept in tmux, or the device a shell lives on.
-        public let detail: String
-    }
-
-    public let id: String
-    public let name: String
-    public let windows: [Window]
-}
-
 public extension GlassShellModel {
     /// The setting: this device's windows in the layout, and the other devices' in Active. On unless turned off.
     static let sharesLayoutKey = "com.glasspowertools.layout.sharesWindows"
@@ -55,11 +35,13 @@ public extension GlassShellModel {
             self?.listenForLayoutChanges()
         }
         watchLayout()
+        keepLayoutPresence()
     }
 
     /// The setting changed: this device's windows go into the layout or leave it.
     func layoutSettingChanged() {
         layoutSync?.publishSoon(after: .zero)
+        keepLayoutPresence()
     }
 
     /// The layout's sync in a few words, as the library's is said (`catalogSyncStatusDescription`).
@@ -73,40 +55,46 @@ public extension GlassShellModel {
         }
     }
 
-    /// Every other device's open windows, by device, for Active. Nothing while the setting is off.
-    func layoutOnOtherDevices() -> [GlassLayoutDevice] {
+    /// Every other device's open windows with their tabs: what Active lists under the machines that confirm them
+    /// (`GlassActiveLayout`, 2026-12-02), and what a window here holding the same tmux sessions is called there (the
+    /// owner, 2026-12-01: "not the name assigned to them on Mac"). Nothing while the setting is off, and nothing while
+    /// iCloud refuses the layout (its record type not yet in production): no device's window reaches the account then,
+    /// so every window keeps its own name.
+    func layoutWindowsElsewhere() -> [GlassLayoutWindowElsewhere] {
+        #if DEBUG
+        if let demoWindowsElsewhere { return demoWindowsElsewhere }
+        #endif
         guard Self.sharesLayout, let account = layoutSync?.account else { return [] }
-        var byDevice: [String: (name: String, windows: [GlassLayoutDevice.Window])] = [:]
-        for window in account.openWindows where window.device != thisDeviceKey {
-            let tabs = account.openTabs(in: window.id).map { tab in
-                GlassLayoutDevice.Tab(id: tab.id, title: tab.title, detail: layoutDetail(of: tab))
-            }
-            guard !tabs.isEmpty else { continue }
-            byDevice[window.device, default: (window.deviceName, [])].windows
-                .append(GlassLayoutDevice.Window(id: window.id, name: window.name, tabs: tabs))
-        }
-        return byDevice.map { GlassLayoutDevice(id: $0.key, name: $0.value.name, windows: $0.value.windows) }
-            .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+        return account.openWindows(elsewhereThan: thisDeviceKey)
     }
 }
 
 extension GlassShellModel {
     /// What every capability has open here; nil while any can't say yet. With the setting off, nothing: this device's
     /// windows leave the layout.
+    ///
+    /// Nil too while this device's preferences couldn't be read (locked, damaged, or from a newer build): its device id
+    /// is then a stand-in made for this run, and windows published under it would be another device's to every device,
+    /// this one included, and nothing would ever close them (the ghosts, 2026-12-01).
     func layoutSnapshot() -> GlassLayoutSnapshot? {
-        guard isLoaded else { return nil }
+        guard isLoaded, !preferencesReadOnly else { return nil }
         guard Self.sharesLayout else { return GlassLayoutSnapshot(windows: []) }
         return registry.layoutSnapshot()
     }
 
-    /// "alpha · in tmux", "On Mac, not in tmux".
+    /// Tells the capabilities which windows this device has open, as the layout knows them: a Mac's terminal keeps
+    /// them on its own machine, where every device asking what runs there reads them (2026-12-02). Nothing while the
+    /// windows can't be said yet; each capability leaves alone what it has kept already.
+    func keepLayoutPresence() {
+        guard let snapshot = layoutSnapshot() else { return }
+        registry.layoutPresenceChanged(device: thisDeviceKey, windows: snapshot.windows.map(\.id))
+    }
+
+    /// A tab not kept in tmux, under its machine in Active: "Not in tmux · Opens only on Mac" — the device whose app it
+    /// lives in, which alone can show it.
     func layoutDetail(of tab: GlassLayoutTab) -> String {
-        if let device = tab.shellDeviceName, tab.shellDevice != nil {
-            let machine = tab.endpointID.flatMap { host(owningEndpoint: $0)?.displayName }
-            return machine.map { "\($0), on \(device), not in tmux" } ?? "On \(device), not in tmux"
-        }
-        let machine = tab.endpointID.flatMap { host(owningEndpoint: $0)?.displayName } ?? "A machine not in this library"
-        return "\(machine) · in tmux"
+        // Its device is its row's icon (2026-12-02); the line says why it doesn't open here.
+        "Not in tmux · Opens only on \(tab.shellDeviceName ?? "its device")"
     }
 
     /// Publishes a moment after anything a snapshot reads changes, and watches again.
@@ -116,6 +104,7 @@ extension GlassShellModel {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.layoutSync?.publishSoon()
+                self?.keepLayoutPresence()
                 // Watched again after a second: a terminal printing changes its title many times a second, and each
                 // change needn't build the snapshot again to be noticed.
                 try? await Task.sleep(for: .seconds(1))

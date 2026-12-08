@@ -44,17 +44,36 @@ struct GlassPowerToolsApp: App {
     @UIApplicationDelegateAdaptor(GlassPushDelegate.self) private var pushDelegate
     #endif
 
+    /// A UI-test run that keeps the diagnostics file, to read what a demo wrote there (Debug only).
+    private static var uiTestKeepsDiagnostics: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--ui-testing-keep-diagnostics")
+        #else
+        false
+        #endif
+    }
+
     init() {
         // Appearance in the run's own suite while a UI test drives the app, as every other store
         // is, with nothing migrated into it from the person's legacy suites (W35, 2026-10-11).
         let layers = GlassUITestRun.defaults.map { GlassLayerStore(defaults: $0, legacyDefaults: []) } ?? GlassLayerStore()
         // Screen sharing's events also go to a small file in the app's storage, which can be copied
-        // off a headset with devicectl when a session goes wrong (VNCDiagnostics). Not in UI tests.
-        if GlassUITestRun.defaults == nil {
+        // off a headset with devicectl when a session goes wrong (VNCDiagnostics). Not in UI tests, unless a run asks
+        // to read it (`--ui-testing-keep-diagnostics`, Debug).
+        if GlassUITestRun.defaults == nil || Self.uiTestKeepsDiagnostics {
             VNCDiagnostics.enable()
             #if os(visionOS)
             // And a terminal's holds and pinches, in the same file (places only, never text).
             glassTerminalRecordSelection { VNCDiagnostics.record(category: "terminal-selection", $0) }
+            // And where a trackpad's or mouse's pointer goes: each window it enters and leaves, the band, the view
+            // under it (2026-12-02: it stuck in the title and the toolbar; places and view types only).
+            GlassSpatialPointerDiagnostics.record = { VNCDiagnostics.record(category: "pointer", $0) }
+            GlassPointerTrace.shared.start()
+            #elseif os(iOS)
+            // And a terminal's sizes and the bars that hide with a keyboard, in the same file (sizes and states
+            // only, never text): a phone sized a shared tmux window to 108×4 and its log kept nothing (2026-12-01).
+            glassTerminalRecordLayout { VNCDiagnostics.record(category: "terminal-layout", $0) }
+            GlassAutoHidingBars.record = { VNCDiagnostics.record(category: "bars", $0) }
             #endif
             // Whether this device decodes a Mac's High Performance picture, found once in the
             // background and written to that file: a 3 KB sample, a few milliseconds.
@@ -198,6 +217,8 @@ struct GlassPowerToolsApp: App {
         // D1: and its open windows belong in the one session switcher, for the same reason and
         // through the same escape hatch. Read at draw time so the list follows the editor's state.
         model.registry.registerSessionProvider(id: "editor") { [editor] in editor.openSessions() }
+        // And New Document in the library's +, after Add Host (2026-12-04).
+        model.registry.registerNewItem(editor.libraryNewDocument())
         // Show All Windows lists every open window beside the terminal's (GlassShowAllWindows):
         // the composition root is the one place that holds every capability's sessions.
         GlassShowAllWindows.openSessions = { [model] in model.registry.openSessions() }
@@ -332,6 +353,9 @@ struct GlassPowerToolsApp: App {
         terminal.openSessions = { [registry = model.registry] in registry.openSessions() }
         // "New Terminal on ▸ alpha", not "Terminal on alpha": the machine's name, from the catalog.
         terminal.hostName = { [weak model] serverID in model?.host(owningEndpoint: EndpointID(rawValue: serverID))?.displayName }
+        // A window named after its machine goes by the name its terminals' window has on another device, from the
+        // shared layout (the owner, 2026-12-01: "not the name assigned to them on Mac").
+        terminal.windowsElsewhere = { [weak model] in model?.layoutWindowsElsewhere() ?? [] }
         // Open in SQL Editor (2026-10-20): the Database services of a terminal's machine, from the
         // catalog, and the databases reached through its server, which the database knows (D45).
         terminal.sqlDestinations = { [weak model] endpoint in
@@ -826,6 +850,10 @@ struct GlassPowerToolsApp: App {
         #endif
         #if os(macOS)
         .onAppear { terminal.attach(to: appDelegate) }
+        #else
+        // ⇧⌘E, a new editor, with a hardware keyboard: once per Connections window, outside the pages, so an iPhone Duo's
+        // two hold one key between them; and over everything an iPhone shows in place. The Mac's is its File menu's.
+        .background { GlassEditorNewWindowKey(runtime: editor) }
         #endif
         #if DEBUG
         // Screenshots: `--demo-open <surface>` in a `--ui-testing` run (GlassDemoMode.swift).
@@ -835,7 +863,7 @@ struct GlassPowerToolsApp: App {
     }
 
     /// The library inside every capability's bootstrap: on an iPhone Duo held like a book, once on
-    /// each of two pages, each page the phone as it is (D93, `GlassLibraryPages`).
+    /// each of two pages (D93, `GlassLibraryPages`), the second showing what the first opens.
     @ViewBuilder private var libraryPages: some View {
         #if os(iOS)
         GlassLibraryPages { _ in libraryStack }
@@ -849,7 +877,8 @@ struct GlassPowerToolsApp: App {
             GlassTerminalBootstrap(runtime: terminal) {
                 GlassDatabaseBootstrap(runtime: database) {
                     GlassDesktopBootstrap(runtime: desktop) {
-                        GlassShellLibraryView(model: model)
+                        // The library, or on an iPhone Duo's second page beside the first, what is opened there.
+                        GlassShellLibraryPage(model: model)
                     }
                 }
             }

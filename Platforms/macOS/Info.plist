@@ -69,6 +69,12 @@
 	<string>$(GPT_WIDGET_GROUP)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>A program you run in a terminal tab, such as a script or a coding agent, is asking to use AppleScript.</string>
+	<key>NSAppleScriptEnabled</key>
+	<true/>
+	<key>OSAScriptingDefinition</key>
+	<string>GlassPowerTools.sdef</string>
 	<key>NSServices</key>
 	<array>
 		<dict>

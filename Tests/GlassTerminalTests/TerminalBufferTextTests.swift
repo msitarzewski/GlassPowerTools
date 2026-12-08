@@ -89,4 +89,29 @@ struct TerminalBufferTextTests {
         expectSame(terminal, counts: [1, 2, 10], "a full-screen program")
         #expect(SwiftTermBufferText.lastLines(10, of: terminal) == ["program", "status"])
     }
+
+    // MARK: Every row kept (AppleScript's `history`, 2026-12-03)
+
+    @Test("history: every row kept, oldest first, the blank ones too, through the live screen")
+    func historyRows() {
+        let terminal = terminal()
+        for i in 1...12 { feed(terminal, i % 4 == 0 ? "\r\n" : "line \(i)\r\n") }
+        let expected = (1...12).map { $0 % 4 == 0 ? "" : "line \($0)" } + [""]
+        #expect(SwiftTermBufferText.historyRows(of: terminal).map { $0.trimmingCharacters(in: .whitespaces) } == expected)
+        #expect(Array(SwiftTermBufferText.historyRows(of: terminal).suffix(5)) == SwiftTermBufferText.liveRows(of: terminal),
+                "it ends with the live screen")
+        terminal.buffer.yDisp = 2
+        #expect(SwiftTermBufferText.historyRows(of: terminal).map { $0.trimmingCharacters(in: .whitespaces) } == expected,
+                "scrolled back: still every row")
+    }
+
+    @Test("history past the scrollback: from the oldest row still kept")
+    func historyTrimmed() {
+        let terminal = terminal(scrollback: 10)
+        for i in 1...200 { feed(terminal, "row \(i)\r\n") }
+        let rows = SwiftTermBufferText.historyRows(of: terminal).map { $0.trimmingCharacters(in: .whitespaces) }
+        #expect(rows.count == 15, "the scrollback and the screen")
+        #expect(rows.first == "row 187")
+        #expect(Array(rows.suffix(2)) == ["row 200", ""])
+    }
 }

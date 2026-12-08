@@ -697,61 +697,9 @@ struct TerminalConnectFlow: ViewModifier {
     /// `openVisionWorkgroup` (2026-10-15) so Open as Tab In adds to a window already open the same way.
     private func launchTerminals(of plan: LayoutRestorationPlan,
                                  into workgroupID: UUID) async -> (appended: [UUID], failures: [String]) {
-        var appendedSessionIDs: [UUID] = []
-        var failures: [String] = []
-        // Machines a terminal found not answering, or behind Tailscale that is off here: their other terminals aren't
-        // dialled, and the alert says so once (2026-11-10, `TerminalMachineReach`).
-        var outOfReach: [UUID: (name: String, notOpened: Int)] = [:]
-        for target in plan.targets {
-            guard target.intent.kind == .ssh,
-                  let server = target.server,
-                  let serverID = target.intent.serverID else {
-                failures.append("\(target.displayName): local terminals are available on macOS.")
-                continue
-            }
-            if outOfReach[serverID] != nil {
-                outOfReach[serverID]!.notOpened += 1
-                continue
-            }
-            do {
-                let launch = try await sessionManager.createAuthorizedSessionByServerID(
-                    serverID,
-                    settingsManager: settingsManager,
-                    startupCommand: target.intent.startupCommand,
-                    configure: { session in
-                        TerminalWorkgroupOpening.prepare(session, for: target, workgroupID: workgroupID,
-                                                         settingsManager: settingsManager)
-                    }
-                )
-                let session = launch.session
-                if session.state == .connected
-                    || (interactiveHostKeyTrustIsAllowed && session.pendingHostKeyChallenge != nil) {
-                    if sessionManager.appendSession(session, toWorkgroup: workgroupID) {
-                        appendedSessionIDs.append(session.id)
-                    } else {
-                        failures.append("\(target.displayName): the terminal could not be added to the workgroup.")
-                        sessionManager.closeSession(session)
-                    }
-                } else if let challenge = session.pendingHostKeyChallenge {
-                    let reason = challenge.reason == .changed
-                        ? "presented a changed host key"
-                        : "presented an unknown host key"
-                    failures.append("\(server.name): Strict host-key verification blocked the connection because it \(reason).")
-                    session.pendingHostKeyChallenge = nil
-                    sessionManager.closeSession(session)
-                } else if case .error(let message) = session.state {
-                    failures.append("\(server.name): \(message)")
-                    if session.lastConnectFailure?.isTheMachines == true { outOfReach[serverID] = (server.name, 0) }
-                    sessionManager.closeSession(session)
-                }
-            } catch {
-                failures.append("\(server.name): \(error.localizedDescription)")
-            }
-        }
-        for machine in outOfReach.values where machine.notOpened > 0 {
-            failures.append("\(machine.name): \(machine.notOpened) more of its terminals weren't opened.")
-        }
-        return (appendedSessionIDs, failures)
+        await TerminalWorkgroupOpening.launch(plan, into: workgroupID, sessionManager: sessionManager,
+                                              settingsManager: settingsManager,
+                                              asksAboutHostKeys: interactiveHostKeyTrustIsAllowed)
     }
     #else
     private func openMacWorkgroup(_ preset: LayoutPreset) {

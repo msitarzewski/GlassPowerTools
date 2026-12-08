@@ -176,6 +176,8 @@ struct TerminalWindowView: View {
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var systemColorScheme
+    /// Whether the screen's bars float over the terminal and hide on their own (`glassAutoHidingBars`).
+    @Environment(\.glassBars) private var bars
     #endif
 
     init(
@@ -321,11 +323,27 @@ struct TerminalWindowView: View {
             .onDisappear {
                 handleTerminalDisappear()
             }
+            #if os(iOS)
+            // As on Vision Pro: no system keyboard while a hardware keyboard types, and once one has gone, none until a
+            // tap or Show Keyboard asks (the owner, 2026-12-01: "no on screen keyboard unless I ask for it").
+            .onChange(of: GlassSystemKeyboard.shared.hidesSystemKeyboard, initial: true) { _, hides in
+                terminalHostModel.hidesSystemKeyboard = hides
+            }
+            .onAppear {
+                terminalHostModel.onTapWhileHoldingKeys = { GlassSystemKeyboard.shared.tappedTerminal() }
+                terminalHostModel.onShowSystemKeyboard = { GlassSystemKeyboard.shared.showAnyway() }
+            }
+            #endif
             #if os(visionOS)
             // A hardware keyboard connected: no system keyboard floats by the terminal as it takes
             // the keys, unless asked for in the Keys menu (`GlassSystemKeyboard`, 2026-11-05).
             .onChange(of: GlassSystemKeyboard.shared.hidesSystemKeyboard, initial: true) { _, hides in
                 terminalHostModel.hidesSystemKeyboard = hides
+            }
+            // Once a hardware keyboard has gone, a pinch on the terminal asks for the system's, in Automatic, as on
+            // iPhone and iPad (2026-12-01).
+            .onAppear {
+                terminalHostModel.onTapWhileHoldingKeys = { GlassSystemKeyboard.shared.tappedTerminal() }
             }
             // This Window or Settings changing the environment while this window's Focus Mode is open.
             .onChange(of: focusEnvironmentID) { _, id in
@@ -424,33 +442,66 @@ struct TerminalWindowView: View {
         // opened from Active: a segmentation fault in `terminalSurface`, deep in the runtime's
         // type decoder). Each piece's type is now built on its own. The simulator's larger stack
         // never showed it.
-        AnyView(phoneFoldLayout)
-        // Under the keyboard's accessory, and the home indicator, the terminal's colour too. With a
-        // hardware keyboard the accessory stands alone at the bottom of the screen, and the strip
-        // the terminal gives up to it showed the page behind: white under a black terminal
-        // (2026-10-12, the iPhone Duo). Every edge, not only the bottom: folded, the Duo keeps its
-        // system controls on one side, and the corner where that side's inset meets the bottom's
-        // stayed white (the owner's screenshot, 2026-10-13).
-        .background {
-            windowTheme.canvasBackgroundColor.color.ignoresSafeArea()
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            // An iPhone on its side has no height to spare: Tools moves to the top bar instead.
-            // A Duo stood like a laptop has its own bar below the fold.
-            if !keyboardToolsShown && !hasNoHeightToSpare && laptopFold == nil {
-            AnyView(bottomStatusBar)
-                .controlSize(.small)
-                .glassEffect(.regular, in: .capsule)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
-                // Held like a book, beside the fold rather than on it: in the trailing half.
-                .padding(.leading, bookFold.map { max(0, $0.globalFrame.maxX - stackFrame.minX) } ?? 0)
-                // The terminal's own colour, not the system bar's: a light grey band under a
-                // dark terminal read as a separate panel (2026-10-04).
-                .background(windowTheme.canvasBackgroundColor.color)
-                .environment(\.colorScheme, themeColorScheme ?? systemColorScheme)
+        ZStack(alignment: .bottom) {
+            AnyView(phoneFoldLayout)
+            // Under the keyboard's accessory, and the home indicator, the terminal's colour too. With a
+            // hardware keyboard the accessory stands alone at the bottom of the screen, and the strip
+            // the terminal gives up to it showed the page behind: white under a black terminal
+            // (2026-10-12, the iPhone Duo). Every edge, not only the bottom: folded, the Duo keeps its
+            // system controls on one side, and the corner where that side's inset meets the bottom's
+            // stayed white (the owner's screenshot, 2026-10-13).
+            .background {
+                windowTheme.canvasBackgroundColor.color.ignoresSafeArea()
             }
+            .glassSessionBottomBar {
+                // While a hardware keyboard hides the bars on their own, the keyboard's accessory is withheld and
+                // its tools float over the terminal's foot with the bars (the owner, 2026-12-01): Tools with the
+                // cursor pad, and Keys, as below a Duo's fold.
+                if bars.overlay && laptopFold == nil {
+                    AnyView(laptopBar)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 6)
+                        .environment(\.colorScheme, themeColorScheme ?? systemColorScheme)
+                }
+                // An iPhone on its side has no height to spare: Tools moves to the top bar instead.
+                // A Duo stood like a laptop has its own bar below the fold.
+                // Kept in its place, unseen, while the keyboard's own bar has the tools and the terminal lies under the
+                // keyboard: its room never changes with the keyboard, so neither do its rows (2026-12-02).
+                else if (slidesUnderKeyboard || !keyboardToolsShown) && !hasNoHeightToSpare && laptopFold == nil {
+                AnyView(bottomStatusBar)
+                    .opacity(keyboardToolsShown ? 0 : 1)
+                    .allowsHitTesting(!keyboardToolsShown)
+                    .accessibilityHidden(keyboardToolsShown)
+                    .controlSize(.small)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity)
+                    // Held like a book, beside the fold rather than on it: in the trailing half.
+                    .padding(.leading, bookFold.map { max(0, $0.globalFrame.maxX - stackFrame.minX) } ?? 0)
+                    // The terminal's own colour, not the system bar's: a light grey band under a
+                    // dark terminal read as a separate panel (2026-10-04).
+                    .background(windowTheme.canvasBackgroundColor.color)
+                    .environment(\.colorScheme, themeColorScheme ?? systemColorScheme)
+                }
+            }
+            // **Under iOS's keyboard, not shortened by it** (the owner, 2026-12-02: "On a mobile device, you can't
+            // not see what you're typing", after the scaled terminal of 0.4.678 "made the text way too small"): the
+            // terminal keeps its whole room's rows and columns, so neither the program nor tmux hears the keyboard,
+            // and its drawing slides up just far enough to show the cursor's row
+            // (`TerminalHardwareKeyContainerView`, `SwiftTermKeyboardSlide`). The bar at its foot stays put too,
+            // under the keyboard. Not for a Duo stood like a laptop, nor with a hardware keyboard
+            // (`slidesUnderKeyboard`): the bars floating with one have to stay above any keyboard that comes.
+            .ignoresSafeArea(.keyboard, edges: slidesUnderKeyboard ? .all : [])
+            // Type-ahead's chips, just above the keyboard's bar, floating over the terminal's foot: the terminal's
+            // drawing slides clear of them too (`typeAheadRowHeight`) rather than being shortened, which re-gridded
+            // it each time the keyboard came. Measured around the row, which is there even while the row is empty,
+            // so zero is heard too.
+            AnyView(VStack(spacing: 0) { TerminalTypeAheadChipRow(model: terminalHostModel) }
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    terminalHostModel.typeAheadRowHeight = height
+                })
         }
         .toolbar {
             if hasNoHeightToSpare && isTerminalActive && !keyboardToolsShown {
@@ -477,6 +528,11 @@ struct TerminalWindowView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             softwareKeyboardVisible = terminalHostModel.keyboardOverlapsHost(frame)
+            // Sizes only, beside the terminal's grids in the diagnostics file (2026-12-01).
+            TerminalSelectionDiagnostics.record?("""
+                keyboard frame \(Int(frame.minY)) +\(Int(frame.height)) overlaps \(softwareKeyboardVisible) \
+                bars \(bars.overlay ? (bars.hidden ? "floating, hidden" : "floating") : "inset")
+                """)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             softwareKeyboardVisible = false
@@ -527,8 +583,11 @@ struct TerminalWindowView: View {
             AnyView(laptopBar)
         }
         .glassGlobalFrame($stackFrame)
-        .onChange(of: laptopFold != nil, initial: true) { _, laptop in
-            terminalHostModel.setKeyboardAccessoryWithheld(laptop)
+        // Withheld stood like a laptop, and while a hardware keyboard hides the bars on their own: alone at the foot of
+        // the screen it took rows from the terminal and stayed when the bars hid (2026-12-01); its tools float with
+        // the bars instead.
+        .onChange(of: laptopFold != nil || bars.overlay, initial: true) { _, withheld in
+            terminalHostModel.setKeyboardAccessoryWithheld(withheld)
         }
         // The keyboard spans the window, whichever page the terminal is on (D93).
         .onChange(of: deviceFold.map { !$0.isAcross } ?? false, initial: true) { _, book in
@@ -1078,6 +1137,15 @@ struct TerminalWindowView: View {
                     }
                 }
             )
+            #if os(iOS)
+            // Light or dark as the terminal is drawn, not as the phone is set. While the keyboard has slid it up, the
+            // terminal lies under the window's top bar, and iOS dresses that bar in the light or dark of the scroll
+            // view under it: the phone's light, over a black terminal, turned the bar's buttons light grey or drew
+            // dark glyphs on dark glass, one launch in three or four (the simulator, 2026-12-02; covering the rows
+            // that went under it changed nothing, this did). Its keyboard keeps the phone's light or dark
+            // (`keepKeyboardAppearance`).
+            .environment(\.colorScheme, themeColorScheme ?? systemColorScheme)
+            #endif
             .onGeometryChange(for: CGSize.self) { $0.size } action: { terminalCanvasSize = $0 }
             .background(Color.clear)
             .terminalTextLook(profile.lookStyle, theme: windowTheme, agent: lookAgent)
@@ -1091,12 +1159,9 @@ struct TerminalWindowView: View {
             // window's glass and colour stay as they are.
             .opacity(connectionDimming)
             // Type-ahead's commands (D102), never over the terminal's text (the owner's choice, 2026-11-06); the Mac
-            // draws its grey text in the terminal. iPhone and iPad: a row above the keyboard's bar while it's up.
-            #if os(iOS)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                TerminalTypeAheadChipRow(model: terminalHostModel)
-            }
-            #elseif os(visionOS)
+            // draws its grey text in the terminal. iPhone and iPad: a row above the keyboard's bar while it's up,
+            // floating there (`terminalSurface`) so the terminal's room, and its rows, stay as they are.
+            #if os(visionOS)
             // Vision Pro: an ornament under the window's toolbar, for the terminal in front.
             .ornament(visibility: typeAheadChipsShown ? .visible : .hidden,
                       attachmentAnchor: .scene(.bottom), contentAlignment: .top) {
@@ -1104,6 +1169,9 @@ struct TerminalWindowView: View {
                     .frame(maxWidth: 720)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Self.typeAheadOrnamentClearance)
+                    // The clearance is the chips' to a pointer, which moves over it from the window's
+                    // edge and the toolbar to the chips and back (`GlassSpatialPointerSurface`).
+                    .contentShape(.rect)
             }
             #endif
             .padding(.horizontal, terminalCanvasHorizontalPadding)
@@ -1386,6 +1454,10 @@ struct TerminalWindowView: View {
     private var terminalCanvasHorizontalPadding: CGFloat {
         #if os(visionOS)
         Self.visionRowsInset
+        #elseif os(iOS)
+        // An iPhone's terminal goes to the glass, a hair in so letters don't touch it (the owner, 2026-12-01: "We're
+        // also still not 100% wide on iPhone"; 20 points a side was 40 of 440 upright).
+        UIDevice.current.userInterfaceIdiom == .phone ? 4 : terminalCanvasPadding * 2
         #else
         terminalCanvasPadding * 2
         #endif
@@ -1919,6 +1991,14 @@ struct TerminalWindowView: View {
     /// The Duo's fold across the terminal: the phone stood like a laptop.
     private var laptopFold: GlassDeviceFold? {
         deviceFold.flatMap { $0.isAcross ? $0 : nil }
+    }
+
+    /// The terminal lies under iOS's on-screen keyboard, its drawing sliding up over it rather than the terminal being
+    /// shortened (`SwiftTermKeyboardSlide`). Not on a Duo stood like a laptop, whose keyboard has the half below the
+    /// fold, and never with a hardware keyboard (the owner, 2026-12-02): the keyboard's accessory then stands alone at
+    /// the screen's foot, or is withheld while the bars float, and the terminal stays above it as it always did.
+    private var slidesUnderKeyboard: Bool {
+        laptopFold == nil && !bars.overlay && !GlassSystemKeyboard.shared.hardwareKeyboardConnected
     }
 
     /// The Duo's fold down the terminal's middle: the phone held like a book. None for a terminal

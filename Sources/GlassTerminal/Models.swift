@@ -1532,6 +1532,10 @@ class TerminalSession: Identifiable, Hashable {
     /// Sizes on their way to tmux, held while a resize goes on (2026-11-21).
     @ObservationIgnored private(set) lazy var tmuxResizeHold = TmuxResizeHold { [weak self] columns, rows in
         guard let self, let actions = tmuxControl?.resize(columns: columns, rows: rows) else { return }
+        #if os(iOS)
+        // What tmux is told, beside the terminal's grids in the diagnostics file (2026-12-01).
+        TerminalSelectionDiagnostics.record?("tmux size \(columns)x\(rows) terminal=\(id.uuidString.prefix(4))")
+        #endif
         applyTmuxControl(actions)
     }
     /// Whether the host's tmux can have one (3.2 or later), asked once per session.

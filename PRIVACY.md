@@ -4,7 +4,7 @@ Glass Power Tools collects nothing about you. It has no account, no analytics, n
 tracking, and no server of ours sits between you and your machines. This page lists what the app
 keeps and where, and everything it sends and to whom.
 
-Last changed 31 October 2026. Every change to this page is recorded in the public repository's history.
+Last changed 6 December 2026. Every change to this page is recorded in the public repository's history.
 
 ## What the app keeps, and where
 
@@ -17,15 +17,31 @@ Last changed 31 October 2026. Every change to this page is recorded in the publi
 - **Favorites, workgroups, projects and terminal settings** sync through iCloud's key-value storage.
   So do each device's name, how many connections it made per day to each machine, and how many
   minutes it was in use on each, with no times of day, for the library's overview of the last 30 days.
+- **Your open terminal windows** are kept in your private iCloud database while **Same Windows on
+  Every Device** is on (**Settings** ▸ **Privacy**): each window's name, its tabs' names, machines and
+  tmux sessions, and the name and kind of device they are open on. Never what is in them.
+- **Color schemes and Vision Pro environments** you add are kept in your iCloud Drive, in the app's
+  folder, as files you can see and remove there.
+- **On your machines.** The tmux sessions the app keeps on your Mac and servers carry labels the app
+  sets on them, so every device reads one answer: a tab's name, its window and the window's name, the
+  repository and branch it found, whether its bell rang, and which agent's tab opened it. On a Mac, a
+  file lists which windows the app has open; your other devices read it over SSH.
 - **On the device only:** query history (with literal values removed unless you turn that off), SQL
-  drafts, session recordings you choose to make, and the app's diagnostic logs. Files you download
-  stay where you put them.
+  drafts, the commands you run at a shell prompt (for suggestions; never what looks like a password),
+  copies of an editor document's unsaved changes (until you save or close it), session recordings you
+  choose to make, and the app's diagnostic logs. Files you download stay where you put them.
 
 ## What leaves your device
 
 - **The connections you make.** Terminal, database and remote-desktop traffic goes between your
   device and the machines you add, directly or through the SSH machines you choose to route it
-  through.
+  through. **Active** signs in to your machines over SSH, when it appears and when you ask, to see
+  which tmux sessions run there; only machines with that setting on, and only without asking you.
+- **A check of a new desktop's address.** While you add a remote desktop, once you stop typing the
+  machine's address, the app connects to that address's Screen Sharing port (5900), reads the
+  twelve-byte greeting a Mac or other VNC server sends first, and closes. It sends nothing, so no
+  sign-in starts. It does the same when a desktop saved as Remote Desktop is refused. This is how it
+  knows to set up a Mac as Screen Sharing.
 - **iCloud.** The library and settings above sync through your iCloud account, under
   [Apple's privacy policy](https://www.apple.com/legal/privacy/).
 - **Tailscale, if you connect it.** If you connect a Tailscale account to find your devices, the app
@@ -50,6 +66,12 @@ Last changed 31 October 2026. Every change to this page is recorded in the publi
 
 - **Local Network** (iPhone, iPad and Vision Pro), to reach machines on your network.
 - **Face ID, Optic ID or Touch ID**, only to use an SSH key kept in the Secure Enclave.
+- **Automation** (Mac). A program you run in a terminal tab, such as a script or a coding agent, counts
+  as Glass Power Tools to macOS. When it asks to control another app with AppleScript, macOS asks you,
+  naming Glass Power Tools. The app itself never asks to control another app.
+- **Your Mac's administrator password**, only if you choose **Install…** for the `glass` command
+  (**Settings** ▸ **Connections** ▸ **Agents**) and its folder needs it. macOS's own dialog asks; the
+  app never sees the password.
 - **Notifications.** The Mac app asks once, as it starts: macOS shows the count on the app's Dock icon of
   terminals whose bell rang out of sight, and a notification naming one if you choose that, only with this
   permission. On every device the app also asks if you turn on **Notify when a query fails** or **Important

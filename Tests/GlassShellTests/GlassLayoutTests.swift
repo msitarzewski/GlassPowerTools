@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import GlassConnectionKit
+import GlassLayers
 @testable import GlassShell
 
 /// The shared layout's records, merge and publishing (phase 1, 2026-11-22; plan in
@@ -67,6 +68,30 @@ struct GlassLayoutTests {
         #expect(mac.openTabs(in: w).map(\.title) == ["on the Mac", "on the headset"])
     }
 
+    /// What a window off the Mac is named after (the owner, 2026-12-01: "not the name assigned to them on Mac").
+    @Test("the other devices' open windows with their open tabs; never this device's, a closed one or one left empty")
+    func windowsElsewhere() {
+        let mac = UUID(), docked = UUID(), mine = UUID(), closed = UUID(), emptied = UUID()
+        let first = UUID(), second = UUID(), gone = UUID()
+        let layout = GlassLayout([
+            .window(window(mac, "Glass Dev", at: t0, device: "mac")),
+            .tab(tab(second, in: mac, at: t0, title: "two", position: 2, session: "glass-2")),
+            .tab(tab(first, in: mac, at: t0, title: "one", position: 1, session: "glass-1")),
+            .tab(tab(gone, in: mac, at: t0, title: "closed", position: 3, session: "glass-3", deleted: t0 + 1)),
+            .window(window(docked, "Logs", at: t0, device: "headset")),
+            .tab(tab(UUID(), in: docked, at: t0, session: "glass-4")),
+            .window(window(mine, "Mine", at: t0, device: "phone")),
+            .tab(tab(UUID(), in: mine, at: t0, session: "glass-5")),
+            .window(window(closed, "Closed", at: t0, deleted: t0 + 1, device: "mac")),
+            .tab(tab(UUID(), in: closed, at: t0, session: "glass-6")),
+            .window(window(emptied, "Emptied", at: t0, device: "mac")),
+            .tab(tab(UUID(), in: emptied, at: t0, session: "glass-7", deleted: t0 + 1)),
+        ])
+        let elsewhere = layout.openWindows(elsewhereThan: "phone")
+        #expect(elsewhere.map(\.window.name) == ["Logs", "Glass Dev"], "by device, as Active lists them")
+        #expect(elsewhere.first { $0.window.id == mac }?.tabs.map(\.id) == [first, second], "its open tabs, in their order")
+    }
+
     @Test("one tmux session shown twice in a window, by two devices' terminals, is listed once")
     func sameSessionOnce() {
         let w = UUID()
@@ -110,6 +135,65 @@ struct GlassLayoutTests {
         #expect(reordered.items.count == 2)
         for item in reordered.items { account.take(item) }
         #expect(account.openTabs(in: w).map(\.title) == ["two", "one"])
+    }
+
+    @Test("a window says what kind of device it's open on; one published without is published again (2026-12-02)")
+    func publishesTheDeviceKind() throws {
+        let w = UUID(), a = UUID()
+        let open = snapshot([.init(id: w, name: "Work", tabs: [snapTab(a, "one")])])
+        // As an earlier build published it: no kind.
+        let earlier = GlassLayoutPublishing.outcome(snapshot: open, account: GlassLayout(), published: [],
+                                                    device: "mac", deviceName: "Mac", now: t0)
+        var account = GlassLayout(earlier.items)
+        #expect(account.windows[w]?.deviceKind == nil)
+        let now = GlassLayoutPublishing.outcome(snapshot: open, account: account, published: earlier.published,
+                                                device: "mac", deviceName: "Mac", deviceKind: "macLaptop", now: t0 + 5)
+        #expect(now.items.count == 1, "the window again, with its kind; its tab is unchanged")
+        for item in now.items { account.take(item) }
+        #expect(account.windows[w]?.deviceKind == "macLaptop")
+        let again = GlassLayoutPublishing.outcome(snapshot: open, account: account, published: now.published,
+                                                  device: "mac", deviceName: "Mac", deviceKind: "macLaptop", now: t0 + 6)
+        #expect(again.items.isEmpty)
+
+        // An earlier build's record, which has no kind, reads; and one with a kind reads with it.
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        var old = try #require(try JSONSerialization.jsonObject(with: encoder.encode(window(w, at: t0))) as? [String: Any])
+        old["deviceKind"] = nil
+        let read = try decoder.decode(GlassLayoutWindow.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(read.deviceKind == nil && read.name == "w")
+        let kept = GlassLayoutWindow(id: w, name: "w", device: "ipad", deviceName: "iPad", deviceKind: "iPad", updatedAt: t0)
+        #expect(try decoder.decode(GlassLayoutWindow.self, from: encoder.encode(kept)).deviceKind == "iPad")
+    }
+
+    @Test("a window says which window it is on every device once its machines keep it; published again when it does")
+    func publishesTheSharedWindow() throws {
+        let w = UUID(), a = UUID(), shared = UUID()
+        let unkept = snapshot([.init(id: w, name: "Work", tabs: [snapTab(a, "one")])])
+        let first = GlassLayoutPublishing.outcome(snapshot: unkept, account: GlassLayout(), published: [],
+                                                  device: "mac", deviceName: "Mac", now: t0)
+        var account = GlassLayout(first.items)
+        #expect(account.windows[w]?.sharedID == nil)
+        let kept = snapshot([.init(id: w, name: "Work", tabs: [snapTab(a, "one")], sharedID: shared)])
+        let now = GlassLayoutPublishing.outcome(snapshot: kept, account: account, published: first.published,
+                                                device: "mac", deviceName: "Mac", now: t0 + 5)
+        #expect(now.items.count == 1, "the window again, with the window it is; its tab is unchanged")
+        for item in now.items { account.take(item) }
+        #expect(account.windows[w]?.sharedID == shared)
+        #expect(GlassLayoutPublishing.outcome(snapshot: kept, account: account, published: now.published,
+                                              device: "mac", deviceName: "Mac", now: t0 + 6).items.isEmpty)
+
+        // An earlier build's record has none, and reads.
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        let record = GlassLayoutWindow(id: w, name: "w", device: "ipad", deviceName: "iPad", sharedID: shared,
+                                       updatedAt: t0)
+        var old = try #require(try JSONSerialization.jsonObject(with: encoder.encode(record)) as? [String: Any])
+        #expect(try decoder.decode(GlassLayoutWindow.self, from: encoder.encode(record)).sharedID == shared)
+        old["sharedID"] = nil
+        #expect(try decoder.decode(GlassLayoutWindow.self, from: JSONSerialization.data(withJSONObject: old)).sharedID == nil)
     }
 
     @Test("a title alone goes at most once a minute, and says when it's due")
@@ -249,6 +333,37 @@ struct GlassLayoutSyncTests {
         await layout.synchronize(fetching: false)
         #expect(await store.records.values.allSatisfy { $0.deletedAt != nil }, "closed in the account")
         #expect(device.published.isEmpty)
+    }
+
+    /// The terminal names a window here after one of these (the owner, 2026-12-01: "not the name assigned to them on
+    /// Mac").
+    @Test("the library hands on the other devices' windows as last read, never this device's")
+    func windowsElsewhereInTheLibrary() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("LayoutElsewhere-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func library(_ name: String) async -> GlassShellModel {
+            let model = GlassShellModel(storageDirectory: root.appendingPathComponent(name),
+                                        sharedContainerURL: nil, resolveSharedContainer: false,
+                                        accessGroup: "TEST.sh.glas.shared", layers: GlassLayerStore.forTest())
+            await model.load()
+            return model
+        }
+        let model = await library("phone")
+        let store = Store()
+        let clock = Date(timeIntervalSince1970: 1_800_000_000)
+        func put(_ name: String, device: String) async {
+            let id = UUID()
+            await store.put(.window(GlassLayoutWindow(id: id, name: name, device: device, deviceName: device, updatedAt: clock)))
+            await store.put(.tab(GlassLayoutTab(id: UUID(), windowID: id, position: 0, title: "t", endpointID: EndpointID(),
+                                                tmuxSession: "glass-1", tmuxCreated: 5, shellDevice: nil, shellDeviceName: nil,
+                                                splitGroup: nil, updatedAt: clock)))
+        }
+        await put("Glass Dev", device: "mac")
+        await put("This phone's", device: model.thisDeviceKey)
+        model.enableLayoutSync(store)
+        await model.layoutSync?.synchronize()
+        #expect(model.layoutWindowsElsewhere().map(\.window.name) == ["Glass Dev"])
     }
 
     @Test("another device's windows are read and listed; this device's go out, and a failed save keeps what was published")

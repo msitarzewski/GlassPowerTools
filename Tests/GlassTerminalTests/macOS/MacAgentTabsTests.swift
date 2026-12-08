@@ -783,6 +783,37 @@ struct MacAgentTabsTests {
         #expect(MacAgentTabs.shellQuoted("") == "''")
     }
 
+    @Test("open types the words quoted, a command line as written, or the agent's name; a line of two lines refused")
+    func typedCommand() {
+        var request = AgentTabs.Request(verb: .open)
+        request.command = ["sleep", "300"]
+        #expect(MacAgentTabs.typedCommand(request) == .typed("sleep 300"))
+        request.command = ["sleep 300"]
+        #expect(MacAgentTabs.typedCommand(request) == .typed("'sleep 300'"), "one word stays one word")
+
+        request.command = nil
+        request.line = "npm run dev -- --port 3000 && open http://localhost:3000"
+        #expect(MacAgentTabs.typedCommand(request) == .typed("npm run dev -- --port 3000 && open http://localhost:3000"),
+                "the shell reads the line as the agent wrote it")
+        request.line = "echo one\necho two"
+        guard case .refused(let reply) = MacAgentTabs.typedCommand(request) else {
+            Issue.record("a newline would run the first line before the tab is set up")
+            return
+        }
+        #expect(reply.ok == false)
+
+        request.line = nil
+        request.agent = "codex"
+        #expect(MacAgentTabs.typedCommand(request) == .typed("codex"))
+        request.agent = "codex; rm -rf ~"
+        guard case .refused = MacAgentTabs.typedCommand(request) else {
+            Issue.record("an agent is a program's name")
+            return
+        }
+        request.agent = nil
+        #expect(MacAgentTabs.typedCommand(request) == .typed(nil))
+    }
+
     @Test("the socket: the person's own folder and socket, the connecting process told to the answer, one reply")
     func socket() async throws {
         let folder = URL(fileURLWithPath: "/tmp/gat-\(UUID().uuidString.prefix(8))", isDirectory: true)

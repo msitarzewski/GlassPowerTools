@@ -109,7 +109,8 @@ owner may reorder; the sections below keep the detail. Within a tier, earlier is
 46. B-F56 — the cross-device credential lifecycle (before anyone else uses the product).
 47. B-F10, B-F11, B-F12 — terminal performance, conformance, engine (with B-Q28).
 48. B-F4, B-F14–B-F16, B-F52–B-F54 — smaller.
-49. B-F55, B-F57 — deferred by design: curved display, XPC engines, watchOS.
+49. B-F55, B-F57 — deferred by design: curved display, XPC engines, watchOS. B-F58 — Linux tmux hosts, a future
+    upgrade once the Apple devices are nailed (the owner, 2026-12-02).
 
 **Tier 7 — infrastructure and cleanup**
 50. B-T1 (seeded configurations for UI tests), B-T4 (flaky tests), B-T2, B-T3, B-T6, B-T9.
@@ -252,6 +253,11 @@ owner may reorder; the sections below keep the detail. Within a tier, earlier is
 - **B-F15** A swipe switcher for iPhone workgroups ("swipe later"); Zellij as a second multiplexer (low).
 - **B-F16** A saved workgroup reopens on the display and frame it last used; an idle policy for overview
   windows watched on a second display; on Vision Pro, the overview's activity glow and focus-on-output.
+- **B-F58** Linux tmux hosts with everything the Mac's tabs do (added 2026-12-02, a future upgrade by the owner's
+  word: "Let's put this in the memory bank as a future upgrade. We really need to get the Apple ecosystem nailed."):
+  windows held on the host, agent tabs on servers (and his call on trust there), Codex's files, programs copying to
+  the clipboard, finding tmux, Pi's switches, same-folder tabs, launch offers from host listings. The survey, the gaps
+  with their code and a proposed order: `tasks/2026-12/2026-12-02_linux-hosts.md`.
 
 **Databases**
 - **B-F17** Grounded Apple Intelligence Q&A over a database: read-only, bounded, cancellable investigation with

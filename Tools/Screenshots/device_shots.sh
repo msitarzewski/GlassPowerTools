@@ -14,18 +14,21 @@
 # With names (vision-dock, vision-editor-git, …), only those are taken again; the others are left as they are.
 #
 # Build those apps first (the demo mode is DEBUG-only), as capture.sh does. Simulators boot headless; nothing
-# opens on this Mac's screen. On Vision Pro every window is at Opacity 78%, Glass 50%, Medium (the owner's choice,
-# 2026-10-18), and the service pictures close the Connections window, so the room shows through the glass. The
+# opens on this Mac's screen. On Vision Pro every window is at Opacity 86%, Glass 50%, Medium (the owner's choice:
+# 78% on 2026-10-18; 86% from a side-by-side on 2026-12-07, after "a little less transparent. It's difficult to see
+# the text in the white on black windows"; the Mac's pictures keep 78%, site_shots.sh), and the service pictures
+# close the Connections window, so the room shows through the glass. The
 # terminals run a btop-style monitor. The iPad's library is in landscape (the owner, 2026-10-30: "Use a landscape
 # iPad image to show the same screen, just more full"): iPadOS ignores the app's own request to turn, so a UI test
 # (UITests/SiteShotsUITests.swift) turns the simulator, takes the picture and turns it back. Look at every picture
-# before publishing it.
+# before publishing it. SHOTS_OUT writes them to another folder instead, for a contact sheet to be reviewed
+# before they replace the site's (2026-12-06).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ONLY=" $* "
 RAW=.scratch/shots/sim
-OUT=site/static/shots
-GLASS="--demo-glass 0.78,0.5,thin"
+OUT="${SHOTS_OUT:-site/static/shots}"
+GLASS="--demo-glass 0.86,0.5,thin"
 . Tools/Screenshots/demo-hosts.sh
 mkdir -p "$RAW" "$OUT"
 

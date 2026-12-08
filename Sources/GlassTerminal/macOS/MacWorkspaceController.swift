@@ -496,6 +496,12 @@ final class MacWorkspaceController {
         return state.root?.pane(id: focusedPaneID)
     }
 
+    /// The focused pane's terminal, local or on another machine, if it has been made; asking starts nothing.
+    var focusedTerminalModel: SwiftTermHostModel? {
+        guard let focusedPaneID else { return nil }
+        return localRuntimesByPaneID[focusedPaneID]?.model ?? sessionsByPaneID[focusedPaneID]?.terminalHostModel
+    }
+
     var isEmpty: Bool { state.root == nil }
     var windowTitle: String {
         switch (workgroupName, tabLabel) {
@@ -2416,9 +2422,11 @@ final class MacWorkspaceWindowController {
     /// A new tab, by default with a shell on this Mac, in tmux when that is on, rather than the
     /// empty chooser "+" and ⌘T used to show (2026-10-08). The caller starts its panes
     /// (`startLocalPanes`), so they do not wait for the tab's view.
+    /// `selects` false: added last and not shown, the tab shown and the selection as they were (following another
+    /// device, D113 phase 2).
     @discardableResult
-    func addTab(_ request: MacWorkspaceTabRequest = MacWorkspaceTabRequest(initialPaneIntent: .local))
-        -> MacWorkspaceController?
+    func addTab(_ request: MacWorkspaceTabRequest = MacWorkspaceTabRequest(initialPaneIntent: .local),
+                selects: Bool = true) -> MacWorkspaceController?
     {
         guard canAddTab else { return nil }
         let controller = MacWorkspaceController(
@@ -2428,11 +2436,41 @@ final class MacWorkspaceWindowController {
             defaults: defaults
         )
         tabs.append(controller)
-        selectedTabID = controller.workspaceID
-        collapseSelection()
+        if selects {
+            selectedTabID = controller.workspaceID
+            collapseSelection()
+        } else {
+            controller.setInSight(false)
+        }
         saveNamesTakenFromSessions()
         persist()
         return controller
+    }
+
+    /// Puts the tabs in this order, which names each tab once (following another device); any other order changes
+    /// nothing.
+    func arrangeTabs(_ order: [UUID]) {
+        let current = tabs.map(\.workspaceID)
+        guard order != current, order.count == current.count, Set(order) == Set(current) else { return }
+        let byID = Dictionary(uniqueKeysWithValues: tabs.map { ($0.workspaceID, $0) })
+        tabs = order.compactMap { byID[$0] }
+        persist()
+    }
+
+    /// The name another device gave this window, which its machines keep (`TerminalWindowFollowing`); nil for none,
+    /// when the window goes by its Workgroup's name or its first tab's.
+    var followedName: String?
+    /// Following has named this window (`followName`): from then on its name is `followedName` alone, nil included, so
+    /// tabs reordered or closed on another device, or a name taken away there, don't name it again from its tabs.
+    private(set) var followsName = false
+
+    /// The name following knows this window by: the one following gave it; before, its Workgroup's.
+    var followingName: String? { followsName ? followedName : tabs.lazy.compactMap(\.workgroupName).first }
+
+    /// Following takes this window's name as `name`, from now on.
+    func followName(_ name: String?) {
+        followedName = name
+        followsName = true
     }
 
     // MARK: Agent tabs (phase 2)

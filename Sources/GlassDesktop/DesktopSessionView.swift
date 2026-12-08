@@ -48,6 +48,9 @@ public struct DesktopSessionView: View {
     @State private var session: DesktopSessionModel
     /// This window onto the session (W30): the desktop's own, or one display's.
     @State private var viewport: DesktopViewport
+    #if os(visionOS)
+    @State private var handRouter = DesktopHandRouter()
+    #endif
     @State private var showDisplayOptions = false
     @State private var settingsSection = DesktopSessionSettingsSection.thisWindow
     @State private var requestWallpaperAfterDisplay = false
@@ -72,6 +75,8 @@ public struct DesktopSessionView: View {
     /// The ⚡, handed down by the cover the desktop is shown in on a phone: stood like a laptop, the
     /// bar that has it is put away, and the band above the remote screen has it (`laptopBar`).
     @Environment(\.glassActiveConnectionsRoute) private var activeConnectionsRoute
+    /// Whether the screen's bars float over the remote screen and hide on their own (`glassAutoHidingBars`).
+    @Environment(\.glassBars) private var bars
     #endif
 
     /// Reports the *real* outcome of this session to whoever asked for it — the shell, when the
@@ -245,26 +250,50 @@ public struct DesktopSessionView: View {
                           },
                           controlsColorScheme: .dark) {
                 VStack(spacing: 0) {
-                    if laptopFold != nil { laptopBar }
                     picture
+                        // Stood like a laptop, the remote screen starts where the screen's rounded corners barely cut
+                        // its top row (`laptopScreenTop`): under them they cut a desktop's top corners, where its
+                        // menus and close buttons are (the owner, 2026-12-07: "Bring the top down to the bottom of
+                        // the curve? ... Yep", then "try 30"). From 2026-12-03 to then it ran up to the window's top.
+                        .padding(.top, laptopFold != nil && bars.overlay ? Self.laptopScreenTop : 0)
+                        // The band of controls over that strip, hiding with the bars after a moment as they do in
+                        // this pose (the owner, 2026-12-03: the top nav "doesn't hide when idle ... Nor does it on
+                        // Desktop"), the strip black once it has gone; above the screen as an inset where the bars
+                        // stay (VoiceOver, Switch Control). The remote screen doesn't move as the band comes and goes.
+                        .glassSessionTopBar { if laptopFold != nil { laptopBar } }
                     errorBanner
                 }
             } strip: {
                 foldStrip
             }
             .background { if laptopFold != nil { Color.black.ignoresSafeArea() } }
-            .onChange(of: laptopFold != nil, initial: true) { _, laptop in
-                session.keyboardAccessoryWithheld = laptop
+            // Withheld stood like a laptop, and while a hardware keyboard hides the bars on their own: alone at the
+            // foot of the screen it took a band from the remote screen and stayed when the bars hid (2026-12-01); the
+            // status row floats with the bars instead.
+            .onChange(of: laptopFold != nil || bars.overlay, initial: true) { _, withheld in
+                session.keyboardAccessoryWithheld = withheld
+            }
+            // While the bars float, the status row, Keys, the arrow pad and Keyboard float over the remote screen's
+            // foot with them, so showing them never resizes the remote screen.
+            .glassFloatingBottomBar {
+                if laptopFold == nil {
+                    sessionStatusBar
+                        .clipShape(.rect(cornerRadius: 18))
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 6)
+                }
             }
             // Stood like a laptop, the remote screen has the top half's full width, from just below
             // the screen's rounded corners to the fold: no status bar, and the bar's controls small,
             // in the band above it (`laptopBar`; the owner, 2026-11-03, after another app's).
             .statusBarHidden(laptopFold != nil)
             .toolbarVisibility(laptopFold != nil ? .hidden : .automatic, for: .navigationBar)
+            // And said to the bars that hide on their own outside this view, whose say would override these.
+            .glassScreenHidesBars(laptopFold != nil)
             // One bar of controls at a time: while the keyboard is up its own bar has the keys, the
             // arrow pad and the tools (`DesktopKeyboardBar`), as a terminal's does; stood like a
             // laptop, the deck's strip has them.
-            if !session.keyboardAccessoryShown && laptopFold == nil { sessionStatusBar }
+            if !session.keyboardAccessoryShown && laptopFold == nil && !bars.overlay { sessionStatusBar }
             #else
             picture
             errorBanner
@@ -475,17 +504,33 @@ public struct DesktopSessionView: View {
         #endif
     }
 
+    /// The remote screen's own view.
+    private var surface: some View {
+        #if os(visionOS)
+        DesktopMetalSurface(session: session, viewport: viewport, inputEnabled: remoteInputEnabled,
+                            keyboardTools: keyboardTools, hidesSystemKeyboard: hidesSystemKeyboard, handRouter: handRouter)
+        #else
+        DesktopMetalSurface(session: session, viewport: viewport, inputEnabled: remoteInputEnabled,
+                            keyboardTools: keyboardTools, hidesSystemKeyboard: hidesSystemKeyboard)
+        #endif
+    }
+
     /// The remote screen and what is drawn over and around it.
     private var picture: some View {
         GeometryReader { geometry in
+            let shown = pictureSize(in: geometry.size)
             ZStack {
                 ZStack {
-                    DesktopMetalSurface(session: session, viewport: viewport, inputEnabled: remoteInputEnabled,
-                                        keyboardTools: keyboardTools, hidesSystemKeyboard: hidesSystemKeyboard)
-                    cursor(in: geometry.size)
+                    surface
+                    cursor(in: shown)
                 }
+                .frame(width: shown.width, height: shown.height)
                 #if os(visionOS)
                 .modifier(DesktopPinchProbe())
+                // A Mac takes no touch: its pinches are read here (D46). Remote Desktop's go to Windows as touches.
+                .modifier(DesktopHandGesture(router: handRouter,
+                                             enabled: session.connection.protocol == .vnc && remoteInputEnabled
+                                                 && !DesktopPinchProbe.isEnabled))
                 #endif
                 #if !os(visionOS)
                 .rotation3DEffect(.degrees(reduceMotion ? 0 : viewport.presentation.pitch), axis: (x: 1, y: 0, z: 0))
@@ -495,6 +540,7 @@ public struct DesktopSessionView: View {
                 // legible and inside the window whatever the image is doing.
                 .scaleEffect(viewport.presentation.zoom)
                 .offset(x: viewport.presentation.panX, y: viewport.presentation.panY)
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
 
                 if session.frame == nil {
                     // The system's own unavailable-content view, as Apple's apps say a thing is
@@ -539,6 +585,21 @@ public struct DesktopSessionView: View {
         }
     }
 
+    /// The size the remote screen is drawn at in `area`: all of it, except stood like a laptop, where a desktop that
+    /// doesn't fill the room above the fold is drawn at its own proportions at the top, just under the band, the black to
+    /// spare below it by the hinge (the owner, 2026-12-07: "put it at the top, keep 30"; centred, half that black was
+    /// above it and the screen started 55 points down). The surface, the pointer drawn over it and touches on it all
+    /// measure from this size, so they agree. The desktop is still asked to take the whole area (`matchWindow`), and one
+    /// that does fills it.
+    private func pictureSize(in area: CGSize) -> CGSize {
+        #if os(iOS)
+        guard laptopFold != nil, session.frame != nil else { return area }
+        return DesktopCoordinates.fittedSize(of: session.pictureRegion(for: viewport).size, in: area)
+        #else
+        return area
+        #endif
+    }
+
     /// Over a live picture only: without one, the status view says it (`connectionStatus`).
     @ViewBuilder private var errorBanner: some View {
         if session.frame != nil, session.failurePresentation == nil, session.rendererError == nil,
@@ -569,10 +630,15 @@ public struct DesktopSessionView: View {
         }
     }
 
-    /// The band's height, stood like a laptop: below it the screen's rounded corners take no more than
-    /// about 3 points from the remote screen's top row at each side (measured on Apple's iPhone Duo
-    /// bezel, 2026-11-03), so the remote screen has the full width from there to the fold.
+    /// The band's height, stood like a laptop: its 32-point controls with room around them.
     static let laptopBarHeight: CGFloat = 40
+
+    /// Where the remote screen starts, stood like a laptop, while the band floats and hides. The inner display's corners
+    /// have a 55-point radius (the Duo simulator's device profile), so 30 points down they take about 6 from each end of
+    /// the remote's top row, clear of what a desktop keeps there ("Applications", its tray); 40 took about 2 and left
+    /// a strip the owner found too much ("feels like a lot of room up there ... try 30", then "keep 30", 2026-12-07). The
+    /// band, 40 high, is over the remote screen's top 10 points while it shows.
+    static let laptopScreenTop: CGFloat = 30
 
     /// What the bar has, stood like a laptop, in small glass in the band above the remote screen —
     /// Back, the desktop's name, Settings, Clipboard and the ⚡ — kept out of the screen's rounded
@@ -724,10 +790,20 @@ public struct DesktopSessionView: View {
                 Label(failure.title, systemImage: "exclamationmark.triangle")
             } description: {
                 Text(failure.message)
+                if failure.offersScreenSharing, let error = session.screenSharingSwitchError { Text(error) }
             } actions: {
-                Button("Reconnect") { Task { await session.reconnect() } }.buttonStyle(.borderedProminent)
-                Button("Enter Credentials") { Task { await session.requestCredentials() } }
-                    .disabled(session.isApprovingCertificate)
+                if failure.offersScreenSharing {
+                    // The machine shares its screen: reconnecting over Remote Desktop would only fail again,
+                    // and the account is not what is wrong (2026-12-06).
+                    Button("Use Screen Sharing") { Task { await session.useScreenSharing() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(session.isSwitchingToScreenSharing)
+                        .accessibilityIdentifier("desktop-use-screen-sharing")
+                } else {
+                    Button("Reconnect") { Task { await session.reconnect() } }.buttonStyle(.borderedProminent)
+                    Button("Enter Credentials") { Task { await session.requestCredentials() } }
+                        .disabled(session.isApprovingCertificate)
+                }
                 Button("Close") { session.close() }
                 DisclosureGroup("Technical Details") {
                     ScrollView { Text(failure.details).font(.caption).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }

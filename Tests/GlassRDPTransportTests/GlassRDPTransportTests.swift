@@ -1,6 +1,7 @@
 import CoreVideo
 import Foundation
 @testable import GlassRDPTransport
+import Network
 import RDPKit
 import Testing
 
@@ -66,6 +67,8 @@ func connectionFailureIsAnActualTerminalEvent() async throws {
         if case .state(.connected) = event { connected = true }
         if case let .state(.failed(message)) = event {
             #expect(!message.isEmpty)
+            // A refused connection is the machine not taking Remote Desktop at all (2026-12-06: a Mac).
+            #expect(GlassRDPSession.failedToReachServer(message), "\(message)")
             failed = true
             break
         }
@@ -74,6 +77,61 @@ func connectionFailureIsAnActualTerminalEvent() async throws {
     #expect(failed, "the refused connection ended without saying it failed")
     #expect(!connected)
     await session.disconnect()
+}
+
+/// A machine that took the connection and then failed is not "unreachable": only a failure before the
+/// connection was up may point the desktop at Screen Sharing (2026-12-06).
+@Test(.timeLimit(.minutes(1)))
+func aServerThatAnswersIsNotUnreachable() async throws {
+    let listener = try ClosingListener()
+    defer { listener.stop() }
+    let port = try await listener.ready()
+    let session = GlassRDPSession()
+    try await session.connect(.init(host: "127.0.0.1", port: port, username: "fixture-user", password: "fixture"))
+    var failure: String?
+    for await event in session.events {
+        if case let .state(.failed(message)) = event { failure = message; break }
+    }
+    let message = try #require(failure, "the closed connection ended without saying it failed")
+    #expect(!GlassRDPSession.failedToReachServer(message), "\(message)")
+    #expect(!GlassRDPSession.failedToReachServer("TLS failed: the certificate was refused"))
+    await session.disconnect()
+}
+
+/// Takes each connection and closes it at once: a server that answered, then said nothing.
+private final class ClosingListener: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "closing-listener")
+
+    init() throws {
+        listener = try NWListener(using: .tcp, on: .any)
+        listener.newConnectionHandler = { [queue] connection in
+            connection.stateUpdateHandler = { state in if case .ready = state { connection.cancel() } }
+            connection.start(queue: queue)
+        }
+    }
+
+    func ready() async throws -> UInt16 {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, any Error>) in
+            // The listener's queue is serial; the flag only stops a second resume.
+            let resumed = ResumedFlag()
+            listener.stateUpdateHandler = { [listener] state in
+                guard !resumed.value else { return }
+                switch state {
+                case .ready:
+                    resumed.value = true
+                    continuation.resume(returning: listener.port?.rawValue ?? 0)
+                case .failed(let error):
+                    resumed.value = true
+                    continuation.resume(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: queue)
+        }
+    }
+
+    func stop() { listener.cancel() }
 }
 
 /// B-F32: each graphics choice asks the engine for the matching capability profile — H.264 4:2:0 is
@@ -105,4 +163,8 @@ func connectionFailureIsAnActualTerminalEvent() async throws {
     #expect(GlassRDPSession.clipboardTypes(nil) == "none")
     let many = Array(repeating: messages[1], count: 43)
     #expect(GlassRDPSession.clipboardTypes(many).hasSuffix("monitor-ready,+3"))
+}
+
+private final class ResumedFlag: @unchecked Sendable {
+    var value = false
 }

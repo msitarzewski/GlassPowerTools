@@ -188,7 +188,7 @@ final class GlassConnectionsOrbUITests: XCTestCase {
             attachTree("library-in-reach-beside-the-orb")
             XCTFail("a library row can still be pinched beside the orb", file: file, line: line)
         }
-        XCTAssertFalse(element("connection-library-add-host").exists, "the library's toolbar stayed beside the orb",
+        XCTAssertFalse(app.libraryAddMenu.exists, "the library's toolbar stayed beside the orb",
                        file: file, line: line)
     }
 
@@ -353,7 +353,7 @@ final class GlassConnectionsOrbUITests: XCTestCase {
     /// A sheet over Connections holds it at full size.
     func testASheetHoldsConnectionsOpen() {
         launch(idleSeconds: 6)
-        let add = element("connection-library-add-host")
+        let add = app.libraryToolbarAddHost()
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10), "Add Host did not open")

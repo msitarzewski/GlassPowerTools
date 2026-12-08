@@ -31,11 +31,17 @@ struct DesktopMetalSurface: UIViewRepresentable {
     /// Vision Pro, a hardware keyboard connected: no system keyboard as the desktop takes the keys
     /// (`GlassSystemKeyboard`). iPhone and iPad have theirs only when asked for (`wantsKeyboard`).
     var hidesSystemKeyboard = false
+    #if os(visionOS)
+    /// The pinches read as spatial events, for a desktop that takes no touch (D46).
+    var handRouter: DesktopHandRouter?
+    #endif
     func makeUIView(context: Context) -> DesktopMTKView { DesktopMTKView(session: session, inputEnabled: inputEnabled) }
     func updateUIView(_ view: DesktopMTKView, context: Context) {
         view.keyboardTools = keyboardTools
         #if os(visionOS)
         view.hidesSystemKeyboard = hidesSystemKeyboard
+        view.handRouter = handRouter
+        handRouter?.surface = view
         #endif
         view.update(session, viewport: viewport, inputEnabled: inputEnabled)
     }
@@ -257,6 +263,11 @@ final class DesktopMTKView: MTKView {
     }
 
     func shutdown() {
+        #if os(visionOS)
+        holdCheck?.cancel()
+        holdCheck = nil
+        hands = DesktopHandPinch()
+        #endif
         setInputEnabled(false)
         input?.stop()
         input = nil
@@ -549,6 +560,83 @@ final class DesktopMTKView: MTKView {
     fileprivate var hasArmedModifiers: Bool { session?.armedModifiers.isEmpty == false }
 
     #if os(visionOS)
+    // MARK: Pinches on a desktop that takes no touch (D46)
+
+    weak var handRouter: DesktopHandRouter?
+    private var hands = DesktopHandPinch()
+    private var holdCheck: Task<Void, Never>?
+    /// The spatial events' clock less the system's, so the hold check can be timed on theirs.
+    private var handClockOffset: TimeInterval = 0
+    private var handSource = "hand"
+
+    func handBegan(at location: CGPoint, time: TimeInterval, source: DesktopHandPinch.Source) {
+        guard inputEnabled, session?.isConnected == true else { return }
+        becomeFirstResponder()
+        handClockOffset = time - ProcessInfo.processInfo.systemUptime
+        switch source {
+        case .pointer: handSource = "pointer"
+        case .hand(let toward): handSource = toward ? "hand palm=toward" : "hand palm=away"
+        }
+        perform(hands.began(at: location, time: time, source: source))
+        holdCheck?.cancel()
+        guard hands.awaitsHold else { return }
+        holdCheck = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(DesktopHandPinch.hold))
+            guard !Task.isCancelled, let self else { return }
+            self.perform(self.hands.tick(time: ProcessInfo.processInfo.systemUptime + self.handClockOffset))
+        }
+    }
+
+    func handMoved(to location: CGPoint, time: TimeInterval) {
+        perform(hands.moved(to: location, time: time))
+    }
+
+    func handEnded(at location: CGPoint, time: TimeInterval) {
+        holdCheck?.cancel()
+        let mode = hands.mode
+        perform(hands.ended(at: location, time: time))
+        let name: String = switch mode {
+        case .undecided: "click"
+        case .scrolling: "scroll"
+        case .dragging: "drag"
+        case .rightClicked: "right-click"
+        case .pointer: "press"
+        case .idle: "none"
+        }
+        DesktopInputNotes.note("pinch-\(name)", "source=\(handSource) protocol=\(session?.connection.protocol.rawValue ?? "-")")
+    }
+
+    func handCancelled() {
+        holdCheck?.cancel()
+        perform(hands.cancelled())
+    }
+
+    private func perform(_ actions: [DesktopHandPinch.Action]) {
+        for action in actions {
+            switch action {
+            case .click(let location), .rightClick(let location):
+                guard let point = point(location, clamp: true) else { continue }
+                let button: GlassRDPPointerButton = if case .rightClick = action { .right } else { .left }
+                input?.send(.button(button, true, point))
+                input?.send(.button(button, false, point))
+            case .press(let location):
+                guard let point = point(location, clamp: true) else { continue }
+                input?.send(.button(.left, true, point))
+            case .move(let location):
+                if let point = point(location, clamp: true) { input?.send(.move(point)) }
+            case .release(let location):
+                if let point = point(location, clamp: true) { input?.send(.button(.left, false, point)) }
+                else { input?.send(.release) }
+            case .scroll(let dx, let dy, let location):
+                // The content follows the hand: as a two-finger scroll on the glass, ten units a point.
+                guard let point = point(location, clamp: true) else { continue }
+                input?.send(.scroll(Int((dy * 10).rounded()), Int((dx * 10).rounded()), point))
+            case .cancel:
+                input?.send(.release)
+            }
+        }
+    }
+
     /// An empty keyboard in place of the system's, while a hardware keyboard is connected: a touch on the
     /// desktop takes the keys and brought visionOS's small keyboard up by the window each time (the owner,
     /// 2026-11-05: "hide the mini keyboard"). Dictation and emoji are in the Keys menu's Type Text….
@@ -656,6 +744,14 @@ final class DesktopMTKView: MTKView {
     }
     #endif
     @objc private func hover(_ gesture: UIHoverGestureRecognizer) {
+        #if os(visionOS)
+        // A trackpad's pointer: its presses come to UIKit with their buttons while it is here.
+        switch gesture.state {
+        case .began, .changed: handRouter?.pointerSeen()
+        case .ended, .cancelled, .failed: handRouter?.pointerLeft()
+        default: break
+        }
+        #endif
         if let point = point(gesture.location(in: self)) { input?.send(.move(point)) }
     }
     @objc private func scrollGesture(_ gesture: UIPanGestureRecognizer) {

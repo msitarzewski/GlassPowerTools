@@ -47,7 +47,7 @@ final class PhoneTourUITests: XCTestCase {
             back()
         }
 
-        if open(identified("connection-library-add-host"), "Add Host") {
+        if open(app.libraryToolbarAddHost(), "Add Host") {
             shoot("add-host")
             dismissSheet()
         }

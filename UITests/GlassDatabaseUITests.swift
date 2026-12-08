@@ -451,7 +451,7 @@ final class GlassDatabaseUITests: XCTestCase {
     /// name, address, the Database tab, then that tab's fields. No connection is made here.
     private func addDatabaseHost(_ fixture: DatabaseFixture) {
         let empty = element("connection-library-add-host-empty")
-        if empty.waitForExistence(timeout: 4) { press(empty) } else { press("connection-library-add-host") }
+        if empty.waitForExistence(timeout: 4) { press(empty) } else { app.pressLibraryAddHost() }
         setField("host-editor-name", to: "dbhost")
         setField("host-editor-address", to: fixture.host)
 

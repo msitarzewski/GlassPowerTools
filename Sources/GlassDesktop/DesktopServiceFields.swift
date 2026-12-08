@@ -31,7 +31,8 @@ struct DesktopRequiredFields: View {
     var body: some View {
         Group {
             observing(desktopLabeledContent("Protocol") {
-                Picker("Protocol", selection: $draft.desktopProtocol) {
+                // Through `chooseProtocol`: a choice made by hand is never overridden by the address.
+                Picker("Protocol", selection: Binding(get: { draft.desktopProtocol }, set: { draft.chooseProtocol($0) })) {
                     ForEach(DesktopProtocol.allCases, id: \.self) { value in
                         Text(value.displayName).tag(value)
                     }
@@ -40,6 +41,15 @@ struct DesktopRequiredFields: View {
                 .accessibilityIdentifier("\(identifierPrefix)-protocol")
                 .onChange(of: draft.desktopProtocol) { _, _ in draft.protocolDidChange() }
             })
+            if draft.choseScreenSharingForMac {
+                // Why the picker moved by itself (2026-12-06).
+                Label("This machine is a Mac, so its desktop uses Screen Sharing. Sign in with your Mac account.",
+                      systemImage: "desktopcomputer")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("\(identifierPrefix)-is-a-mac")
+            }
             if draft.vncSignsInWithMacAccount {
                 // Said where the choice is made: a Mac reached with its user name is encrypted
                 // after sign-in (e7463ce); any other server still is not.
