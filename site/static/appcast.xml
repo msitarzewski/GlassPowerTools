@@ -6,6 +6,25 @@
     <description>Glass Power Tools for Mac updates</description>
     <language>en</language>
     <item>
+      <title>Glass Power Tools 0.4.698</title>
+      <pubDate>Tue, 08 Dec 2026 21:49:40 GMT</pubDate>
+      <sparkle:version>698</sparkle:version>
+      <sparkle:shortVersionString>0.4.698</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/msitarzewski/GlassPowerTools/releases/tag/v0.4.698</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h2>0.4.698</h2>
+<ul>
+  <li><b>Active, window by window, on every device.</b> Under each machine, the windows its tmux sessions are in, each with an icon for the device it's open on, then the sessions in no window. A search field narrows it as you type.</li>
+  <li><b>Windows follow each other across your devices.</b> Add, close or move a tab in a window open on your Mac and your iPhone or Vision Pro, and the others do the same within seconds. Settings ▸ Privacy ▸ Same Windows on Every Device turns it off.</li>
+  <li><b>AppleScript, in Terminal's words.</b> Scripts written for Terminal run here with the application's name changed, and a program in a tab can ask to control other apps.</li>
+  <li><b>A Mac's desktop says it's a Mac.</b> A new desktop for a Mac starts as Screen Sharing, and one saved as Remote Desktop offers to switch.</li>
+  <li><b>Agents get glass as tools of their own</b> (agent tabs, a beta): Settings ▸ Connections ▸ Agents adds them to Claude Code, Codex, Antigravity or Pi when you choose Add.</li>
+  <li><b>Carousels and callouts</b> in the editor's Markdown preview, and <b>a new icon</b>.</li>
+</ul>
+<p>Everything in this build: <a href="https://github.com/msitarzewski/GlassPowerTools/blob/main/RELEASE-NOTES.md">the release notes</a>, and the help's <a href="https://glasspowertools.com/help/terminal-applescript.html">Script terminals with AppleScript</a>.</p>]]></description>
+      <enclosure url="https://github.com/msitarzewski/GlassPowerTools/releases/download/v0.4.698/GlassPowerTools-0.4.698.zip" length="31451731" type="application/octet-stream" sparkle:edSignature="WpHkq3zUSRhsbMeAZWNf+NahH8vO9RpYokqy0pWKrkR20IMl8d6ty2offSP8RWcaTiIFRAas8ktPObLr1kAIBw=="/>
+    </item>
+    <item>
       <title>Glass Power Tools 0.4.665</title>
       <pubDate>Mon, 30 Nov 2026 02:37:04 GMT</pubDate>
       <sparkle:version>665</sparkle:version>
