@@ -31,16 +31,46 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-08 — RESUME HERE: shipping 0.4.698 (his "Ship it", Full release)
+## 2026-12-09 — RESUME HERE: the tmux check fix, 0.4.699 on his Mac (installed, uncommitted)
 
-- **Task:** `tasks/2026-12/2026-12-08_ship-0.4.698.md`. **Authorized by him:** commit and push main, the Mac release
-  (notarized, GitHub v0.4.698, the feed), TestFlight 698 (What to Test, Testers, beta review), staging the site; he runs
-  the server's provision step. Done: release notes at 0.4.698, texts in `<work>/release-698`, site built and checked,
-  privacy scan, the test sweep fixed (all 4,043 pass). Next: commit and push, Mac release from `<work>/release-622-tree`
-  (its older copied changes saved as a patch first), TestFlight from `<work>/release-650-tf-tree`, install on his Mac and
-  headset, the site, live checks, an independent check.
+- **Task:** `tasks/2026-12/2026-12-09_tmux-check-off-the-wait.md`, from his "yes fix it. I see a hang sometimes...
+  It's disrptive". **Authorized:** the fix and a Mac install (his standing rule); commit, push and release wait.
+- **Done:** `MacTmuxService` finds the server by its socket taking a connection, as tmux's client does, with no wait;
+  tmux asked only otherwise, for 1 s; no answer never takes the job out. Service tests pass and bite (five mutations);
+  the hang reproduced in the test VM with a stopped server and gone with the fix; full package 4,049 pass (Xcode 27.3,
+  its Metal toolchain downloaded today).
+- **Installed:** 0.4.699 on his Mac 2026-12-09 11:19, read back, no crash reports, his tmux server and sessions kept;
+  the Duo and the headset keep 0.4.698 (nothing changed for them). Next: his hang watcher's log over the coming days.
+- **Headset:** 0.4.698 installed 2026-12-09 09:05 at his word. The site still says it has 0.4.695.
+- **Uncommitted:** the fix, its tests and these records, with the 0.4.698 ship records.
+- **Follow-ups found:** other main-thread tmux calls with no time limit (agent-tab links at launch, a pane's glass
+  notice, a new tab's claim), none seen as a long wait yet.
 
-## 2026-12-06 — earlier: 0.4.695 (D46: pinches on a Mac's desktop) on the Mac, Duo and Vision Pro, waiting for his try on the headset; all uncommitted since d073e035
+## 2026-12-08 — earlier: 0.4.698 released and live (Mac, feed, site), TestFlight 698 in beta review
+
+- **Task:** `tasks/2026-12/2026-12-08_ship-0.4.698.md`, from his "Looks good. Ship it." and **Full release**.
+  **Authorized by him:** commit and push main, the Mac release, TestFlight 698, staging the site; the server's
+  provision step is his.
+- **Done and checked:** main at `27572b20` (0.4.672–0.4.698), `4998308b` (the feed entry) and `c8485b81` (the
+  site's status lines), all pushed. GitHub v0.4.698 Latest with the notarized disk image, zip and checksums,
+  downloaded back identical; the feed's EdDSA signature verifies. Installed on his Mac (15:57, the release's binary,
+  no crash reports). TestFlight 698 iOS and visionOS VALID, What to Test read back, in Testers, waiting for Apple's
+  beta review. Site built at `c8485b81` and staged, 114 of 114 matching. All 4,043 package tests pass after the test
+  defaults sweep was fixed (it held the main thread; proven both ways).
+- **Live, checked twice:** he provisioned the site; 114 of 114 live files match, the served feed is the committed
+  one with its zip and signature verifying, the download links give the release's disk image; an independent agent
+  agreed on all eight questions.
+- **Found by the check, awaiting his word:** a local pane's view body asks tmux whether its server runs on the main
+  thread with no timeout; tmux answered slowly at 16:15 and the app hung 18 s (ship note, Open).
+- **Headset:** 0.4.698 installed 2026-12-09 09:05 at his word and read back (it was locked at first; the install
+  needs it worn and unlocked). The site still says it has 0.4.695 until the next site publish, at his word.
+- **Waiting:** Apple's beta review of TestFlight 698.
+- **Uncommitted:** the records after `c8485b81` (the ship note, progress, the index, toc, this file), to go with the
+  live check's record at his word.
+- **Release worktrees:** `<work>/release-622-tree` (Mac, at `27572b20`; its older copied changes saved in
+  `<work>/release-698/release-622-tree-before/`) and `<work>/release-650-tf-tree` (TestFlight, at `27572b20`).
+
+## 2026-12-06 — earlier: 0.4.695 (D46: pinches on a Mac's desktop) on the Mac, Duo and Vision Pro, waiting for his try on the headset; committed in `27572b20` and released in 0.4.698
 
 - **Site and docs brought up to 0.4.695 (2026-12-06, local, not published):** `tasks/2026-12/2026-12-06_site-refresh.md`.
   Privacy and Security pages, the four product pages, 20 help articles, the help index. Open for him: publishing with

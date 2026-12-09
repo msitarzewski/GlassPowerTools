@@ -319,6 +319,14 @@ now name their bars with annotations instead
 ([task note](tasks/2026-09/2026-09-21_charts-on-macos-27-2.md)). Chart layout on this machine can
 be measured headless with an `ImageRenderer` probe — `Tools/ChartProbe` is the shape of it.
 
+## Xcode 27.3 (27C47), the only Xcode — 2026-12-09
+
+`/Applications/Xcode.app` is 27.3 (27C47), Swift 6.4.4, and selected; Xcode-beta (27.3 b2, used from 2026-11-19 for
+builds) is gone; this Mac runs macOS 27.3 (26C60). As with each new Xcode, the Metal toolchain had to be downloaded
+(`xcodebuild -downloadComponent MetalToolchain`, 27C47): until then SwiftTerm's shader failed with `missing Metal
+Toolchain` (sandbox or not). Package tests (4,049) and the Mac Release build pass with it. Runtimes unchanged: iOS 27.2
+(and the Duo's), iOS 26.5.
+
 ## Xcode 27.2 released (27B52), the only Xcode — 2026-10-31
 
 The owner removed Xcode 27.1 and the 27.2 beta; `/Applications/Xcode.app` is 27.2 (27B52) and selected.

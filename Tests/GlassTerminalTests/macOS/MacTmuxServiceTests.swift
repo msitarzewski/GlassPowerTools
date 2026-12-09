@@ -32,19 +32,29 @@ nonisolated struct MacTmuxServiceTests {
         let lock = NSLock()
         var list: [[String]] = []
         var serverAnswersAfter = Int.max
+        /// tmux never says (its server busy past the time limit).
+        var unanswered = false
         var bootstrapFails = false
         func run(_ executable: String, _ arguments: [String]) -> String? {
             lock.withLock {
                 list.append([executable] + arguments)
-                if arguments.contains("-N") {
-                    serverAnswersAfter -= 1
-                    return serverAnswersAfter < 0 ? "" : nil
-                }
                 if arguments.first == "bootstrap" { return bootstrapFails ? nil : "" }
                 return nil
             }
         }
+        /// tmux's own answer, as `MacTmuxService.askServer` gives it.
+        func ask(_ tmux: String, _ serverArguments: [String], _ environment: [String: String]) -> MacTmuxService.ServerState {
+            lock.withLock {
+                list.append([tmux] + serverArguments + ["-N", "list-sessions"])
+                if unanswered { return .unanswered }
+                serverAnswersAfter -= 1
+                return serverAnswersAfter < 0 ? .running : .absent
+            }
+        }
     }
+
+    /// No socket takes a connection: every check asks tmux.
+    private static let refused: @Sendable (String) -> Bool = { _ in false }
 
     @Test("a running server is left alone; none is started under launchd, which is asked to drop a stale job first")
     func ensure() throws {
@@ -54,13 +64,13 @@ nonisolated struct MacTmuxServiceTests {
 
         let running = Calls()
         running.serverAnswersAfter = 0
-        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], jobURL: jobURL, run: running.run, wait: { _ in }) == .alreadyRunning)
+        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], jobURL: jobURL, connects: Self.refused, ask: running.ask, run: running.run, wait: { _ in }) == .alreadyRunning)
         #expect(running.list == [["tmux", "-N", "list-sessions"]])
         #expect(!FileManager.default.fileExists(atPath: jobURL.path), "nothing written")
 
         let starting = Calls()
         starting.serverAnswersAfter = 3
-        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: ["LANG": "C"], jobURL: jobURL, run: starting.run, wait: { _ in }) == .started)
+        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: ["LANG": "C"], jobURL: jobURL, connects: Self.refused, ask: starting.ask, run: starting.run, wait: { _ in }) == .started)
         let launchctl = starting.list.filter { $0.first == "/bin/launchctl" }.map { Array($0.dropFirst()) }
         #expect(launchctl.map(\.first) == ["bootout", "bootstrap"], "out first, so the new environment runs")
         #expect(launchctl.last?.last == jobURL.path)
@@ -69,13 +79,151 @@ nonisolated struct MacTmuxServiceTests {
 
         let refused = Calls()
         refused.bootstrapFails = true
-        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], jobURL: jobURL, run: refused.run, wait: { _ in }) == .couldNotStart,
+        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], jobURL: jobURL, connects: Self.refused, ask: refused.ask, run: refused.run, wait: { _ in }) == .couldNotStart,
                 "the claim then starts tmux itself, as before")
 
         let silent = Calls()
         var waited: Duration = .zero
-        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], jobURL: jobURL, run: silent.run, wait: { waited += $0 }) == .couldNotStart)
+        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], jobURL: jobURL, connects: Self.refused, ask: silent.ask, run: silent.run, wait: { waited += $0 }) == .couldNotStart)
         #expect(waited >= MacTmuxService.startTimeout)
+    }
+
+    @Test("a socket that takes a connection is a running server: tmux isn't asked, launchd isn't touched")
+    func socketAnswers() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gpt-tmuxjob-\(UUID().uuidString.prefix(8))")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let jobURL = folder.appendingPathComponent("job.plist")
+        let calls = Calls()
+        var tried: [String] = []
+        let outcome = MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], serverArguments: ["-S", "/tmp/s"],
+                                                  jobURL: jobURL, connects: { tried.append($0); return true },
+                                                  ask: calls.ask, run: calls.run, wait: { _ in })
+        #expect(outcome == .alreadyRunning)
+        #expect(tried == ["/tmp/s"], "the socket tmux's client would use")
+        #expect(calls.list.isEmpty, "no tmux, no launchctl")
+        #expect(!FileManager.default.fileExists(atPath: jobURL.path))
+    }
+
+    /// 2026-12-08: a busy server kept tmux from answering for 18 s, on the main thread. Taken for none, the job would be
+    /// taken out, which ends the running server and every session in it ("Taken away, the job's server ends with it").
+    @Test("a server tmux doesn't answer for in time is left alone: no job written, launchd not asked")
+    func unanswered() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gpt-tmuxjob-\(UUID().uuidString.prefix(8))")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let jobURL = folder.appendingPathComponent("job.plist")
+        let calls = Calls()
+        calls.unanswered = true
+        #expect(MacTmuxService.ensureServer(host: Self.host, tmux: "tmux", environment: [:], jobURL: jobURL, connects: Self.refused,
+                                            ask: calls.ask, run: calls.run, wait: { _ in }) == .unanswered)
+        #expect(calls.list == [["tmux", "-N", "list-sessions"]], "asked once; no bootout, no bootstrap")
+        #expect(!FileManager.default.fileExists(atPath: jobURL.path), "nothing written")
+    }
+
+    /// Known answers from tmux 3.8's source (tmux.c `main` and `make_label`, tmux.h `TMUX_SOCK` "$TMUX_TMPDIR:" _PATH_TMP).
+    @Test("the socket path is tmux's: -S, else -L or TMUX, else TMUX_TMPDIR or /tmp resolved, tmux-uid, label or default")
+    func socketPath() throws {
+        let path = { MacTmuxService.socketPath(serverArguments: $0, environment: $1, uid: 501) }
+        #expect(path([], [:]) == "/private/tmp/tmux-501/default", "/tmp is a link to /private/tmp, resolved")
+        #expect(path(["-L", "work"], [:]) == "/private/tmp/tmux-501/work")
+        #expect(path(["-S", "/tmp/s", "-f", "/dev/null"], ["TMUX": "/x,1,2"]) == "/tmp/s", "-S as given, not resolved")
+        #expect(path(["-L", "a", "-S", "/tmp/s"], [:]) == "/tmp/s", "-S wins over -L")
+        #expect(path([], ["TMUX": "/private/tmp/tmux-501/other,123,0"]) == "/private/tmp/tmux-501/other", "inside tmux: its socket")
+        #expect(path(["-L", "work"], ["TMUX": "/x,1,2"]) == "/private/tmp/tmux-501/work", "TMUX only without -L")
+        #expect(path([], ["TMUX": ",1,2"]) == "/private/tmp/tmux-501/default")
+        #expect(path([], ["TMUX": ""]) == "/private/tmp/tmux-501/default")
+        #expect(path([], ["TMUX_TMPDIR": ""]) == "/private/tmp/tmux-501/default", "empty: realpath fails, so /tmp")
+        #expect(path([], ["TMUX_TMPDIR": "/no/such/folder"]) == "/private/tmp/tmux-501/default")
+
+        let folder = URL(fileURLWithPath: "/tmp/gpt-sock-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("real"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createSymbolicLink(atPath: folder.appendingPathComponent("link").path,
+                                                   withDestinationPath: folder.appendingPathComponent("real").path)
+        #expect(path([], ["TMUX_TMPDIR": folder.appendingPathComponent("link").path])
+                == "/private\(folder.path)/real/tmux-501/default", "TMUX_TMPDIR's links resolved too")
+    }
+
+    /// A listening socket in a temporary folder: `listen` and never `accept`, as a server too busy to take its turn.
+    static func listener(at path: String) throws -> Int32 {
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes + [0]) }
+        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        try #require(descriptor >= 0)
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        try #require(bound == 0 && listen(descriptor, 16) == 0)
+        return descriptor
+    }
+
+    @Test("a socket takes a connection while something listens, even never accepting; not once it's closed, missing or a file")
+    func connection() throws {
+        let folder = URL(fileURLWithPath: "/tmp/gpt-sock-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let socket = folder.appendingPathComponent("s").path
+        let descriptor = try Self.listener(at: socket)
+        let began = ContinuousClock.now
+        #expect(MacTmuxService.acceptsConnection(socket: socket))
+        #expect(MacTmuxService.acceptsConnection(socket: socket), "and again")
+        #expect(ContinuousClock.now - began < .milliseconds(500), "without the listener's turn")
+        close(descriptor)
+        #expect(FileManager.default.fileExists(atPath: socket), "left behind, as by a server that ended")
+        #expect(!MacTmuxService.acceptsConnection(socket: socket), "a socket nothing listens on refuses")
+        #expect(!MacTmuxService.acceptsConnection(socket: folder.appendingPathComponent("none").path))
+        let file = folder.appendingPathComponent("file").path
+        #expect(FileManager.default.createFile(atPath: file, contents: Data()))
+        #expect(!MacTmuxService.acceptsConnection(socket: file))
+        #expect(!MacTmuxService.acceptsConnection(socket: "/tmp/" + String(repeating: "x", count: 200)), "longer than a socket's path")
+        #expect(!MacTmuxService.acceptsConnection(socket: ""))
+    }
+
+    /// A stand-in tmux: a script that exits with `status`, or sleeps first.
+    static func fakeTmux(in folder: URL, _ body: String) throws -> String {
+        let path = folder.appendingPathComponent("tmux-\(UUID().uuidString.prefix(6))").path
+        try Data("#!/bin/sh\n\(body)\n".utf8).write(to: URL(fileURLWithPath: path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+        return path
+    }
+
+    @Test("tmux's own answer: status 0 runs, another none, and one it doesn't give in time, or can't, is no answer")
+    func ask() throws {
+        let folder = URL(fileURLWithPath: "/tmp/gpt-tmuxask-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let ask = { (tmux: String) in MacTmuxService.askServer(tmux: tmux, serverArguments: [], environment: [:], timeout: 0.5) }
+        #expect(ask(try Self.fakeTmux(in: folder, "exit 0")) == .running)
+        #expect(ask(try Self.fakeTmux(in: folder, "echo 'no server running on /private/tmp/tmux-501/default' >&2; exit 1")) == .absent)
+        let began = ContinuousClock.now
+        #expect(ask(try Self.fakeTmux(in: folder, "exec /bin/sleep 30")) == .unanswered)
+        #expect(ContinuousClock.now - began < .seconds(5), "stopped at its time, not after 30 s")
+        #expect(ask(folder.appendingPathComponent("missing").path) == .unanswered)
+    }
+
+    /// 2026-12-08 again, end to end without tmux: a server that takes connections but never answers, and a tmux that would
+    /// wait for it for 30 s. The app read it as running at once; it had waited as long as tmux.
+    @Test("a busy server is found running at once by its socket, though tmux would wait 30 s for its answer")
+    func busyServer() throws {
+        let folder = URL(fileURLWithPath: "/tmp/gpt-sock-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let socket = folder.appendingPathComponent("s").path
+        let descriptor = try Self.listener(at: socket)
+        // Closed once: another test's descriptor may take its number after.
+        var listening = true
+        defer { if listening { close(descriptor) } }
+        let waits = try Self.fakeTmux(in: folder, "exec /bin/sleep 30")
+        let began = ContinuousClock.now
+        #expect(MacTmuxService.serverState(tmux: waits, serverArguments: ["-S", socket], environment: [:]) == .running)
+        #expect(ContinuousClock.now - began < .milliseconds(500))
+        // Its socket gone, tmux is asked, and its silence is no answer, at the time limit.
+        close(descriptor)
+        listening = false
+        try FileManager.default.removeItem(atPath: socket)
+        #expect(MacTmuxService.serverState(tmux: waits, serverArguments: ["-S", socket], environment: [:]) == .unanswered)
+        #expect(ContinuousClock.now - began < .seconds(5))
     }
 
     @Test("ending the server from Settings ends tmux, then takes the job out")

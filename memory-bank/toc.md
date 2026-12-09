@@ -170,6 +170,8 @@ source applications are obsolete and no longer compile.
 | [git-secrets](tasks/2026-11/2026-11-30_git-secrets.md) | Commit, message and push checks, public patterns here and private ones outside, `.gitallowed`, the bite checks and the history scan (D117, rule 68) |
 | [December's index](tasks/2026-12/README.md) | Each December task in order, with its builds, his words and its state |
 | [iPhone and iPad full screen with a keyboard](tasks/2026-12/2026-12-01_ios-auto-hiding-bars.md) | With a hardware keyboard a session fills the screen and its bars float over it, hiding after 2 s; a tap or a pointer brings them back (`GlassAutoHidingBars`); the pinch is the Mac's only |
+| [Shipping 0.4.698](tasks/2026-12/2026-12-08_ship-0.4.698.md) | The Mac's eighteenth release, TestFlight 698 and the re-shot site: the release texts, the privacy scrub, the test sweep that held the main thread, the checks on every artifact |
+| [The tmux check stops waiting](tasks/2026-12/2026-12-09_tmux-check-off-the-wait.md) | The hang he kept seeing: a pane's view asked tmux on the main thread with no limit; now the socket answers, as tmux's client decides it; the VM reproduction before and after, the bites, the follow-ups |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

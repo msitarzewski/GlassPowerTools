@@ -67,23 +67,147 @@ nonisolated enum MacTmuxService {
         ]
     }
 
-    /// Whether a tmux server answers, without starting one (`-N`).
-    static func serverRunning(tmux: String, serverArguments: [String] = [],
-                              run: (_ executable: String, _ arguments: [String]) -> String? = { MacLocalTmux.run($0, $1) }) -> Bool {
-        run(tmux, serverArguments + ["-N", "list-sessions"]) != nil
+    /// What the check found of a server.
+    enum ServerState: Equatable, Sendable {
+        /// Its socket takes a connection, or tmux said it runs.
+        case running
+        /// tmux said none runs.
+        case absent
+        /// tmux didn't say in time (`answerTimeout`), or couldn't be run: never taken for absent, since starting a server
+        /// takes the job out first, which ends a running one and every session in it.
+        case unanswered
     }
 
-    enum Outcome: Equatable { case alreadyRunning, started, couldNotStart }
+    /// How long tmux has to say whether its server runs, when its socket took no connection. tmux answers in
+    /// milliseconds; it waits for its server's turn, and a busy server's turn took 18 seconds on the owner's Mac (2026-12-08).
+    static let answerTimeout: TimeInterval = 1
 
-    /// A tmux server runs, under launchd if this call started it. `host` is asked only when one is to be started.
+    /// Whether a tmux server runs, without starting one, as a tmux client decides it: its socket takes a connection
+    /// (tmux 3.8's `client_connect`: only a refused or missing socket starts a server). The server needn't answer for
+    /// that, so a busy one costs a connection, not its turn. A socket that takes none, or one not found where tmux puts
+    /// it, asks tmux itself (`-N`), for at most `answerTimeout`.
+    ///
+    /// The app asked tmux on the main thread, with no time limit, whenever a pane's view was drawn (at most every ten
+    /// seconds): with the server busy, the app stopped responding for as long, 18 seconds on 2026-12-08; this wait was in
+    /// 16 of the 101 hangs sampled on the owner's Mac from 2026-11-08 to 12-08.
+    static func serverState(tmux: String, serverArguments: [String] = [],
+                            environment: [String: String] = ProcessInfo.processInfo.environment,
+                            connects: (_ socket: String) -> Bool = acceptsConnection(socket:),
+                            ask: (_ tmux: String, _ serverArguments: [String], _ environment: [String: String]) -> ServerState
+                                = { askServer(tmux: $0, serverArguments: $1, environment: $2) })
+        -> ServerState {
+        let socket = socketPath(serverArguments: serverArguments, environment: environment)
+        if let socket, connects(socket) { return .running }
+        let answer = ask(tmux, serverArguments, environment)
+        switch answer {
+        case .running:
+            logger.notice("tmux says its server runs, but its socket took no connection at \(socket ?? "no path", privacy: .public)")
+        case .unanswered:
+            logger.notice("tmux did not say in \(answerTimeout, privacy: .public) s whether its server runs; nothing changed")
+        case .absent:
+            break
+        }
+        return answer
+    }
+
+    /// Whether a tmux server runs (`serverState`), for the checks that wait for one to start or end.
+    static func serverRunning(tmux: String, serverArguments: [String] = [],
+                              environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        serverState(tmux: tmux, serverArguments: serverArguments, environment: environment) == .running
+    }
+
+    /// Where a tmux client looks for its server, as tmux 3.8's `main` and `make_label` (tmux.c) choose it: `-S`'s path;
+    /// else, with no `-L`, the socket `TMUX` names (up to its first comma, unless empty or starting with one); else in
+    /// the first of `TMUX_TMPDIR` and `/tmp` that exists, links resolved (`realpath`), `tmux-<uid>/` and `-L`'s label or
+    /// `default`. Nil when neither folder exists.
+    static func socketPath(serverArguments: [String], environment: [String: String], uid: uid_t = getuid()) -> String? {
+        var path: String?
+        var label: String?
+        var index = 0
+        while index < serverArguments.count {
+            let option = serverArguments[index]
+            if option == "-S" || option == "-L", index + 1 < serverArguments.count {
+                if option == "-S" { path = serverArguments[index + 1] } else { label = serverArguments[index + 1] }
+                index += 2
+            } else {
+                index += 1
+            }
+        }
+        if let path { return path }
+        if label == nil, let named = environment["TMUX"], !named.isEmpty, !named.hasPrefix(",") {
+            return String(named.prefix { $0 != "," })
+        }
+        // `$TMUX_TMPDIR` unset is no folder; set but empty, realpath("") fails: either way `/tmp`.
+        let folder = [environment["TMUX_TMPDIR"], "/tmp/"].lazy.compactMap { $0 }.compactMap(resolvedPath).first
+        return folder.map { "\($0)/tmux-\(uid)/\(label ?? "default")" }
+    }
+
+    /// `realpath(3)`: nil when the path doesn't exist.
+    static func resolvedPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    /// Whether something listens on a Unix socket: a connection made and closed at once. The kernel queues it without
+    /// the listener's turn (a full queue refuses it), so this doesn't wait on a busy server. A socket file left by a
+    /// server that ended refuses it; no file, a path too long or anything else that isn't a listening socket: false.
+    static func acceptsConnection(socket path: String) -> Bool {
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let capacity = MemoryLayout.size(ofValue: address.sun_path)
+        let bytes = Array(path.utf8)
+        guard !bytes.isEmpty, bytes.count < capacity else { return false }
+        withUnsafeMutableBytes(of: &address.sun_path) { buffer in
+            buffer.copyBytes(from: bytes)
+            buffer[bytes.count] = 0
+        }
+        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return false }
+        defer { close(descriptor) }
+        // No SIGPIPE from a socket closed under it; nothing is written either way.
+        var one: Int32 = 1
+        setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        let connected = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        return connected == 0
+    }
+
+    /// tmux's own answer (`-N list-sessions`, which never starts a server), stopped after `timeout`: status 0 runs, any
+    /// other status none; stopped, or not started, no answer.
+    static func askServer(tmux: String, serverArguments: [String], environment: [String: String],
+                          timeout: TimeInterval = answerTimeout) -> ServerState {
+        let run = GlassSpawn.run(tmux, serverArguments + ["-N", "list-sessions"],
+                                 environment: MacLocalTmux.spawnEnvironment(environment), errors: false, timeout: timeout)
+        guard let status = run.status else { return .unanswered }
+        return status == 0 ? .running : .absent
+    }
+
+    enum Outcome: Equatable { case alreadyRunning, started, couldNotStart, unanswered }
+
+    /// A tmux server runs, under launchd if this call started it. `host` is asked only when one is to be started. One
+    /// tmux doesn't say runs or not (`ServerState.unanswered`) is left as it is: `unanswered`.
     @discardableResult
     static func ensureServer(host: @autoclosure () -> String, tmux: String, environment: [String: String],
                              label: String = label,
                              serverArguments: [String] = [], jobURL: URL? = jobURL(),
+                             connects: (_ socket: String) -> Bool = acceptsConnection(socket:),
+                             ask: (_ tmux: String, _ serverArguments: [String], _ environment: [String: String]) -> ServerState
+                                 = { askServer(tmux: $0, serverArguments: $1, environment: $2) },
                              run: (_ executable: String, _ arguments: [String]) -> String? = { MacLocalTmux.run($0, $1) },
                              wait: (Duration) -> Void = { Thread.sleep(forTimeInterval: Double($0.components.seconds) + Double($0.components.attoseconds) / 1e18) })
         -> Outcome {
-        if serverRunning(tmux: tmux, serverArguments: serverArguments, run: run) { return .alreadyRunning }
+        func state() -> ServerState {
+            serverState(tmux: tmux, serverArguments: serverArguments, environment: environment, connects: connects, ask: ask)
+        }
+        switch state() {
+        case .running: return .alreadyRunning
+        case .unanswered: return .unanswered
+        case .absent: break
+        }
         guard let jobURL else { return .couldNotStart }
         do {
             try FileManager.default.createDirectory(at: jobURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -106,7 +230,7 @@ nonisolated enum MacTmuxService {
         }
         var waited: Duration = .zero
         while waited < startTimeout {
-            if serverRunning(tmux: tmux, serverArguments: serverArguments, run: run) {
+            if state() == .running {
                 logger.notice("This Mac's tmux server started under launchd")
                 return .started
             }
@@ -118,7 +242,9 @@ nonisolated enum MacTmuxService {
     }
 
     /// A server confirmed this recently is taken as still running: a pane's configuration is
-    /// resolved on every redraw, and asking tmux each time would cost a process each.
+    /// resolved on every redraw, and checking each time would cost a connection each, or a process
+    /// when the socket takes none. One tmux didn't answer counts too: asked again at once, it would
+    /// wait again.
     static let confirmationLasts: Duration = .seconds(10)
     private static let confirmed = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
 
