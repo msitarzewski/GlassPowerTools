@@ -6,6 +6,24 @@
     <description>Glass Power Tools for Mac updates</description>
     <language>en</language>
     <item>
+      <title>Glass Power Tools 0.4.700</title>
+      <pubDate>Thu, 10 Dec 2026 22:14:51 GMT</pubDate>
+      <sparkle:version>700</sparkle:version>
+      <sparkle:shortVersionString>0.4.700</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/msitarzewski/GlassPowerTools/releases/tag/v0.4.700</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h2>0.4.700</h2>
+<ul>
+  <li><b>No more freezes while tmux is slow to answer.</b> The app asked tmux whether its server was running and waited for as long as it took, once 18 seconds. Now it doesn't wait.</li>
+  <li><b>A terminal stands up to hostile output.</b> The four problems SwiftTerm's maintainers fixed on 1 December (crashes, hangs, memory filled up, a read past a line, images with no size limit) are fixed here too.</li>
+  <li><b>A basic terminal starts its shell clean.</b> A shell outside tmux no longer inherits the app's open files and connections, among them the other basic terminals' own ends.</li>
+  <li><b>Syntax highlighting fixes</b> for JSON, PHP, Swift, SQL and Markdown.</li>
+  <li><b>New help for macOS 27.3:</b> giving programs in your terminals one protected folder instead of Full Disk Access, and System &amp; App Protection Override.</li>
+</ul>
+<p>Everything in this build: <a href="https://github.com/msitarzewski/GlassPowerTools/blob/main/RELEASE-NOTES.md">the release notes</a>, and the help's <a href="https://glasspowertools.com/help/terminal-privacy.html">Let terminals reach protected folders and apps</a>.</p>]]></description>
+      <enclosure url="https://github.com/msitarzewski/GlassPowerTools/releases/download/v0.4.700/GlassPowerTools-0.4.700.zip" length="31811225" type="application/octet-stream" sparkle:edSignature="m4EWm4cY43dQ1wmh4qmhLECGUifivXKSwfT1nti1gRN1N9unPsjj7LOS6uCJZPNjTqaVFT+HlMEm0dg2xPCHCA=="/>
+    </item>
+    <item>
       <title>Glass Power Tools 0.4.698</title>
       <pubDate>Tue, 08 Dec 2026 21:49:40 GMT</pubDate>
       <sparkle:version>698</sparkle:version>
