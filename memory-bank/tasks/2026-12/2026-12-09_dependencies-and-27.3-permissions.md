@@ -1,6 +1,6 @@
 # Dependencies brought current, and macOS 27.3's new privacy settings
 
-**Date:** 2026-12-09 · **Owner:** Claude (coordinator) · **State:** APPLY (committed and pushed 2026-12-10; the site staged)
+**Date:** 2026-12-09 · **Owner:** Claude (coordinator) · **State:** DOCS (committed `901b71e1` and `18350407`, pushed and live on the site 2026-12-10; not released)
 
 ## Ask
 
@@ -210,5 +210,17 @@ tmux.) **The Duo and the headset** got 0.4.700 at 19:21 (`<work>/install-700-dev
 say the Mac, the iPhone Duo and the Vision Pro had 0.4.700 on 2026-12-09, "a build after the Mac's release" (they said
 0.4.698, and 0.4.695 for the Vision Pro). The site built (9 pages, 44 help pages; the new page is in the help index,
 search, sitemap and `llms.txt`, and its links to the tmux and AppleScript pages' anchors resolve). Committed and pushed
-to main; the site is staged from that commit, and the server's provision step is his. Not released: a release needs his
-word.
+to main (`901b71e1`, the work; `18350407`, the device lines). The site was built at `18350407` and staged, 115 of 115
+files matching the build (`<work>/site-2026-12-10/`), and he provisioned it.
+
+**Live, checked twice** (2026-12-10, his "verify"): `check-live-site.py` found 115 of 115 live files matching the
+build, and the server's folder holds exactly those 115 files, with no leftovers. An independent agent exported GitHub's
+main (`18350407`) and built it in a clean copy. All 116 of its requests (`/` and `/index.html` both included) matched
+by SHA-256, each HTTP 200. It confirmed:
+- The new page serves under its heading. It is linked from the help index and the tmux page, and listed in the
+  sitemap, `llms.txt` and search. Its two cross-page anchors exist.
+- The five pages carry the new device line, and "0.4.695" appears nowhere.
+- The feed's newest item is 0.4.698. Its zip and the page's disk image answer 200 with the release's lengths.
+- `www` gives a 301 to the apex.
+
+Not released: a release needs his word.

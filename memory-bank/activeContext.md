@@ -55,8 +55,12 @@ use the disposable test VM only).
   session's among them: the tabs are tmux, so a Mac install never ends them).
 - **Duo and headset:** 0.4.700 installed 19:21, read back from each device.
 - **2026-12-10, at his word** ("yes commit and push, publish the site"): the five product pages' device lines say the
-  Mac, the Duo and the Vision Pro had 0.4.700 on 2026-12-09; committed and pushed to main; the site built from that
-  commit and staged, the provision step his; then the live check. **Waiting for his word:** a release.
+  Mac, the Duo and the Vision Pro had 0.4.700 on 2026-12-09. Committed and pushed: `901b71e1` (the work) and
+  `18350407` (the device lines). He provisioned the site.
+- **Live and checked twice:** 115 of 115 files match the build, with no extra files on the server. An independent
+  agent built GitHub's main in a clean copy: 116 of 116 requests matched. The new page is in the index, the sitemap,
+  `llms.txt` and search, and its anchors resolve. No "0.4.695" remains. The feed and downloads are still 0.4.698.
+- **Waiting for his word:** a release.
 - **The 27.3 guest** (`glasspowertools-mac27`, tart) is stopped; it and its 26 GB restore image are still on disk.
 
 ## 2026-12-09 — earlier: the tmux check fix, 0.4.699 on his Mac (committed 9a1583ed and pushed)
