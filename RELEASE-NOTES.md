@@ -1,13 +1,13 @@
 # Release notes
 
-The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.698 (8 December 2026): a download from
+The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.700 (10 December 2026): a download from
 [glasspowertools.com](https://glasspowertools.com), signed with a Developer ID, notarized by Apple, and
 updated through Sparkle. iPhone, iPad and Vision Pro builds go to a TestFlight beta by invitation; their
 first App Store release will be 1.0, and the Mac will be 1.0 then too. Builds are numbered 0.4.*n* until
 then. These notes say what the app holds and what changed in each build, and are kept current as the
 work lands. What is verified, and how, is in [memory-bank/progress.md](memory-bank/progress.md).
 
-## What it holds (0.4.698)
+## What it holds (0.4.700)
 
 ### One library of machines
 - Every machine you work on, once, with its services — Terminal, Database, Desktop — and Connect
@@ -145,6 +145,34 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   "Known and open" in [progress.md](memory-bank/progress.md).
 
 ## Recent builds
+
+### 0.4.700 (9 December 2026)
+- **Mac release, 10 December 2026.** Includes 0.4.699 and 0.4.700. On iPhone, iPad and Vision Pro, 0.4.700 is in
+  TestFlight.
+- **A terminal stands up to hostile output.** A program or server could make it crash or hang with malformed images
+  or a window-size request, fill memory with status requests or image sizes, read past the end of a line while the
+  window narrowed, or draw an image with no limit on its size. The maintainers of SwiftTerm, the terminal the app is
+  built on, fixed these four problems on 1 December, and their fixes are here too.
+- **On the Mac, a basic terminal starts its shell clean.** A shell in a terminal outside tmux inherited the app's
+  open files and connections. Among them were the other basic terminals' own ends, through which a program in one
+  could have read another's output or typed into it. Now the shell gets only its own terminal, and signals as a new
+  program expects them.
+- **Syntax highlighting.** JSON numbers written like `1e+5` are numbers. PHP's heredocs and nowdocs follow
+  tree-sitter-php 0.25.2. A Swift file that ends exactly in `#if`, `#else`, `#elseif` or `#endif` no longer makes the
+  highlighter read past its end. In SQL, the names given in `PIVOT`, `UNPIVOT` and renamed columns are coloured, and a
+  dollar-quoted string no longer leaks memory. Markdown's grammar is at 0.5.4.
+- **New help: [Let terminals reach protected folders and apps](https://glasspowertools.com/help/terminal-privacy.html).**
+  Programs in a Mac's local terminals use Glass Power Tools' permissions. The page covers what macOS asks about, and
+  on macOS 27.3 giving a terminal one protected folder instead of Full Disk Access. It also covers Full Disk Access
+  with tmux, and System & App Protection Override.
+- Sparkle 2.10.1, SwiftNIO 2.106 and the other packages brought current.
+
+### 0.4.699 (9 December 2026, Mac)
+- **The app no longer stops responding while tmux is slow to answer.** Each local terminal asked tmux whether its
+  server was running, and waited for the answer with no time limit, so a busy server froze the whole app for as long
+  as it took: once for 18 seconds. Now the app sees the server's socket take a connection, as tmux itself does, with
+  no wait. Only when nothing answers there does it ask tmux, for at most a second. An unanswered question never ends
+  the server or its sessions.
 
 ### 0.4.698 (8 December 2026)
 - **Mac release, 8 December 2026.** Includes everything since 0.4.665: glass's tools for agents and Codex as a

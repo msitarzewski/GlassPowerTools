@@ -172,6 +172,8 @@ source applications are obsolete and no longer compile.
 | [iPhone and iPad full screen with a keyboard](tasks/2026-12/2026-12-01_ios-auto-hiding-bars.md) | With a hardware keyboard a session fills the screen and its bars float over it, hiding after 2 s; a tap or a pointer brings them back (`GlassAutoHidingBars`); the pinch is the Mac's only |
 | [Shipping 0.4.698](tasks/2026-12/2026-12-08_ship-0.4.698.md) | The Mac's eighteenth release, TestFlight 698 and the re-shot site: the release texts, the privacy scrub, the test sweep that held the main thread, the checks on every artifact |
 | [The tmux check stops waiting](tasks/2026-12/2026-12-09_tmux-check-off-the-wait.md) | The hang he kept seeing: a pane's view asked tmux on the main thread with no limit; now the socket answers, as tmux's client decides it; the VM reproduction before and after, the bites, the follow-ups |
+| [Dependencies and macOS 27.3's privacy settings](tasks/2026-12/2026-12-09_dependencies-and-27.3-permissions.md) | Every pin and vendored grammar against upstream, SwiftTerm's four advisories (S7) and a clean start for basic shells (S8), what 27.3 changed and what was verified on a 27.3 guest, the help page, the reviews by Codex and Antigravity |
+| [Shipping 0.4.700](tasks/2026-12/2026-12-10_ship-0.4.700.md) | The Mac's nineteenth release and TestFlight 700: the release texts, the builds, the checks on every artifact |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future
