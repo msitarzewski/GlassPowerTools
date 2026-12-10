@@ -144,6 +144,9 @@ nonisolated struct MacTmuxServiceTests {
     }
 
     /// A listening socket in a temporary folder: `listen` and never `accept`, as a server too busy to take its turn.
+    /// Closed on exec: a shell another test starts at that moment (SwiftTerm's `forkpty` and `execve`) kept it
+    /// listening after `close`, and the socket still took connections (2026-12-09). SwiftTerm's PATCHES.md S8 now
+    /// closes a shell's inherited descriptors too. Closed again if it can't listen.
     static func listener(at path: String) throws -> Int32 {
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
@@ -151,11 +154,44 @@ nonisolated struct MacTmuxServiceTests {
         withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes + [0]) }
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         try #require(descriptor >= 0)
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        do {
+            try #require(fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0)
+            let bound = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+            }
+            try #require(bound == 0 && listen(descriptor, 16) == 0)
+        } catch {
+            close(descriptor)
+            throw error
         }
-        try #require(bound == 0 && listen(descriptor, 16) == 0)
         return descriptor
+    }
+
+    /// Whether `socket` refuses a connection, asked up to five times over a second. A child another test forks at the
+    /// moment of a `close` holds a copy of the listener until it closes what it inherited (S8) or execs:
+    /// microseconds. Five, not more: each connection a listener that never accepts takes fills its queue of 16, and a
+    /// full queue refuses too, though something listens (`refusesOnlyOnceNothingListens`).
+    static func refuses(_ socket: String) -> Bool {
+        for ask in 1...5 {
+            if !MacTmuxService.acceptsConnection(socket: socket) { return true }
+            if ask < 5 { Thread.sleep(forTimeInterval: 0.25) }
+        }
+        return false
+    }
+
+    @Test("a listener still open elsewhere is never taken for closed by asking")
+    func refusesOnlyOnceNothingListens() throws {
+        let folder = URL(fileURLWithPath: "/tmp/gpt-sock-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let socket = folder.appendingPathComponent("s").path
+        let descriptor = try Self.listener(at: socket)
+        // As a child that inherited it would hold it; closed on exec itself.
+        let copy = fcntl(descriptor, F_DUPFD_CLOEXEC, 0)
+        close(descriptor)
+        try #require(copy >= 0)
+        defer { close(copy) }
+        #expect(!Self.refuses(socket), "still listening through its copy")
     }
 
     @Test("a socket takes a connection while something listens, even never accepting; not once it's closed, missing or a file")
@@ -171,7 +207,7 @@ nonisolated struct MacTmuxServiceTests {
         #expect(ContinuousClock.now - began < .milliseconds(500), "without the listener's turn")
         close(descriptor)
         #expect(FileManager.default.fileExists(atPath: socket), "left behind, as by a server that ended")
-        #expect(!MacTmuxService.acceptsConnection(socket: socket), "a socket nothing listens on refuses")
+        #expect(Self.refuses(socket), "a socket nothing listens on refuses")
         #expect(!MacTmuxService.acceptsConnection(socket: folder.appendingPathComponent("none").path))
         let file = folder.appendingPathComponent("file").path
         #expect(FileManager.default.createFile(atPath: file, contents: Data()))

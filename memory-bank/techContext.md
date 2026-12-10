@@ -240,22 +240,24 @@ what was found. This is where things actually are.
 were absorbed; `../glas.sh`, `../glassdb`, `../glassDT` and those three are historical records.
 
 **Sixteen tree-sitter grammars, every one fixed to an exact upstream commit** (checked against
-upstream 2026-09-26; `THIRD-PARTY-NOTICES.md` carries the commits and the detail):
+upstream 2026-09-26, and Markdown, SQL, PHP, Swift and JSON again 2026-12-09; `THIRD-PARTY-NOTICES.md` carries the
+commits and the detail):
 
 | Grammar | How | Why |
 |---|---|---|
-| JSON, Bash, TOML, HTML, Go, C | pinned dependency (`revision:`) | upstream's manifest builds it correctly |
+| JSON, Bash, TOML, HTML, Go, C | pinned dependency (`revision:`) | upstream's manifest builds it correctly; JSON at `254c42a` since 2026-12-09 (plus-signed exponents) |
 | YAML | vendored, scanner patched | upstream's manifest drops `scanner.c` when it is a dependency (a relative `fileExists`); the scanner also carries a bounds fix (pen H-2) |
-| Markdown | vendored, scanner patched | unbounded copy into a 1024-byte buffer in `serialize()` (pen H-1) |
-| Markdown inline | vendored, unmodified | same repository and commit as Markdown |
-| SQL | vendored, scanner patched | `serialize()` consumes its own state (pen M-5); still on upstream HEAD |
-| Python, JavaScript, Rust, PHP | vendored, unmodified | upstream's manifest compiles `parser.c` and not `scanner.c` |
-| Swift | vendored, generated `parser.c` | upstream publishes no generated parser |
+| Markdown, Markdown inline | vendored, unmodified (v0.5.4) | vendored for pen H-1, which upstream fixed in `2990e5a`; its manifest compiles both scanners now, so it could be pinned |
+| SQL | vendored, scanner patched (v0.3.13 build `2d08852`) | upstream commits `parser.c` only to `gh-pages`; of pen M-5, the `DOLLAR_QUOTED_STRING` leak is still upstream (the rest fixed in v0.3.12) |
+| Python, JavaScript, Rust | vendored, unmodified | upstream's manifest compiles `parser.c` and not `scanner.c` |
+| PHP | vendored, unmodified (v0.25.2) | vendored with those three, but its manifest does compile the scanner; it could be pinned |
+| Swift | vendored, generated `parser.c`, scanner with three upstream fixes | upstream publishes no generated ABI 15 parser; moving past `00bbb0a` needs a tree-sitter CLI 0.25+ |
 | XML | vendored, one include path changed | upstream's shared header sits outside the grammar's directory |
 
 Markdown and SQL were once pinned for a day and the patches were lost with the switch; the markdown
 one aborted a whole test target that day without anyone noticing, because a crashed target prints no
-failure line and no count (rule 25). `ScannerOverflowPenTests` guards the markdown and YAML fixes.
+failure line and no count (rule 25). `ScannerOverflowPenTests` guards the markdown (now upstream's own fix) and YAML
+fixes; `SwiftScannerFixTests` two of Swift's.
 
 **Licences and acknowledgements** (2026-09-26): `Tools/Licenses/components.json` lists every
 third-party component; `Tools/Licenses/generate-acknowledgements.py` copies each pin's licence and
@@ -326,6 +328,12 @@ builds) is gone; this Mac runs macOS 27.3 (26C60). As with each new Xcode, the M
 (`xcodebuild -downloadComponent MetalToolchain`, 27C47): until then SwiftTerm's shader failed with `missing Metal
 Toolchain` (sandbox or not). Package tests (4,049) and the Mac Release build pass with it. Runtimes unchanged: iOS 27.2
 (and the Duo's), iOS 26.5.
+
+Later that day `swift test` hit the same error with the toolchain installed, unsandboxed and in a fresh scratch path,
+though `xcrun -f metal` found it: SwiftPM had fallen back to Xcode's `metal` stub. Naming the toolchain, as xcodebuild
+does, fixed it: `TOOLCHAINS="com.apple.dt.toolchain.Metal.32023.925.10 com.apple.dt.toolchain.XcodeDefault" swift test …`.
+The identifier is the Toolchain Identifier `xcodebuild -showComponent MetalToolchain` prints; it changes with each
+download.
 
 ## Xcode 27.2 released (27B52), the only Xcode — 2026-10-31
 
@@ -404,13 +412,15 @@ Procedure: `Documentation/BUILDING.md`, "Releasing the Mac app" and "The website
 
 Every dependency is pinned to a revision in `Package.resolved`; Xcode's copy must match it
 (`Tools/Packages/sync-xcode-pins.py`, `PackagePinAgreementTests`; the two files agreed when read on
-2026-10-17). Notable versions (re-read 2026-10-17): swift-nio **2.104.0** and swift-log **1.16.1**
-(taken 2026-10-12, 7116d9b), swift-nio-ssl 2.37.5, swift-crypto 4.5.2, BigInt 6.0.1, SwiftTerm
-**1.20.0** (exact, D48; its build-tool plugin needs `-skipPackagePluginValidation` for `xcodebuild`),
-swift-markdown 0.9.0 (exact), Sparkle 2.10.0 (exact, macOS only, D38), SwiftTreeSitter 0.25.0,
-tree-sitter 0.25.10, postgres-nio 1.33.1, mysql-nio at the fork's recorded revision. Vendored: Citadel
-`ae8562f`, swift-nio-ssh 0.3.7 (`6acaa1a`) with local patches including upstream's fix for
-CVE-2026-43798 (`Packages/swift-nio-ssh/PATCHES.md`, N8, 2026-10-12), RDPKit 0.3.1 (`2032fdb`).
+2026-10-17). Notable versions (re-read 2026-12-09, after that day's updates in
+`tasks/2026-12/2026-12-09_dependencies-and-27.3-permissions.md`): swift-nio **2.106.0**, swift-log **1.18.0**,
+swift-nio-ssl 2.38.1, swift-collections 1.7.7, swift-system 1.9.0, swift-crypto 4.5.2, BigInt 6.0.1, swift-markdown
+0.9.0 (exact), Sparkle **2.10.1** (exact, macOS only, D38), SwiftTreeSitter **0.10.0** (exact: its `0.25.0` tag is
+tree-sitter's version and sorts above its real releases), tree-sitter 0.25.10, postgres-nio 1.33.3, mysql-nio at the
+fork's recorded revision. Vendored: SwiftTerm 1.20.0 in `Packages/SwiftTerm` with local changes S1–S8, among them
+1.21.0's security fixes (S7) and no build-tool plugin (S2; `PATCHES.md`); Citadel `ae8562f` (the 0.12.1 tag), swift-nio-ssh 0.3.7
+(commit `d88989f`; the fork's 0.3.8 adds only N8) with local patches including upstream's fix for CVE-2026-43798 (`Packages/swift-nio-ssh/PATCHES.md`, N8,
+2026-10-12), RDPKit 0.3.1 (`2032fdb`).
 
 **Watching for newer releases (D48, 2026-10-07):** `Tools/Packages/check-updates.py` reports what is
 newer, with release notes, commits and anything to review (new plugins, binary targets, unsafe flags,
@@ -424,8 +434,8 @@ Held back, with the reason:
 
 | Dependency | Newest | Why not taken |
 |---|---|---|
-| tree-sitter | 0.27.0 | SwiftTreeSitter (latest tag and `main`) allows only 0.25.x |
-| swift-crypto | 5.0.0 | postgres-nio's latest release and mysql-nio (upstream and the fork) allow only `< 5.0.0`; Citadel's and swift-nio-ssh's vendored manifests say the same |
+| tree-sitter | 0.27.x | SwiftTreeSitter 0.10.0 (its latest release) and `main` allow only 0.25.x; UTF-16 over-read #5456 is unfixed in 0.25.10 (2026-12-09) |
+| swift-crypto | 5.2.0 | postgres-nio and upstream mysql-nio now allow `< 6.0.0`; vendored Citadel, vendored swift-nio-ssh and the mysql-nio fork still cap it below 5.0.0 (the fork needs a rebase onto vapor 1.9.3, an external push) (2026-12-09) |
 
 ## UIKit editor tests on the iOS simulator, 2026-10-12
 

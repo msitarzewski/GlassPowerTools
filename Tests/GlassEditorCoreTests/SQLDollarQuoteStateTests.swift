@@ -4,10 +4,11 @@
 //
 //  Pen finding M-5, which the existing scanner pen test does **not** reach.
 //
-//  Upstream's SQL scanner frees and nils `start_tag` inside `serialize()`. Serialization is meant to
-//  snapshot state, not consume it, so after tree-sitter snapshots mid-parse the scanner no longer
-//  knows which `$tag$` opened the string it is inside. `deserialize()` then overwrites the pointer
-//  without freeing it and without checking the allocation.
+//  Upstream's SQL scanner freed and nilled `start_tag` inside `serialize()` until v0.3.12 (PR #361).
+//  Serialization is meant to snapshot state, not consume it, so after tree-sitter snapshots
+//  mid-parse the scanner no longer knows which `$tag$` opened the string it is inside.
+//  `deserialize()` then overwrote the pointer without freeing it and without checking the
+//  allocation.
 //
 //  None of that is a memory error on any ordinary path, which is why
 //  `ScannerOverflowPenTests.sqlDollarQuotedReparse` passes with the bug present — even under
@@ -15,7 +16,10 @@
 //  document with a dollar-quoted string can disagree with a full parse of the same text.
 //
 //  That is what this asserts, using the equivalence the grammar tests already rely on: whatever the
-//  incremental path produces must equal a full reparse, for every edit.
+//  incremental path produces must equal a full reparse, for every edit. It does **not** fail with
+//  the defect present — on v0.3.13 with PR #361 reverted it still passes (2026-12-09) — because the
+//  runtime restores the scanner's state immediately before every external scan
+//  (`lib/src/parser.c`, `ts_parser__lex`), which repairs a consumed state before it can matter.
 //
 
 import Testing

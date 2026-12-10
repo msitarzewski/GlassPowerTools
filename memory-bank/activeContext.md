@@ -31,7 +31,35 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-09 — RESUME HERE: the tmux check fix, 0.4.699 on his Mac (installed, uncommitted)
+## 2026-12-09 — RESUME HERE: dependencies brought current, and macOS 27.3's privacy settings (committed and pushed 2026-12-10)
+
+- **Task:** `tasks/2026-12/2026-12-09_dependencies-and-27.3-permissions.md`, from his "update all dependencies and make
+  sure that we're current on Apple's new permissions systems with 27.3b3". **Authorized:** the local work; committing,
+  pushing, releasing and publishing the site wait for his word.
+- **Done:** 11 remote pins and Sparkle 2.10.1; SwiftTreeSitter 0.10.0 (exact); SwiftTerm S7 (1.21.0's four advisories)
+  and S8 (a basic terminal's shell no longer inherits the app's descriptors; found through a failing test, which is
+  fixed too); acknowledgements regenerated. On a macOS 27.3 guest: a tab program's folder prompt names Glass Power
+  Tools and its grant reaches the program; a folder added by hand in Files & Folders reaches a running tab at once.
+  Full Disk Access with a running host and System & App Protection Override were not verified (the VM's VNC frames
+  garble). New help page `site/help/terminal-privacy.md` (built, not published).
+- **Grammars:** Markdown v0.5.4 and PHP v0.25.2 unmodified, SQL the v0.3.13 build with our leak fix, Swift with three
+  upstream scanner fixes, JSON `254c42a`; each fix shown to bite. swift-nio-ssh's baseline commit and Citadel's
+  wording corrected.
+- **Second models** (his suggestion, through glass tabs and Agent Room project sentry): Codex reviewed S8 three times
+  and approved it; Antigravity fact-checked the help page twice and the grammar claims against upstream (all
+  confirmed; two wording fixes taken). Codex is reviewing the new tests and scanner backports.
+- **Codex's second review** (scanner backports, the SQL `free`, the new tests): approved; its two test gaps fixed and
+  proven by forcing plain-text highlighting; three wording fixes. LiveDesktop's pins now match the main package's.
+- **Full suite with every change in:** 4,056 pass. **Release builds 0.4.700** succeeded for macOS, iOS and visionOS.
+  **Installed on his Mac** 19:19: 0.4.700 read back, the built binary, no crash reports, tmux sessions kept (this
+  session's among them: the tabs are tmux, so a Mac install never ends them).
+- **Duo and headset:** 0.4.700 installed 19:21, read back from each device.
+- **2026-12-10, at his word** ("yes commit and push, publish the site"): the five product pages' device lines say the
+  Mac, the Duo and the Vision Pro had 0.4.700 on 2026-12-09; committed and pushed to main; the site built from that
+  commit and staged, the provision step his; then the live check. **Waiting for his word:** a release.
+- **The 27.3 guest** (`glasspowertools-mac27`, tart) is stopped; it and its 26 GB restore image are still on disk.
+
+## 2026-12-09 — earlier: the tmux check fix, 0.4.699 on his Mac (committed 9a1583ed and pushed)
 
 - **Task:** `tasks/2026-12/2026-12-09_tmux-check-off-the-wait.md`, from his "yes fix it. I see a hang sometimes...
   It's disrptive". **Authorized:** the fix and a Mac install (his standing rule); commit, push and release wait.
@@ -42,7 +70,7 @@ use the disposable test VM only).
 - **Installed:** 0.4.699 on his Mac 2026-12-09 11:19, read back, no crash reports, his tmux server and sessions kept;
   the Duo and the headset keep 0.4.698 (nothing changed for them). Next: his hang watcher's log over the coming days.
 - **Headset:** 0.4.698 installed 2026-12-09 09:05 at his word. The site still says it has 0.4.695.
-- **Uncommitted:** the fix, its tests and these records, with the 0.4.698 ship records.
+- **Committed and pushed** at his word: `9a1583ed`, with the 0.4.698 ship records. Not released.
 - **Follow-ups found:** other main-thread tmux calls with no time limit (agent-tab links at launch, a pane's glass
   notice, a new tab's claim), none seen as a long wait yet.
 

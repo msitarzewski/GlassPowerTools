@@ -165,6 +165,10 @@ nonisolated enum MacTmuxService {
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
+        // Closed on exec, so a program another thread starts meanwhile doesn't keep a connection to the tmux server.
+        // Not atomic (macOS has no SOCK_CLOEXEC), and a terminal's shell closes what it inherits anyway (SwiftTerm's
+        // PATCHES.md S8), so a failure here changes nothing the answer depends on.
+        _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
         // No SIGPIPE from a socket closed under it; nothing is written either way.
         var one: Int32 = 1
         setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))

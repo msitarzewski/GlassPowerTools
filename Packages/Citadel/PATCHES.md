@@ -6,8 +6,9 @@ This directory is a vendored copy of [Citadel](https://github.com/orlandos-nl/Ci
 ## Provenance
 
 - **Upstream:** [orlandos-nl/Citadel](https://github.com/orlandos-nl/Citadel), MIT.
-- **Baseline:** commit `ae8562f895de06ccb86fdb1cbb65fd99c8976e12` on `main` (2026-04-04): release
-  0.12.1 plus 8-bit-safe `withExec` and Mac Catalyst support.
+- **Baseline:** commit `ae8562f895de06ccb86fdb1cbb65fd99c8976e12` (2026-04-04), the commit tagged 0.12.1,
+  which added 8-bit-safe `withExec` and Mac Catalyst support to 0.12.0. Still upstream's newest release and
+  `main` (checked 2026-12-09).
 
 To see exactly what differs from the baseline:
 

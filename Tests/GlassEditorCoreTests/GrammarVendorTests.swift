@@ -154,6 +154,30 @@ struct GrammarVendorTests {
         #expect(root.hasError, "\(name): malformed input parsed clean — the error assertions are vacuous")
     }
 
+    /// RFC 8259 lets an exponent carry a sign either way (`1e+5`, `1E-3`). The JSON grammar read
+    /// only a minus until upstream's `f1e4160`, the reason for the 2026-12-09 pin: the earlier
+    /// pin turned `"big": 1e+5` into an `ERROR`, which the editor shows in error colour.
+    @Test("JSON numbers with a plus-signed exponent are numbers")
+    func jsonPlusSignedExponent() throws {
+        let parser = Parser()
+        try parser.setLanguage(Language(tree_sitter_json()))
+
+        let source = #"{"big": 1e+5, "small": 2.5E-3, "plain": 7E+0}"#
+        let tree = try #require(parser.parse(source))
+        let root = try #require(tree.rootNode)
+
+        #expect(!root.hasError, "a plus-signed exponent produced ERROR")
+        var numbers: [String] = []
+        var stack = [root]
+        while let node = stack.popLast() {
+            if node.nodeType == "number", let range = Range(node.range, in: source) {
+                numbers.append(String(source[range]))
+            }
+            stack.append(contentsOf: (0..<node.childCount).compactMap { node.child(at: $0) })
+        }
+        #expect(numbers.sorted() == ["1e+5", "2.5E-3", "7E+0"])
+    }
+
     /// `GlassEditorCore`'s own resource bundle. The queries are declared on that
     /// target, not on the test target, so `Bundle.module` here would resolve to the
     /// wrong bundle. `GlassEditorCoreResources` is the module's own accessor.

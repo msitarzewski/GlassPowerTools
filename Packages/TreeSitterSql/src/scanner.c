@@ -125,7 +125,10 @@ bool tree_sitter_sql_external_scanner_scan(void *payload, TSLexer *lexer, const 
     }
 
     if (state->start_tag != NULL && strcmp(state->start_tag, start_tag) == 0) {
-      free(start_tag); // GlassEditorKit patch (pen finding M-5): was leaked here.
+      // Glass Power Tools patch (pen finding M-5): `start_tag` was allocated by
+      // scan_dollar_string_tag and leaked on this return. Still so at v0.3.13;
+      // upstream's PR #361 fixed serialize/deserialize, not this path.
+      free(start_tag);
       return false;
     }
 
@@ -171,28 +174,21 @@ unsigned tree_sitter_sql_external_scanner_serialize(void *payload, char *buffer)
   }
 
   memcpy(buffer, state->start_tag, tag_length);
-  // GlassEditorKit patch (pen finding M-5): serialize must be NON-destructive.
-  // Upstream freed and nil'd state->start_tag here, losing dollar-quoted-string
-  // state whenever tree-sitter snapshots mid-parse. The tag is freed on normal
-  // end-of-string (scan, above) and in destroy — both NULL-safe — so removing
-  // this free leaks nothing and fixes the state loss.
   return tag_length;
 }
 
 void tree_sitter_sql_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
   LexerState *state = (LexerState *)payload;
-  // GlassEditorKit patch (pen finding M-5): free any existing tag before
-  // overwriting the pointer, and check the allocation, rather than leaking on a
-  // repeated deserialize / NULL-dereferencing on allocation failure.
   if (state->start_tag != NULL) {
     free(state->start_tag);
+    state->start_tag = NULL;
   }
-  state->start_tag = NULL;
   // A length of 1 can't exists.
   if (length > 1) {
     state->start_tag = malloc(length);
-    if (state->start_tag != NULL) {
-      memcpy(state->start_tag, buffer, length);
+    if (state->start_tag == NULL) {
+      return;
     }
+    memcpy(state->start_tag, buffer, length);
   }
 }

@@ -1,4 +1,5 @@
 #include "tree_sitter/parser.h"
+#include <stdlib.h>
 #include <string.h>
 #include <wctype.h>
 
@@ -277,8 +278,19 @@ struct ScannerState {
     uint32_t ongoing_raw_str_hash_count;
 };
 
+// Glass Power Tools: backported from upstream 35245fb (in 0.7.4) in the form its
+// follow-ups 1d4ed54, 4372aa1 and 9e7f67b settled on: a failed allocation stops
+// here rather than as a NULL dereference on the first scan.
 void *tree_sitter_swift_external_scanner_create() {
-    return calloc(1, sizeof(struct ScannerState));
+    void *payload = calloc(1, sizeof(struct ScannerState));
+    if (!payload) {
+#ifdef __wasm__
+        __builtin_trap();
+#else
+        abort();
+#endif
+    }
+    return payload;
 }
 
 void tree_sitter_swift_external_scanner_destroy(void *payload) {
@@ -309,11 +321,15 @@ void tree_sitter_swift_external_scanner_deserialize(
         return;
     }
 
+    // Glass Power Tools: backported from upstream 40735af (after 0.7.4). Each byte
+    // goes through uint8_t first, or a lower byte of 0x80 or more sign-extends over
+    // the bytes above it and the restored count is wrong (128 hashes came back as
+    // 4,294,967,168). The top byte's extension is shifted out either way.
     uint32_t hash_count = (
-                              (((uint32_t) buffer[0]) << 24) |
-                              (((uint32_t) buffer[1]) << 16) |
-                              (((uint32_t) buffer[2]) << 8) |
-                              (((uint32_t) buffer[3]))
+                              (((uint32_t) (uint8_t) buffer[0]) << 24) |
+                              (((uint32_t) (uint8_t) buffer[1]) << 16) |
+                              (((uint32_t) (uint8_t) buffer[2]) << 8) |
+                              (((uint32_t) (uint8_t) buffer[3]))
                           );
     struct ScannerState *state = (struct ScannerState *)payload;
     state->ongoing_raw_str_hash_count = hash_count;
@@ -917,6 +933,12 @@ static enum TokenType find_possible_compiler_directive(TSLexer *lexer) {
             if (expected_char == '\0') {
                 full_match = dir_idx;
                 lexer->mark_end(lexer);
+                // The directive has matched in full. Stop considering it: at the
+                // end of input the lookahead is 0 as well, and comparing it with
+                // the terminator would carry the match past the end of the string.
+                // Glass Power Tools: backported from upstream 0c5444e (after 0.7.4).
+                possible_directives[dir_idx] = false;
+                continue;
             }
 
             if (expected_char != lexer->lookahead) {

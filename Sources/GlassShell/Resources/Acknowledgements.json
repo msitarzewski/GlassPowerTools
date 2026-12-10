@@ -13,7 +13,8 @@
      "body": "MIT License\n\nCopyright (c) 2022 Orlandos\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
      "title": "LICENSE"
     }
-   ]
+   ],
+   "version": "0.12.1"
   },
   {
    "group": "SSH",
@@ -43,14 +44,15 @@
    "license": "Apache-2.0",
    "name": "SwiftNIO SSH",
    "note": "Citadel's fork of apple/swift-nio-ssh, vendored with the changes listed in Packages/swift-nio-ssh/PATCHES.md.",
-   "revision": "6acaa1ae7afb7fe9d07d06cda159e7fecea32500",
+   "revision": "d88989f3d3bb1dfb2a38ce4af598afbf7fc3095c",
    "source": "https://github.com/Wellz26/swift-nio-ssh",
    "texts": [
     {
      "body": "Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.",
      "title": "LICENSE.txt"
     }
-   ]
+   ],
+   "version": "0.3.7"
   },
   {
    "group": "Remote desktop",
@@ -107,7 +109,7 @@
    "id": "swift-asn1",
    "license": "Apache-2.0",
    "name": "Swift ASN.1",
-   "revision": "3b6410f7dee09eb33cdd26260c5fd47fda19b0e2",
+   "revision": "811e7af3a1829600a9bc34e03ff70d2e849c28c7",
    "source": "https://github.com/apple/swift-asn1",
    "texts": [
     {
@@ -119,7 +121,7 @@
      "title": "NOTICE.txt"
     }
    ],
-   "version": "1.7.3"
+   "version": "1.7.6"
   },
   {
    "group": "Networking",
@@ -127,7 +129,7 @@
    "license": "Apache-2.0",
    "name": "SwiftNIO",
    "note": "Contains llhttp; see llhttp.",
-   "revision": "6db9d9abd92ad7399b8a564cafbb87d3507245fa",
+   "revision": "7934ad32eaff7925ae07ec4eb1b06e7cfaabd0c8",
    "source": "https://github.com/apple/swift-nio",
    "texts": [
     {
@@ -139,7 +141,7 @@
      "title": "NOTICE.txt"
     }
    ],
-   "version": "2.104.0"
+   "version": "2.106.0"
   },
   {
    "group": "Networking",
@@ -147,7 +149,7 @@
    "license": "Apache-2.0",
    "name": "SwiftNIO SSL",
    "note": "Contains BoringSSL; see BoringSSL.",
-   "revision": "322f3c2a4a21df31c84ca416bf65ee5e9059e440",
+   "revision": "ed3f2e75492a4a9349119cfab0a9d3d8121b18f2",
    "source": "https://github.com/apple/swift-nio-ssl",
    "texts": [
     {
@@ -159,7 +161,7 @@
      "title": "NOTICE.txt"
     }
    ],
-   "version": "2.37.5"
+   "version": "2.38.1"
   },
   {
    "group": "Networking",
@@ -223,7 +225,7 @@
    "id": "swift-log",
    "license": "Apache-2.0",
    "name": "Swift Logging",
-   "revision": "4038b6a4f74a1426f47eb1dd5b4bb5628a15d597",
+   "revision": "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
    "source": "https://github.com/apple/swift-log",
    "texts": [
     {
@@ -235,14 +237,14 @@
      "title": "NOTICE.txt"
     }
    ],
-   "version": "1.16.1"
+   "version": "1.18.0"
   },
   {
    "group": "Swift libraries",
    "id": "swift-metrics",
    "license": "Apache-2.0",
    "name": "Swift Metrics",
-   "revision": "087e8074afa97040c3b870c8664fe5482fb87cc4",
+   "revision": "5da0b6ea2a89dcce222eec559289e298d357d0a5",
    "source": "https://github.com/apple/swift-metrics",
    "texts": [
     {
@@ -254,14 +256,14 @@
      "title": "NOTICE.txt"
     }
    ],
-   "version": "2.11.0"
+   "version": "2.13.1"
   },
   {
    "group": "Swift libraries",
    "id": "swift-service-lifecycle",
    "license": "Apache-2.0",
    "name": "Swift Service Lifecycle",
-   "revision": "7f9326b0326ff86e3646295ea6e891f68c471c5e",
+   "revision": "a18ee16b8039866fd919bdb4e8e906882d4ecc75",
    "source": "https://github.com/swift-server/swift-service-lifecycle",
    "texts": [
     {
@@ -273,7 +275,7 @@
      "title": "NOTICE.txt"
     }
    ],
-   "version": "2.12.0"
+   "version": "2.13.0"
   },
   {
    "group": "Swift libraries",
@@ -310,7 +312,7 @@
    "id": "swift-async-algorithms",
    "license": "Apache-2.0 WITH Swift-exception",
    "name": "Swift Async Algorithms",
-   "revision": "789dcf1f3d3f00251482f40a432ab7144c181987",
+   "revision": "13713a4ffdee8abd929f92568ee9462a46ae26e0",
    "source": "https://github.com/apple/swift-async-algorithms",
    "texts": [
     {
@@ -318,7 +320,7 @@
      "title": "LICENSE.txt"
     }
    ],
-   "version": "1.1.6"
+   "version": "1.1.7"
   },
   {
    "group": "Swift libraries",
@@ -340,7 +342,7 @@
    "id": "swift-collections",
    "license": "Apache-2.0 WITH Swift-exception",
    "name": "Swift Collections",
-   "revision": "98ef3c98609a1e31b7e157b5b619579001a789d6",
+   "revision": "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
    "source": "https://github.com/apple/swift-collections",
    "texts": [
     {
@@ -348,7 +350,7 @@
      "title": "LICENSE.txt"
     }
    ],
-   "version": "1.7.1"
+   "version": "1.7.7"
   },
   {
    "group": "Swift libraries",
@@ -370,7 +372,7 @@
    "id": "swift-system",
    "license": "Apache-2.0 WITH Swift-exception",
    "name": "Swift System",
-   "revision": "869129b7bf4ecc57b97d0193ad29690ca2134750",
+   "revision": "640e5755b5826f4437eaeedd366fd776737db62c",
    "source": "https://github.com/apple/swift-system",
    "texts": [
     {
@@ -378,14 +380,14 @@
      "title": "LICENSE.txt"
     }
    ],
-   "version": "1.8.1"
+   "version": "1.9.0"
   },
   {
    "group": "Databases",
    "id": "postgres-nio",
    "license": "MIT",
    "name": "PostgresNIO",
-   "revision": "39ce38a93408937bcd27f521f3cdf88266136b80",
+   "revision": "c7320acff7ba4034d8eb7acac2daf200855996d3",
    "source": "https://github.com/vapor/postgres-nio",
    "texts": [
     {
@@ -397,7 +399,7 @@
      "title": "NOTICE.txt"
     }
    ],
-   "version": "1.33.1"
+   "version": "1.33.3"
   },
   {
    "group": "Databases",
@@ -419,7 +421,7 @@
    "id": "swiftterm",
    "license": "MIT",
    "name": "SwiftTerm",
-   "note": "Vendored with the changes listed in Packages/SwiftTerm/PATCHES.md.",
+   "note": "Vendored with the changes listed in Packages/SwiftTerm/PATCHES.md, among them 1.21.0's security fixes (S7).",
    "revision": "5d14406844143538cd8f8851d2d8a67c1fe443e5",
    "source": "https://github.com/migueldeicaza/SwiftTerm",
    "texts": [
@@ -436,7 +438,7 @@
    "license": "MIT",
    "name": "Sparkle",
    "note": "Updates for the Mac app (macOS only). Its LICENSE also carries the notices of the code it includes.",
-   "revision": "eef1a539a373c1f1a320624b1130fc5de7b2e100",
+   "revision": "ab7d71291238df6e0492143b120c9b696a35f603",
    "source": "https://github.com/sparkle-project/Sparkle",
    "texts": [
     {
@@ -444,7 +446,7 @@
      "title": "LICENSE"
     }
    ],
-   "version": "2.10.0"
+   "version": "2.10.1"
   },
   {
    "group": "Editor",
@@ -549,7 +551,7 @@
    "id": "swifttreesitter",
    "license": "BSD-3-Clause",
    "name": "SwiftTreeSitter",
-   "revision": "08ef81eb8620617b55b08868126707ad72bf754f",
+   "revision": "f97df585296977d8fcaf644cbde567151d1367b8",
    "source": "https://github.com/ChimeHQ/SwiftTreeSitter",
    "texts": [
     {
@@ -557,7 +559,7 @@
      "title": "LICENSE"
     }
    ],
-   "version": "0.25.0"
+   "version": "0.10.0"
   },
   {
    "group": "Syntax highlighting",
@@ -620,7 +622,7 @@
    "id": "tree-sitter-json",
    "license": "MIT",
    "name": "tree-sitter-json",
-   "revision": "001c28d7a29832b06b0e831ec77845553c89b56d",
+   "revision": "254c42a6476413b776221e03982ac8ae159eeb72",
    "source": "https://github.com/tree-sitter/tree-sitter-json",
    "texts": [
     {
@@ -662,29 +664,31 @@
    "id": "tree-sitter-markdown",
    "license": "MIT",
    "name": "tree-sitter-markdown",
-   "note": "Block and inline grammars. The block scanner carries a bounds fix (see THIRD-PARTY-NOTICES.md).",
-   "revision": "a0a00f817d02412bd92c54d316f164d827b57b5c",
+   "note": "Block and inline grammars.",
+   "revision": "41ff24a6c775492c543b09228aeb98d1cd2b3a0f",
    "source": "https://github.com/tree-sitter-grammars/tree-sitter-markdown",
    "texts": [
     {
      "body": "MIT License\n\nCopyright (c) 2021 Matthias Deiml\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
      "title": "LICENSE"
     }
-   ]
+   ],
+   "version": "0.5.4"
   },
   {
    "group": "Syntax highlighting",
    "id": "tree-sitter-markdown-inline",
    "license": "MIT",
    "name": "tree-sitter-markdown (inline)",
-   "revision": "a0a00f817d02412bd92c54d316f164d827b57b5c",
+   "revision": "41ff24a6c775492c543b09228aeb98d1cd2b3a0f",
    "source": "https://github.com/tree-sitter-grammars/tree-sitter-markdown",
    "texts": [
     {
      "body": "MIT License\n\nCopyright (c) 2021 Matthias Deiml\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
      "title": "LICENSE"
     }
-   ]
+   ],
+   "version": "0.5.4"
   },
   {
    "group": "Syntax highlighting",
@@ -705,14 +709,15 @@
    "id": "tree-sitter-php",
    "license": "MIT",
    "name": "tree-sitter-php",
-   "revision": "5b5627faaa290d89eb3d01b9bf47c3bb9e797dea",
+   "revision": "c1e13490bd656b8869cd47e6f74997ed46750a08",
    "source": "https://github.com/tree-sitter/tree-sitter-php",
    "texts": [
     {
      "body": "The MIT License (MIT)\n\nCopyright (c) 2017 Josh Vera, GitHub\nCopyright (c) 2019 Max Brunsfeld, Amaan Qureshi, Christian Frøystad, Caleb White\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
      "title": "LICENSE"
     }
-   ]
+   ],
+   "version": "0.25.2"
   },
   {
    "group": "Syntax highlighting",
@@ -747,21 +752,23 @@
    "id": "tree-sitter-sql",
    "license": "MIT",
    "name": "tree-sitter-sql",
-   "note": "The scanner carries a state fix (see THIRD-PARTY-NOTICES.md).",
-   "revision": "851e9cb257ba7c66cc8c14214a31c44d2f1e954e",
+   "note": "The scanner carries a leak fix (see THIRD-PARTY-NOTICES.md).",
+   "revision": "2d088525f3f986108d969dab526a0d7129281e24",
    "source": "https://github.com/DerekStride/tree-sitter-sql",
    "texts": [
     {
      "body": "MIT License\n\nCopyright (c) 2021 Derek Stride\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
      "title": "LICENSE"
     }
-   ]
+   ],
+   "version": "0.3.13"
   },
   {
    "group": "Syntax highlighting",
    "id": "tree-sitter-swift",
    "license": "MIT",
    "name": "tree-sitter-swift",
+   "note": "The parser is generated from that commit's grammar; the scanner carries three later upstream fixes (see THIRD-PARTY-NOTICES.md).",
    "revision": "00bbb0a2550f8bc0023a2a4992922d51ae045626",
    "source": "https://github.com/alex-pinkus/tree-sitter-swift",
    "texts": [

@@ -35,17 +35,20 @@ let package = Package(
         .library(name: "GlassWidgetData", targets: ["GlassWidgetData"]),
     ],
     dependencies: [
-        // The editor engine's own dependency, previously transitive through GlassEditorKit.
-        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter.git", from: "0.9.0"),
+        // The editor engine's own dependency, previously transitive through GlassEditorKit. Exact: the
+        // repository also carries a `0.25.0` tag (tree-sitter's version, 2025) that sorts above its real
+        // releases, so `from:` stayed on that tag after 0.10.0 (2026-03-18) shipped.
+        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter.git", exact: "0.10.0"),
         // Tree-sitter grammars. Every one is fixed to an exact upstream commit, so a grammar cannot
         // move under us; THIRD-PARTY-NOTICES.md lists them all. Seven are dependencies, because
         // their own manifests build them correctly (JSON, Bash, TOML, HTML, Go, C, and the
         // `tree-sitter` runtime through SwiftTreeSitter). The rest are vendored in `Packages/`,
         // each for a stated reason at its target below: upstream's manifest drops the external
-        // scanner (YAML, Python, JavaScript, Rust, PHP), upstream publishes no generated parser
-        // (Swift), a scanner carries a security fix (Markdown, SQL, YAML), or a header moved (XML).
+        // scanner (YAML, Python, JavaScript, Rust), upstream publishes no generated parser for the
+        // commit (Swift), a scanner carries a security fix (SQL, YAML, Swift), or a header moved
+        // (XML). Markdown and PHP no longer need vendoring; each says why at its target.
         .package(url: "https://github.com/tree-sitter/tree-sitter-json",
-                 revision: "001c28d7a29832b06b0e831ec77845553c89b56d"),
+                 revision: "254c42a6476413b776221e03982ac8ae159eeb72"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-bash",
                  revision: "a06c2e4415e9bc0346c6b86d401879ffb44058f7"),
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-toml",
@@ -87,7 +90,7 @@ let package = Package(
         .package(path: "Packages/RDPKit"),
         // D38: the Mac app is distributed outside the Mac App Store, and macOS has no updater for
         // that; Sparkle is linked on macOS only (the product condition on GlassShell below).
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
     ],
     targets: [
         // Credentials, trust storage and mobility. Absorbed from the standalone GlasSecretStore
@@ -136,13 +139,15 @@ let package = Package(
         // undefined at link time. Vendored at its recorded commit instead, with its MIT licence,
         // and in `Packages/` because it is not our code. Its `scanner.c` also carries a bounds fix
         // (pen finding H-2, guarded by `ScannerOverflowPenTests`); `parser.c` is upstream's.
-        // Vendored, not pinned, because upstream's block scanner has an unbounded `memcpy` in
-        // `serialize()`: with more than 254 open blocks it overruns the fixed 1024-byte
+        // Markdown was vendored, not pinned, because upstream's block scanner had an unbounded
+        // `memcpy` in `serialize()`: with more than 254 open blocks it overran the fixed 1024-byte
         // serialization buffer — an assert in debug, heap corruption in release, reachable purely
         // by opening a deeply-nested markdown file. GlassEditorKit found this (pen finding H-1)
         // and patched it; pinning upstream silently dropped the patch, and
-        // `ScannerOverflowPenTests` has been aborting ever since. `parser.c` is the pinned
-        // revision byte for byte; only `scanner.c` differs, and it says where and why.
+        // `ScannerOverflowPenTests` aborted until it was restored. Upstream fixed it in v0.5.4
+        // (`2990e5a`), so since 2026-12-09 every file here is v0.5.4's, byte for byte, and the
+        // patch is retired. Upstream's manifest compiles both scanners, so this could now be a
+        // pinned dependency.
         //
         // The inline grammar is vendored beside it from the same commit, unmodified.
         .target(
@@ -159,12 +164,14 @@ let package = Package(
             publicHeadersPath: "include",
             cSettings: [.headerSearchPath("src")]
         ),
-        // Vendored, not pinned, for the same reason as markdown: GlassEditorKit patched this
-        // scanner (pen finding M-5) and depending on the stock revision dropped the patch.
-        // Upstream's `serialize()` frees and nils `start_tag` — it consumes the state it was asked
-        // to snapshot — and `deserialize()` overwrites the pointer without freeing it or checking
-        // the allocation. Still present on upstream's HEAD, checked 2026-09-15, so a newer pin is
-        // not the fix. `parser.c` is the pinned revision byte for byte; only `scanner.c` differs.
+        // SQL is vendored, not pinned: GlassEditorKit patched this scanner (pen finding M-5), and
+        // upstream commits its generated parser only to its `gh-pages` branch. M-5 was three
+        // defects. Upstream fixed two in v0.3.12 (PR #361, merged 2026-09-19, four days after they
+        // were last found on its HEAD): `serialize()` freed and nilled `start_tag`,
+        // consuming the state it was asked to snapshot, and `deserialize()` overwrote the pointer
+        // without freeing it or checking the allocation. The third is still in v0.3.13: the
+        // `DOLLAR_QUOTED_STRING` branch leaks the tag it has just read when it matches the open
+        // one, and `scanner.c` frees it there. Everything else is the v0.3.13 build byte for byte.
         // Vendored for the same reason YAML is: upstream's manifest compiles `src/parser.c` and
         // **not** `src/scanner.c`, so linking it fails on the external scanner's symbols
         // (`tree_sitter_javascript_external_scanner_create`, …). JavaScript has an external scanner
@@ -175,9 +182,12 @@ let package = Package(
         // upstream's manifest does not compile. Python's scanner does the indentation stack, Rust's
         // does raw strings and nested block comments — neither grammar links without it. Go and C
         // have no external scanner and stay ordinary pinned dependencies.
-        // PHP keeps its scanner's shared header in `common/`, and `php/src/scanner.c` includes it
-        // as `../../common/scanner.h` — so the vendored copy preserves that shape rather than
-        // flattening it, which is the smaller lie.
+        // PHP was vendored with them, but its manifest does compile `php/src/scanner.c` (checked
+        // 2026-12-09 at v0.24.2 and v0.25.2), so that reason does not hold for it and it could be
+        // a pinned dependency; it is v0.25.2, upstream's files unmodified (the public header, which
+        // declares only `tree_sitter_php`, is ours). It keeps its scanner's shared header in
+        // `common/`, and `php/src/scanner.c` includes it as `../../common/scanner.h` — so the
+        // vendored copy preserves that shape rather than flattening it, which is the smaller lie.
         .target(
             name: "TreeSitterPHP",
             path: "Packages/TreeSitterPHP",
@@ -213,10 +223,13 @@ let package = Package(
             publicHeadersPath: "include",
             cSettings: [.headerSearchPath("src")]
         ),
-        // Swift's grammar ships no generated parser — upstream generates it at install time — so
-        // `parser.c` here is `tree-sitter generate` output from the pinned checkout, 20 MB of
-        // tables. That is the price of colouring the language this project is written in, and it
-        // is smaller than the SQL grammar already vendored beside it.
+        // Swift's grammar commits no generated parser on `main` — only release builds, at ABI 14, on
+        // its `with-generated-files` branch — so `parser.c` here is `tree-sitter generate` output
+        // (ABI 15) from the recorded commit, 20 MB of tables. That is the price of colouring the
+        // language this project is written in, and it is smaller than the SQL grammar already
+        // vendored beside it. `scanner.c` carries three later upstream fixes (0c5444e, 40735af,
+        // and 35245fb as finished upstream), each marked where it lands; `SwiftScannerFixTests`
+        // guards the first two.
         .target(
             name: "TreeSitterSwift",
             path: "Packages/TreeSitterSwift",

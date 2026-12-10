@@ -13,14 +13,17 @@ header, as Apache-2.0 §4(b) requires.
   [joannis/swift-nio-ssh](https://github.com/joannis/swift-nio-ssh). It adds, among other things,
   RSA keys, multiple MACs per transport, visionOS support and SSH certificate authentication.
   Citadel requires this fork rather than Apple's release.
-- **Baseline:** tag `0.3.7`, commit `6acaa1ae7afb7fe9d07d06cda159e7fecea32500` (2026-09-12) — the
-  version upstream Citadel resolves.
+- **Baseline:** tag `0.3.7`, commit `d88989f3d3bb1dfb2a38ce4af598afbf7fc3095c` (2026-09-12) — the
+  newest release in the range Citadel allows (`0.3.4 ..< 0.4.0`) when this copy was taken (2026-09-27). The fork's
+  `0.4.0` (2025-09-16) is outside that range. (`6acaa1ae7afb7fe9d07d06cda159e7fecea32500`, given here before
+  2026-12-09, is the annotated tag object, not the commit.) The fork's `0.3.8` (2026-12-05) adds only the
+  oversized-ECDSA-integer fix carried here as N8, and a changelog: nothing to take (checked 2026-12-09).
 
 To see exactly what differs from the baseline:
 
 ```sh
 git clone https://github.com/Wellz26/swift-nio-ssh.git /tmp/nio-ssh
-git -C /tmp/nio-ssh checkout 6acaa1ae7afb7fe9d07d06cda159e7fecea32500
+git -C /tmp/nio-ssh checkout d88989f3d3bb1dfb2a38ce4af598afbf7fc3095c
 diff -ru --exclude=.git /tmp/nio-ssh Packages/swift-nio-ssh
 ```
 
