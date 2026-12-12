@@ -8,6 +8,15 @@
 //  itself does it: a connection asks for host trust as usual, and on Vision Pro a session opens in a
 //  window of its own in the room, as it does from the library.
 //
+//  **Where they run** (2026-12-10 audit). These are compiled into the widget extension as well as
+//  the app, and since iOS 27 the system may run an intent shared through a package in either
+//  (`IntentExecutionTargets`). Each one that hands its work to `GlassWidgetRequests` or
+//  `GlassAppServices` — which only the app's process answers — says so: it runs in the app
+//  (`allowedExecutionTargets` `.main`), brought forward first (`supportedModes`
+//  `.foreground(.immediate)`, which replaced `openAppWhenRun`, deprecated in 26 and an error when an
+//  intent so marked runs in an extension). Run in the extension, a request would wait for a handler
+//  that never comes. What's Open answers from the snapshot and may run anywhere.
+//
 
 import AppIntents
 import Foundation
@@ -37,9 +46,11 @@ public enum GlassIntentError: Error, CustomLocalizedStringResourceConvertible {
 public struct GlassOpenTerminalIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open Terminal"
     public static let description = IntentDescription("Opens a terminal on a machine in your library.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
-    @Parameter(title: "Machine") public var machine: GlassMachineEntity
+    @Parameter(title: "Machine", requestValueDialog: "Which machine?") public var machine: GlassMachineEntity
 
     public static var parameterSummary: some ParameterSummary {
         Summary("Open a terminal on \(\.$machine)")
@@ -59,9 +70,11 @@ public struct GlassOpenTerminalIntent: AppIntent {
 public struct GlassOpenDesktopIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open Desktop"
     public static let description = IntentDescription("Opens a machine's remote desktop.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
-    @Parameter(title: "Machine") public var machine: GlassMachineEntity
+    @Parameter(title: "Machine", requestValueDialog: "Which machine?") public var machine: GlassMachineEntity
 
     public static var parameterSummary: some ParameterSummary {
         Summary("Open the desktop of \(\.$machine)")
@@ -81,9 +94,11 @@ public struct GlassOpenDesktopIntent: AppIntent {
 public struct GlassOpenServiceIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open Service"
     public static let description = IntentDescription("Opens a terminal, database or desktop from your library.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
-    @Parameter(title: "Service") public var service: GlassServiceEntity
+    @Parameter(title: "Service", requestValueDialog: "Which service?") public var service: GlassServiceEntity
 
     public static var parameterSummary: some ParameterSummary {
         Summary("Open \(\.$service)")
@@ -115,8 +130,10 @@ enum GlassIntentConnect {
 public struct GlassOpenMachineIntent: OpenIntent {
     public static let title: LocalizedStringResource = "Show Machine"
     public static let description = IntentDescription("Shows a machine and its services in your library.")
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
-    @Parameter(title: "Machine") public var target: GlassMachineEntity
+    @Parameter(title: "Machine", requestValueDialog: "Which machine?") public var target: GlassMachineEntity
 
     public init() {}
     public init(target: GlassMachineEntity) { self.target = target }
@@ -132,8 +149,10 @@ public struct GlassOpenMachineIntent: OpenIntent {
 public struct GlassOpenWorkgroupIntent: OpenIntent {
     public static let title: LocalizedStringResource = "Open Workgroup"
     public static let description = IntentDescription("Opens every terminal in a saved workgroup.")
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
-    @Parameter(title: "Workgroup") public var target: GlassWorkgroupEntity
+    @Parameter(title: "Workgroup", requestValueDialog: "Which workgroup?") public var target: GlassWorkgroupEntity
 
     public init() {}
     public init(target: GlassWorkgroupEntity) { self.target = target }
@@ -150,8 +169,10 @@ public struct GlassOpenWorkgroupIntent: OpenIntent {
 public struct GlassOpenSavedQueryIntent: OpenIntent {
     public static let title: LocalizedStringResource = "Open Saved Query"
     public static let description = IntentDescription("Opens a saved query in a new SQL tab on its database, connecting first if needed. It is not run.")
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
-    @Parameter(title: "Saved Query") public var target: GlassSavedQueryEntity
+    @Parameter(title: "Saved Query", requestValueDialog: "Which saved query?") public var target: GlassSavedQueryEntity
 
     public init() {}
     public init(target: GlassSavedQueryEntity) { self.target = target }
@@ -169,7 +190,9 @@ public struct GlassOpenSavedQueryIntent: OpenIntent {
 public struct GlassOpenInEditorIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open in Editor"
     public static let description = IntentDescription("Opens files in the Glass Power Tools editor. A folder opens as a project.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     @Parameter(title: "Files", supportedContentTypes: [.item, .folder]) public var files: [IntentFile]
 
@@ -193,7 +216,9 @@ public struct GlassOpenInEditorIntent: AppIntent {
 public struct GlassNewTerminalIntent: AppIntent {
     public static let title: LocalizedStringResource = "New Terminal Window"
     public static let description = IntentDescription("Opens a terminal window on this Mac, in a folder when you choose one.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     @Parameter(title: "Folder", supportedContentTypes: [.folder, .item]) public var folder: IntentFile?
 
@@ -218,7 +243,9 @@ public struct GlassMachineWidgetConfiguration: WidgetConfigurationIntent {
     public static let title: LocalizedStringResource = "Machine"
     public static let description = IntentDescription("Choose the machine this widget shows.")
 
-    @Parameter(title: "Machine") public var machine: GlassMachineEntity?
+    /// Chosen from every machine, whatever Show Machines in Search says: the person setting up the
+    /// widget is choosing on their own device, and no phrase is made from it.
+    @Parameter(title: "Machine", optionsProvider: GlassMachineOptions()) public var machine: GlassMachineEntity?
 
     public init() {}
     public init(machine: GlassMachineEntity?) { self.machine = machine }
@@ -256,10 +283,14 @@ public struct GlassSendFilesIntent: AppIntent {
     public static let title: LocalizedStringResource = "Send Files to a Machine"
     public static let description = IntentDescription(
         "Sends files to a folder on a machine in your library. Nothing there is replaced: a name already taken gets a number.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     @Parameter(title: "Files", supportedContentTypes: [.item]) public var files: [IntentFile]
-    @Parameter(title: "Machine") public var machine: GlassMachineEntity
+    /// Chosen in the Shortcuts app's editor, from every machine: no phrase is made from it.
+    @Parameter(title: "Machine", requestValueDialog: "Which machine?", optionsProvider: GlassMachineOptions())
+    public var machine: GlassMachineEntity
     @Parameter(title: "Folder", description: "A folder on the machine, from its home folder; empty for the home folder itself.")
     public var folder: String?
 
@@ -317,7 +348,8 @@ public struct GlassMachineControlConfiguration: ControlConfigurationIntent {
     public static let title: LocalizedStringResource = "Machine"
     public static let description = IntentDescription("Choose the machine this control opens a terminal on.")
 
-    @Parameter(title: "Machine") public var machine: GlassMachineEntity?
+    /// From every machine, as the Machine widget's setting is.
+    @Parameter(title: "Machine", optionsProvider: GlassMachineOptions()) public var machine: GlassMachineEntity?
 
     public init() {}
 }
@@ -327,7 +359,9 @@ public struct GlassMachineControlConfiguration: ControlConfigurationIntent {
 /// no branches. Not offered in Shortcuts, which has Open Terminal itself.
 public struct GlassOpenTerminalControlIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open Terminal"
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
     public static let isDiscoverable = false
 
     @Parameter(title: "Machine") public var machine: GlassMachineEntity?

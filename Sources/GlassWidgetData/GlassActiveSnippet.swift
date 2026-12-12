@@ -15,6 +15,12 @@ import SwiftUI
 public struct GlassWhatsOpenIntent: AppIntent {
     public static let title: LocalizedStringResource = "What's Open"
     public static let description = IntentDescription("Says what is open and running in Glass Power Tools, without opening it.")
+    /// Only on an unlocked device (2026-12-10 audit). It never opens the app, which would ask for
+    /// the device to be unlocked, and Apple's default runs an intent "including when the device is
+    /// locked": anyone holding the phone could ask what is running and see the machines' names. The
+    /// local device, not merely one of the person's: a request from a paired device does not
+    /// unlock this one's answer.
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     public init() {}
 

@@ -52,6 +52,12 @@ Last changed 6 December 2026. Every change to this page is recorded in the publi
 - **Git remotes, from the Mac's editor.** Pull, Push, Fetch and Clone in the editor run the Mac's own
   git for a folder on the Mac, and it reaches the repository's remote with your git settings and keys.
   For a folder on a server, the server's git does that, not your device.
+- **Names for Siri and Spotlight, only if you turn them on.** With **Settings** ▸ **Privacy** ▸
+  **Show Machines in Search** on, your machines' and Workgroups' names go into Spotlight's index on
+  your device, and the names of your machines, services, Workgroups and saved queries into Siri's
+  phrases. Apple says it may extract anonymized data from apps' Siri phrases, these names among them,
+  to train the models that improve them. Never an address, a user name or a credential. Off, which is
+  the default, none are given.
 - **Nothing from the on-device assistant.** The database assistant runs on your device through Apple
   Intelligence. What it is given is not sent to a server.
 - **Update checks on the Mac.** The Mac app checks glasspowertools.com for updates and downloads them

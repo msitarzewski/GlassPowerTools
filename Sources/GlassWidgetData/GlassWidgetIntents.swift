@@ -93,7 +93,9 @@ public final class GlassWidgetRequests {
 public struct GlassConnectServiceIntent: AppIntent {
     public static let title: LocalizedStringResource = "Connect to a Service"
     public static let description = IntentDescription("Opens one of a machine's services in Glass Power Tools.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
     /// From a widget only: Shortcuts has no way to choose a machine or service yet.
     public static let isDiscoverable = false
 
@@ -120,7 +122,9 @@ public struct GlassConnectServiceIntent: AppIntent {
 public struct GlassShowMachineIntent: AppIntent {
     public static let title: LocalizedStringResource = "Show a Machine"
     public static let description = IntentDescription("Shows a machine in the Glass Power Tools library.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
     public static let isDiscoverable = false
 
     @Parameter(title: "Machine") public var machine: String
@@ -142,7 +146,9 @@ public struct GlassShowMachineIntent: AppIntent {
 public struct GlassShowActiveIntent: AppIntent {
     public static let title: LocalizedStringResource = "Show Active Connections"
     public static let description = IntentDescription("Shows what is open and running in Glass Power Tools.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     public init() {}
 
@@ -157,7 +163,9 @@ public struct GlassShowActiveIntent: AppIntent {
 public struct GlassShowAllWindowsIntent: AppIntent {
     public static let title: LocalizedStringResource = "Show All Windows"
     public static let description = IntentDescription("Shows everything open in Glass Power Tools, as pictures.")
-    public static let openAppWhenRun = true
+    public static let supportedModes: IntentModes = .foreground(.immediate)
+    @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+    public static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     public init() {}
 

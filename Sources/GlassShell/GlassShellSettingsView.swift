@@ -507,12 +507,13 @@ public struct GlassShellSettingsView: View {
             } footer: {
                 Text("Your terminal windows and their tabs are listed in Active on your other devices, and theirs here.")
             }
-            // D72: the system's search knows your machines only if you say so.
+            // D72: the system's search knows your machines only if you say so — and, since the
+            // 2026-12-10 audit, so do Siri's phrases, whose values Apple may use to train its models.
             Section {
                 Toggle("Show Machines in Search", isOn: $showsMachinesInSearch)
                     .accessibilityIdentifier("settings-search-machines")
             } footer: {
-                Text("Your machines' and workgroups' names in Spotlight and Siri on this device, to open them from there. Names only; addresses and credentials are never indexed.")
+                Text("Spotlight and Siri on this device learn the names of your machines, workgroups and saved queries, to open them by name. Names only, never an address or a credential. Apple may use Siri's phrases, anonymized, to improve them. When this is off, Siri asks which one you mean.")
             }
         }
     }

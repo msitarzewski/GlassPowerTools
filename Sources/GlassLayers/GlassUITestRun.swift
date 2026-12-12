@@ -34,6 +34,19 @@ public enum GlassUITestRun {
         #endif
     }
 
+    /// A UI test of the way Siri, Shortcuts and Spotlight reach the app (`--ui-testing-intents`,
+    /// alongside `--ui-testing`; Debug, and only in a simulator): the app carries out intents and
+    /// writes the widgets' snapshot and the search index, which every other UI-test run leaves alone
+    /// so as not to change what the person's widgets show (2026-10-12). A simulator's App Group and
+    /// index are the simulator's own, never the person's, so a run there cannot (2026-12-10 audit).
+    public nonisolated static var drivesIntents: Bool {
+        #if (DEBUG || GLASS_STRESS_HARNESS) && targetEnvironment(simulator)
+        identifier != nil && ProcessInfo.processInfo.arguments.contains("--ui-testing-intents")
+        #else
+        false
+        #endif
+    }
+
     /// Where settings go: the run's own suite while a UI test drives the app, the person's own
     /// store (`UserDefaults.standard`) otherwise. In a Release build it is always the latter.
     public nonisolated static var settingsDefaults: UserDefaults { defaults ?? .standard }

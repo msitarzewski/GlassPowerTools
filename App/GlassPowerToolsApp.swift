@@ -691,9 +691,10 @@ struct GlassPowerToolsApp: App {
         model.registerPalettePlaces(projects: { editorRuntime.projects.projects.map(\.id) },
                                     savedQueries: savedQueries)
         #endif
-        if GlassUITestRun.defaults == nil {
+        if GlassUITestRun.defaults == nil || GlassUITestRun.drivesIntents {
             // And every other intent's request — Shortcuts, Siri, Spotlight (D72) — carried out
-            // with the capabilities that do each.
+            // with the capabilities that do each. In a UI-test run only when it tests them, in a
+            // simulator (`drivesIntents`).
             GlassWidgetBridge.start(model: model, actions: GlassWidgetBridge.Actions(
                 openWorkgroup: { terminal.requestOpenWorkgroup($0) },
                 newLocalTerminal: { folder, openWindow in

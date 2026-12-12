@@ -11,7 +11,7 @@ struct GlassAppIntentsTests {
     private let alpha = UUID(), bravo = UUID(), alphaTerminal = UUID(), alphaOrders = UUID(), bravoDesktop = UUID()
     private let deploy = UUID(), lateOrders = UUID(), signups = UUID()
 
-    private var library: GlassWidgetSnapshot {
+    private func library(namesInSearch: Bool) -> GlassWidgetSnapshot {
         GlassWidgetSnapshot(
             machines: [
                 .init(id: alpha, name: "alpha", services: [
@@ -23,12 +23,14 @@ struct GlassAppIntentsTests {
             ],
             workgroups: [.init(id: deploy, name: "Deploy", terminals: 3)],
             savedQueries: [.init(id: signups, name: "Signups this week", database: "Orders"),
-                           .init(id: lateOrders, name: "Late orders", database: "Orders")])
+                           .init(id: lateOrders, name: "Late orders", database: "Orders")],
+            showsNamesInSearch: namesInSearch)
     }
 
-    /// Runs `body` with the library above, catching what the intents ask for.
-    private func withLibrary(_ body: () async throws -> Void) async rethrows -> [GlassWidgetRequest] {
-        let snapshot = library
+    /// Runs `body` with the library above — Show Machines in Search on unless said — catching what
+    /// the intents ask for.
+    private func withLibrary(namesInSearch: Bool = true, _ body: () async throws -> Void) async rethrows -> [GlassWidgetRequest] {
+        let snapshot = library(namesInSearch: namesInSearch)
         let saved = GlassEntitySource.snapshot
         GlassEntitySource.snapshot = { snapshot }
         defer { GlassEntitySource.snapshot = saved }
@@ -51,6 +53,38 @@ struct GlassAppIntentsTests {
             #expect(none.isEmpty)
             #expect(suggested.map(\.name) == ["bravo web", "alpha"], "the favourite first, though alpha sorts before it")
         }
+    }
+
+    /// Siri's phrases are made from the queries' suggestions, and Apple may use their values to
+    /// train its models (2026-12-10 audit): with Show Machines in Search off, nothing is offered
+    /// ahead of time, but a name said or typed is still found, and a widget's settings still list
+    /// every machine.
+    @Test("with Show Machines in Search off, no names are suggested, but every name is still found")
+    func namesFollowTheSetting() async throws {
+        _ = try await withLibrary(namesInSearch: false) {
+            let suggested = try await (GlassMachineQuery().suggestedEntities().count,
+                                       GlassServiceQuery().suggestedEntities().count,
+                                       GlassWorkgroupQuery().suggestedEntities().count,
+                                       GlassSavedQueryQuery().suggestedEntities().count)
+            #expect(suggested == (0, 0, 0, 0), "no machine, service, workgroup or query offered")
+
+            let machine = try await GlassMachineQuery().entities(matching: "bravo")
+            let byID = try await GlassMachineQuery().entities(for: [alpha])
+            let service = try await GlassServiceQuery().entities(matching: "orders")
+            let workgroup = try await GlassWorkgroupQuery().entities(matching: "deploy")
+            let query = try await GlassSavedQueryQuery().entities(matching: "late")
+            #expect(machine.map(\.id) == [bravo] && byID.map(\.name) == ["alpha"])
+            #expect(service.map(\.id) == [alphaOrders])
+            #expect(workgroup.map(\.id) == [deploy] && query.map(\.id) == [lateOrders])
+
+            let options = try await GlassMachineOptions().results()
+            #expect(options.map(\.name) == ["bravo web", "alpha"], "a widget's or a control's settings list every machine")
+        }
+        let before = #"{"schema":1,"writtenAt":"2026-10-12T10:00:00Z","machines":[],"active":[],"workgroups":[],"savedQueries":[]}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        #expect(try decoder.decode(GlassWidgetSnapshot.self, from: Data(before.utf8)).showsNamesInSearch == false,
+                "a snapshot written before the setting was carried reads as off")
     }
 
     @Test("a service is found by its own name, its machine's or its kind")
@@ -108,7 +142,7 @@ struct GlassAppIntentsTests {
 
     @Test("Open Terminal and Open Desktop open the machine's service of that kind, or say it has none")
     func openByKind() async throws {
-        let machines = try await GlassMachineQuery.entities(in: library)
+        let machines = try await GlassMachineQuery.entities(in: library(namesInSearch: true))
         let asked = try await withLibrary {
             _ = try await GlassOpenTerminalIntent(machine: machines[alpha]!).perform()
             _ = try await GlassOpenDesktopIntent(machine: machines[bravo]!).perform()
@@ -121,7 +155,7 @@ struct GlassAppIntentsTests {
 
     @Test("a service, a machine, a workgroup and files each ask for what they name")
     func eachAsks() async throws {
-        let machines = try await GlassMachineQuery.entities(in: library)
+        let machines = try await GlassMachineQuery.entities(in: library(namesInSearch: true))
         let file = URL(fileURLWithPath: "/tmp/notes.md")
         let asked = try await withLibrary {
             let orders = try #require(try await GlassServiceQuery().entities(for: [alphaOrders]).first)
@@ -138,7 +172,7 @@ struct GlassAppIntentsTests {
 
     @Test("the Open Terminal control opens its machine's terminal, or the library when none is chosen")
     func control() async throws {
-        let machines = try await GlassMachineQuery.entities(in: library)
+        let machines = try await GlassMachineQuery.entities(in: library(namesInSearch: true))
         let asked = try await withLibrary {
             _ = try await GlassOpenTerminalControlIntent(machine: machines[alpha]!).perform()
             _ = try await GlassOpenTerminalControlIntent(machine: nil).perform()

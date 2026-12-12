@@ -34,18 +34,27 @@ public struct GlassWidgetSnapshot: Codable, Sendable, Equatable {
     /// The database's saved queries, by name and database (D72's B-F48 tail): what Shortcuts and Siri
     /// can open. Never their SQL. Absent from snapshots written before, which read as none.
     public var savedQueries: [SavedQuery]
+    /// Settings ▸ Privacy ▸ Show Machines in Search, as the app last wrote it. Off, the names above
+    /// are not offered to the system ahead of time — not to Spotlight's index, and not to Siri's
+    /// phrases, which Apple says it may use, anonymized, to train its models (2026-12-10 audit) — and
+    /// only found when someone names one. Carried here because the queries that offer them run in
+    /// the widget extension as well as the app. Absent from snapshots written before: off.
+    public var showsNamesInSearch: Bool
 
     public init(writtenAt: Date = Date(), machines: [Machine] = [], active: [ActiveMachine] = [],
-                workgroups: [Workgroup] = [], savedQueries: [SavedQuery] = []) {
+                workgroups: [Workgroup] = [], savedQueries: [SavedQuery] = [], showsNamesInSearch: Bool = false) {
         self.schema = Self.currentSchema
         self.writtenAt = writtenAt
         self.machines = machines
         self.active = active
         self.workgroups = workgroups
         self.savedQueries = savedQueries
+        self.showsNamesInSearch = showsNamesInSearch
     }
 
-    private enum CodingKeys: String, CodingKey { case schema, writtenAt, machines, active, workgroups, savedQueries }
+    private enum CodingKeys: String, CodingKey {
+        case schema, writtenAt, machines, active, workgroups, savedQueries, showsNamesInSearch
+    }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -55,6 +64,7 @@ public struct GlassWidgetSnapshot: Codable, Sendable, Equatable {
         active = try container.decode([ActiveMachine].self, forKey: .active)
         workgroups = try container.decodeIfPresent([Workgroup].self, forKey: .workgroups) ?? []
         savedQueries = try container.decodeIfPresent([SavedQuery].self, forKey: .savedQueries) ?? []
+        showsNamesInSearch = try container.decodeIfPresent(Bool.self, forKey: .showsNamesInSearch) ?? false
     }
 
     /// A saved query: opened in a new SQL tab on its database, not run.
@@ -181,7 +191,8 @@ public struct GlassWidgetSnapshot: Codable, Sendable, Equatable {
     /// The same snapshot apart from when it was written: a write that changes nothing else need
     /// not wake every widget.
     public func sameContent(as other: GlassWidgetSnapshot) -> Bool {
-        machines == other.machines && active == other.active && workgroups == other.workgroups && schema == other.schema
+        machines == other.machines && active == other.active && workgroups == other.workgroups
+            && savedQueries == other.savedQueries && showsNamesInSearch == other.showsNamesInSearch && schema == other.schema
     }
 }
 

@@ -9,6 +9,11 @@
 //  (`GlassWidgetBridge.write`). Defined in the app, as App Shortcuts must be; the intents
 //  themselves are the package's (`GlassWidgetData`).
 //
+//  Names only with Settings ▸ Privacy ▸ Show Machines in Search on (2026-12-10 audit): Apple may
+//  extract phrases' values, anonymized, to train its models, so with it off the queries offer none
+//  (`GlassEntitySource.offersNames`). Each shortcut that takes a name also has a phrase without
+//  one, after which Siri asks which ("Which machine?") and finds the name said.
+//
 
 import AppIntents
 import GlassWidgetData
@@ -21,6 +26,7 @@ struct GlassPowerToolsShortcuts: AppShortcutsProvider {
                 "Open a terminal on \(\.$machine) in \(.applicationName)",
                 "Open a \(.applicationName) terminal on \(\.$machine)",
                 "Connect to \(\.$machine) in \(.applicationName)",
+                "Open a terminal in \(.applicationName)",
             ],
             shortTitle: "Open Terminal",
             systemImageName: "apple.terminal")
@@ -28,6 +34,7 @@ struct GlassPowerToolsShortcuts: AppShortcutsProvider {
             intent: GlassOpenServiceIntent(),
             phrases: [
                 "Open \(\.$service) in \(.applicationName)",
+                "Open a service in \(.applicationName)",
             ],
             shortTitle: "Open Service",
             systemImageName: "cylinder.split.1x2")
@@ -36,6 +43,7 @@ struct GlassPowerToolsShortcuts: AppShortcutsProvider {
             phrases: [
                 "Open the desktop of \(\.$machine) in \(.applicationName)",
                 "Show the desktop of \(\.$machine) in \(.applicationName)",
+                "Open a desktop in \(.applicationName)",
             ],
             shortTitle: "Open Desktop",
             systemImageName: "display")
@@ -44,6 +52,7 @@ struct GlassPowerToolsShortcuts: AppShortcutsProvider {
             phrases: [
                 "Open the \(\.$target) workgroup in \(.applicationName)",
                 "Open workgroup \(\.$target) in \(.applicationName)",
+                "Open a workgroup in \(.applicationName)",
             ],
             shortTitle: "Open Workgroup",
             systemImageName: "rectangle.3.group")
@@ -53,6 +62,7 @@ struct GlassPowerToolsShortcuts: AppShortcutsProvider {
             phrases: [
                 "Open the \(\.$target) query in \(.applicationName)",
                 "Open saved query \(\.$target) in \(.applicationName)",
+                "Open a saved query in \(.applicationName)",
             ],
             shortTitle: "Open Saved Query",
             systemImageName: "doc.text.magnifyingglass")
@@ -60,6 +70,7 @@ struct GlassPowerToolsShortcuts: AppShortcutsProvider {
             intent: GlassOpenMachineIntent(),
             phrases: [
                 "Show \(\.$target) in \(.applicationName)",
+                "Show a machine in \(.applicationName)",
             ],
             shortTitle: "Show Machine",
             systemImageName: "server.rack")

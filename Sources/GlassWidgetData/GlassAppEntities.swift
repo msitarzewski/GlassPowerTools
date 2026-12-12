@@ -22,6 +22,15 @@ enum GlassEntitySource {
         snapshot()?.machines(limit: .max) ?? []
     }
 
+    /// Whether the queries offer the library's names before anyone names one: Settings ▸ Privacy ▸
+    /// Show Machines in Search. A query's suggestions are what Siri's phrases are made from
+    /// (`updateAppShortcutParameters()`), and Apple says it may extract those phrases' values,
+    /// anonymized, to train its models, so with the setting off — the default — there are none.
+    /// Siri then asks which one, and a name said or typed is still found (`entities(matching:)`).
+    static var offersNames: Bool {
+        snapshot()?.showsNamesInSearch == true
+    }
+
     /// Names that contain every word typed, as the library's search matches them.
     static func matches(_ name: String, _ query: String) -> Bool {
         let words = query.split(whereSeparator: \.isWhitespace)
@@ -76,8 +85,19 @@ public struct GlassMachineQuery: EntityStringQuery {
         GlassEntitySource.machines.filter { GlassEntitySource.matches($0.name, string) }.map(GlassMachineEntity.init)
     }
 
-    /// Favourites first, then by last use — the widget's order.
+    /// Favourites first, then by last use — the widget's order. None unless the setting offers names.
     public func suggestedEntities() async throws -> [GlassMachineEntity] {
+        guard GlassEntitySource.offersNames else { return [] }
+        return GlassEntitySource.machines.map(GlassMachineEntity.init)
+    }
+}
+
+/// Every machine, whatever the setting: the list a widget's or a control's settings choose from,
+/// on this device, by the person setting it up. Never a parameter Siri's phrases are made from.
+public struct GlassMachineOptions: DynamicOptionsProvider {
+    public init() {}
+
+    public func results() async throws -> [GlassMachineEntity] {
         GlassEntitySource.machines.map(GlassMachineEntity.init)
     }
 }
@@ -136,7 +156,8 @@ public struct GlassServiceQuery: EntityStringQuery {
     }
 
     public func suggestedEntities() async throws -> [GlassServiceEntity] {
-        GlassServiceEntity.all()
+        guard GlassEntitySource.offersNames else { return [] }
+        return GlassServiceEntity.all()
     }
 }
 
@@ -187,7 +208,8 @@ public struct GlassWorkgroupQuery: EntityStringQuery {
     }
 
     public func suggestedEntities() async throws -> [GlassWorkgroupEntity] {
-        workgroups.map(GlassWorkgroupEntity.init)
+        guard GlassEntitySource.offersNames else { return [] }
+        return workgroups.map(GlassWorkgroupEntity.init)
     }
 }
 
@@ -237,6 +259,7 @@ public struct GlassSavedQueryQuery: EntityStringQuery {
     }
 
     public func suggestedEntities() async throws -> [GlassSavedQueryEntity] {
-        queries.map(GlassSavedQueryEntity.init)
+        guard GlassEntitySource.offersNames else { return [] }
+        return queries.map(GlassSavedQueryEntity.init)
     }
 }

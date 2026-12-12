@@ -61,6 +61,7 @@ enum GlassWidgetBridge {
 
     private static var started = false
     private static var actions: Actions?
+    private static weak var model: GlassShellModel?
 
     /// Carries out every intent's request from now on — a widget's tap, Shortcuts, Siri, Spotlight;
     /// any that launched the app first included — and keeps the snapshot current for as long as the
@@ -69,6 +70,7 @@ enum GlassWidgetBridge {
         guard !started else { return }
         started = true
         self.actions = actions
+        self.model = model
         GlassWidgetRequests.shared.handle { carryOut($0, model: model) }
         // Answered in place, for Shortcuts to say: a connection that may need its host trusted,
         // which the Connections window asks about.
@@ -78,10 +80,11 @@ enum GlassWidgetBridge {
         }
         Task { await keepSnapshotCurrent(model: model) }
         takeExternalRequests()
-        // The search index follows the setting, both ways, as soon as it changes.
+        Task { await GlassSpotlight.retireDefaultIndex() }
+        // The search index and Siri's names follow the setting, both ways, as soon as it changes.
         updateSearch(force: false)
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { updateSearch(force: false) }
+            MainActor.assumeIsolated { searchSettingMayHaveChanged() }
         }
         // What the Finder's toolbar button or a Quick Action left in the App Group, whenever the
         // app comes forward — which is how they bring it forward.
@@ -100,8 +103,22 @@ enum GlassWidgetBridge {
     /// when the library changes, and again — or cleared — when the setting does.
     private static var searchShown: Bool?
 
+    /// Settings ▸ Privacy ▸ Show Machines in Search.
+    private static var searchSetting: Bool {
+        GlassUITestRun.settingsDefaults.bool(forKey: GlassSpotlight.settingKey)
+    }
+
+    /// Any setting changed; when it was this one, the snapshot says so at once — the entity queries,
+    /// in the app or the widget extension, read it there before offering Siri a name — and the
+    /// write tells Siri to ask again (`write`), which updates the index too.
+    private static func searchSettingMayHaveChanged() {
+        guard searchSetting != searchShown else { return }
+        if let model { write(snapshot(model: model)) }
+        updateSearch(force: false)
+    }
+
     private static func updateSearch(_ snapshot: GlassWidgetSnapshot? = GlassWidgetStore.read(), force: Bool = true) {
-        let enabled = GlassUITestRun.settingsDefaults.bool(forKey: GlassSpotlight.settingKey)
+        let enabled = searchSetting
         guard force || enabled != searchShown else { return }
         searchShown = enabled
         Task { await GlassSpotlight.update(snapshot, enabled: enabled) }
@@ -247,6 +264,7 @@ enum GlassWidgetBridge {
         var snapshot = model.widgetSnapshot()
         snapshot.workgroups = actions?.workgroups() ?? []
         snapshot.savedQueries = actions?.savedQueries() ?? []
+        snapshot.showsNamesInSearch = searchSetting
         return snapshot
     }
 

@@ -174,6 +174,7 @@ source applications are obsolete and no longer compile.
 | [The tmux check stops waiting](tasks/2026-12/2026-12-09_tmux-check-off-the-wait.md) | The hang he kept seeing: a pane's view asked tmux on the main thread with no limit; now the socket answers, as tmux's client decides it; the VM reproduction before and after, the bites, the follow-ups |
 | [Dependencies and macOS 27.3's privacy settings](tasks/2026-12/2026-12-09_dependencies-and-27.3-permissions.md) | Every pin and vendored grammar against upstream, SwiftTerm's four advisories (S7) and a clean start for basic shells (S8), what 27.3 changed and what was verified on a 27.3 guest, the help page, the reviews by Codex and Antigravity |
 | [Shipping 0.4.700](tasks/2026-12/2026-12-10_ship-0.4.700.md) | The Mac's nineteenth release and TestFlight 700: the release texts, the builds, the checks on every artifact |
+| [Siri and automation on iOS](tasks/2026-12/2026-12-10_siri-automation-audit-ios.md) | Everything the app offers Siri, Shortcuts, Spotlight, widgets, Controls and Handoff, against Apple's iOS 26–27.3 documentation: 13 findings; fixes 1–4 made (What's Open needs unlocking, names follow Show Machines in Search, a named Spotlight index, execution targets), the App Intents Testing tests, Spotlight's late answers after a boot, and ten proposals for the 27 releases |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

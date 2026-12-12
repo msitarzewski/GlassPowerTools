@@ -31,15 +31,47 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-10 — RESUME HERE: shipping 0.4.700 (his "release it"), then an audit of Siri and automation on iOS
+## 2026-12-11 — RESUME HERE: Siri fixes 1–4 built, tested, committed and pushed (his "yes commit and push")
 
-- **Task:** `tasks/2026-12/2026-12-10_ship-0.4.700.md`. **Authorized by him** ("release it", after being told the
+- **Task:** `tasks/2026-12/2026-12-10_siri-automation-audit-ios.md`.
+- **His word, 2026-12-10:** "yes do 1-4". He also asked for ideas for the 27 releases; ten proposals are in the note,
+  and none is approved. On 2026-12-11: "Continue the other Siri work".
+- **Done:**
+  - What's Open requires unlocking.
+  - Names follow Show Machines in Search.
+  - A named Spotlight index that is cleared in one call, where the newest update wins.
+  - `supportedModes` and `allowedExecutionTargets`.
+  - Help, privacy and the settings footer updated.
+- **Tests:**
+  - 26 unit tests pass and bite.
+  - Two App Intents Testing tests pass on the iOS 27.2 simulator, warm and from a cold boot, and bite.
+  - The build's metadata confirmed: auth 2, allowedTargets.
+  - macOS and visionOS Debug builds succeed, with the same metadata.
+- **Not on any device:** he declined. The headset already had 0.4.700 (700); he had thought it was a build behind.
+- **Also 2026-12-10/11:** 153 copies of the app were registered with Launch Services, giving 30 Open With rows. They
+  are now unregistered, and at his word 102 throwaway copies (19.3 GB) were deleted from `<work>`. Mac builds are
+  unregistered after building.
+- **Next:**
+  - The ideas from the note, when he picks one.
+  - A build with these fixes, to TestFlight or a device, only at his word.
+
+## 2026-12-10 — earlier: shipping 0.4.700 (his "release it"), then the audit
+
+- **Task:** `tasks/2026-12/2026-12-10_ship-0.4.700.md`. **Released and checked twice:** the GitHub release, the feed
+  and the site (an independent agent agreed on every claim). TestFlight 700 is waiting for Apple's beta review. **Authorized by him** ("release it", after being told the
   Mac download, feed and TestFlight were 0.4.698): commit and push main; the Mac release (notarized, GitHub v0.4.700,
   the feed); TestFlight 700 (What to Test, Testers, beta review); staging the site. The server's provision step is his.
-- **Done:** RELEASE-NOTES at 0.4.700 (entries for 0.4.699 and 0.4.700); site pages and README at 0.4.700; texts in
-  `<work>/release-700`. **Next:** commit and push, the Mac release, TestFlight, the feed, the install on his Mac, the
-  site, the live checks.
-- **Then, his next ask:** "audit our Siri and automation footprint on iOS".
+- **Done:**
+  - `995b3ec7` (notes, pages) pushed.
+  - GitHub v0.4.700 Latest (notarized, downloaded back identical).
+  - The feed entry `f7a3a455` (its signature verified, a changed byte fails).
+  - Installed on his Mac 16:17 (the release binary, no crash reports, the terminal host kept).
+  - TestFlight 700 iOS and visionOS: What to Test, in Testers, WAITING_FOR_REVIEW.
+  - Site built at `f7a3a455` and staged, 115 of 115.
+- **Waiting:** his provision step, then the live checks and an independent check. Uncommitted: the ship note's
+  progress, this file, the index, toc and the audit note.
+- **Audit done, his next ask** ("audit our Siri and automation footprint on iOS"):
+  `tasks/2026-12/2026-12-10_siri-automation-audit-ios.md`, 13 findings, no code changed; waiting for his choices.
 
 ## 2026-12-09 — earlier: dependencies brought current, and macOS 27.3's privacy settings (committed and pushed 2026-12-10)
 

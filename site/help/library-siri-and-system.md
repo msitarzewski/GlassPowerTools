@@ -8,6 +8,8 @@ Each of them opens what you ask for the way the library's **Connect** does: sign
 
 These phrases work with Siri, in Spotlight, in the Shortcuts app and with the iPhone's Action button, on every device. Name the machine, service, Workgroup or query as the library names it; the example machine here is alpha.
 
+Siri knows those names ahead of time only while **Settings** ▸ **Privacy** ▸ **Show Machines in Search** is on (see [below](#find-your-machines-in-spotlight)). While it is off, which is the default, say the phrase without a name, such as "Open a terminal in Glass Power Tools", "Open a desktop in Glass Power Tools" or "Show a machine in Glass Power Tools", and Siri asks which one; answer with its name.
+
 | Say | What happens |
 |---|---|
 | "Open a terminal on alpha in Glass Power Tools", or "Connect to alpha in Glass Power Tools" | Connects to alpha's Terminal service. |
@@ -18,7 +20,7 @@ These phrases work with Siri, in Spotlight, in the Shortcuts app and with the iP
 | "Show alpha in Glass Power Tools" | Opens the library with alpha selected. |
 | "Show all windows in Glass Power Tools" | Opens **Show All Windows**; see [See everything open with Show All Windows](library-connect.md#see-everything-open-with-show-all-windows). |
 | "Show my active connections in Glass Power Tools" | Opens **Active**. |
-| "What's open in Glass Power Tools", or "What's running in Glass Power Tools" | Answers without opening the app, for example "1 open and 4 running on 2 machines.", with a card of the machines that have something open or running. The button beside one opens the library with it selected. |
+| "What's open in Glass Power Tools", or "What's running in Glass Power Tools" | Answers without opening the app, for example "1 open and 4 running on 2 machines.", with a card of the machines that have something open or running. The button beside one opens the library with it selected. On a locked device, you unlock it first. |
 | "New Glass Power Tools terminal" (**on Mac**) | Opens a terminal window on this Mac. |
 
 Each of these is also an action in the Shortcuts app, to use in shortcuts of your own: **Open Terminal**, **Open Desktop**, **Open Service**, **Open Workgroup**, **Open Saved Query**, **Show Machine**, **Show All Windows**, **Show Active Connections** and **What's Open**. The Shortcuts app also has these:
@@ -37,7 +39,9 @@ The device's own host (**This Mac** and the others) isn't offered to Siri, Short
 
 ## Find your machines in Spotlight
 
-Turn on **Settings** ▸ **Privacy** ▸ **Show Machines in Search** to find your machines and Workgroups by name in Spotlight and Siri on this device, and open them from there. It is off by default, because it puts your machines' names in the system's index on this device. Only names and the kinds of service are indexed, never an address, a user name or a credential. Turning it off takes them all out again.
+Turn on **Settings** ▸ **Privacy** ▸ **Show Machines in Search** to find your machines and Workgroups by name in Spotlight on this device, and for Siri to know the names of your machines, services, Workgroups and saved queries, and open them from there. It is off by default, because it puts those names in the system's index on this device and in Siri's phrases, and Apple says it may use what Siri's phrases contain, anonymized, to improve them. Only names and the kinds of service are given, never an address, a user name or a credential. Turning it off takes them all out again.
+
+While it is off, Siri asks which machine you mean (see [above](#siri-and-the-shortcuts-app)), and in the Shortcuts app, choosing a machine, service, Workgroup or query for an action starts with a search: type its name. Choosing the machine for a widget or a control lists them all, whatever the setting.
 
 ## Controls
 
