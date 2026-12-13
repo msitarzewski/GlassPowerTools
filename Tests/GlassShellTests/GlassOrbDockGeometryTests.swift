@@ -89,7 +89,7 @@ struct GlassOrbDockGeometryTests {
     @Test("a row's longest and a column's are kept apart")
     func longestKeptApart() {
         let name = "GlassOrbDockLongest-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
+        let defaults = UserDefaults.forTest(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(GlassOrbDockLongest.kept(.horizontal, in: defaults) == nil, "the dock's own until set")
         GlassOrbDockLongest.keep(1136, .horizontal, in: defaults)
@@ -145,7 +145,7 @@ struct GlassOrbDockGeometryTests {
     @Test("the dock is a row until a column is chosen")
     func orientationSetting() {
         let name = "GlassOrbDockOrientation.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
+        let defaults = UserDefaults.forTest(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(GlassOrbDockOrientation.current(in: defaults) == .horizontal)
         defaults.set("vertical", forKey: GlassOrbDockOrientation.key)

@@ -17,7 +17,7 @@ import Testing
 struct SFTPBrowserWindowSizeTests {
     private func freshDefaults() -> UserDefaults {
         let name = "SFTPBrowserWindowSizeTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
+        let defaults = UserDefaults.forTest(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
         return defaults
     }

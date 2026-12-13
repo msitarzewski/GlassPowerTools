@@ -5,10 +5,10 @@ import Foundation
 @Suite("The provisional tab: one click shows, commitment keeps")
 @MainActor
 struct GlassEditorPreviewTabTests {
+    private let temporary = TestScratch("editor-preview-tab")
+
     private func folder(_ names: [String]) throws -> URL {
-        let url = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("glass-preview-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let url = try temporary.folder()
         for name in names {
             try Data("\(name)\n".utf8).write(to: url.appendingPathComponent(name))
         }

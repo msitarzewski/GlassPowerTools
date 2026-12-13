@@ -301,10 +301,10 @@ struct HostCatalogTests {
 /// a five-day-old tombstone for that id refused it.
 @Suite("Merging a tombstone against a live record")
 struct HostCatalogTombstoneMergeTests {
+    private let temporary = TestScratch("tombstone")
+
     private func store() throws -> HostCatalogStore {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tombstone-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        return HostCatalogStore(fileURL: root.appendingPathComponent("hosts.json"))
+        HostCatalogStore(fileURL: try temporary.folder().appendingPathComponent("hosts.json"))
     }
 
     private func alpha(deletedAt: Date?, updatedAt: Date, id: HostID = HostID()) throws -> HostProfile {

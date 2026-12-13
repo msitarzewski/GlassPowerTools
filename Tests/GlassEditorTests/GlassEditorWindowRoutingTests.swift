@@ -23,24 +23,21 @@ struct GlassEditorWindowRoutingTests {
 
     // MARK: Fixtures
 
+    private let temporary = TestScratch("editor-routing")
+
     private func runtime() -> GlassEditorRuntime {
         GlassEditorRuntime(layers: GlassLayerStore.forTest(), defaults: UserDefaults.forTest(suiteName: "editor.routing.\(UUID().uuidString)")!)
     }
 
     private func folder(_ name: String = "project") throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("EditorRouting-\(UUID().uuidString)", isDirectory: true)
-            .appendingPathComponent(name, isDirectory: true)
+        let url = try temporary.folder().appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try Data("# \(name)\n".utf8).write(to: url.appendingPathComponent("README.md"))
         return url
     }
 
     private func file(_ name: String = "notes.txt") throws -> URL {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("EditorRouting-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let url = root.appendingPathComponent(name)
+        let url = try temporary.folder().appendingPathComponent(name)
         try Data("hello\n".utf8).write(to: url)
         return url
     }

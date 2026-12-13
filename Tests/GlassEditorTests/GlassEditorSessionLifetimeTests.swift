@@ -12,6 +12,8 @@ import Foundation
 @Suite("An editor left on a phone is still there")
 @MainActor
 struct GlassEditorSessionLifetimeTests {
+    private let temporary = TestScratch("editor-lifetime")
+
     private func runtime(phone: Bool) -> GlassEditorRuntime {
         let runtime = GlassEditorRuntime(
             layers: GlassLayerStore.forTest(),
@@ -21,10 +23,7 @@ struct GlassEditorSessionLifetimeTests {
     }
 
     private func file(_ name: String, _ contents: String = "text\n") throws -> URL {
-        let url = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("glass-lifetime-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        let file = url.appendingPathComponent(name)
+        let file = try temporary.folder().appendingPathComponent(name)
         try Data(contents.utf8).write(to: file)
         return file
     }

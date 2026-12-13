@@ -123,7 +123,7 @@ struct TypeAheadCommandsTests {
     @Test("every word source is attached to a terminal on this Mac and to a server's")
     func everySourceAttached() throws {
         let wordKinds = Set(TerminalTypeAheadSource.allCases).subtracting([.history, .imported, .snippet, .assistant])
-        let defaults = try #require(UserDefaults(suiteName: "commands-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "commands-\(UUID().uuidString)"))
         let local = TerminalTypeAheadController.attach(to: SwiftTermHostModel(), machine: "mac", folder: { nil },
                                                        snippets: { [] }, history: TerminalCommandHistory(folder: nil),
                                                        defaults: defaults)
@@ -142,7 +142,7 @@ struct TypeAheadCommandsTests {
         let home = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("commands-home-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home.appendingPathComponent("Software/glass"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
-        let defaults = try #require(UserDefaults(suiteName: "commands-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "commands-\(UUID().uuidString)"))
         let controller = TerminalTypeAheadController.attach(to: SwiftTermHostModel(), machine: "mac-home", folder: { nil },
                                                             snippets: { [] }, history: TerminalCommandHistory(folder: nil),
                                                             defaults: defaults)

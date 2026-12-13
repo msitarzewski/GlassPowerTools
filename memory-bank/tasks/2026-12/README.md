@@ -35,3 +35,14 @@
     newest update winning.
   - Ten ideas for the 27 releases are proposed.
   - Committed and pushed at his word, 2026-12-11. Not in a build on any device.
+- 2026-12-13 — [The package tests clean up after themselves](2026-12-13_tests-clean-up-after-themselves.md): his
+  "yes fix the tests to clean up".
+  - **Before:** one run left 83 temporary folders.
+  - **Folders:** `TestScratch` removes each test's folder when the test ends, and sweeps earlier runs' leftovers,
+    which also covers the catalog's late lock. 15 suites use it.
+  - **Preference files:** eleven direct defaults suites now go through `TestDefaults`; they had gathered 76–320
+    files each. The migration suites use a whole UUID; 785 had gathered.
+  - **Results:** 4,057 tests pass before and after. The new run left nothing but three race folders, which the
+    sweep handles. The sweep was shown to bite.
+  - **Cleared:** 1,352 old leftovers.
+  - **Status:** checked for secrets, then committed and pushed at his word.

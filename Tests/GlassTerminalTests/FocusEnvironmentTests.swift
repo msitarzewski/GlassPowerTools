@@ -13,6 +13,8 @@ import GlassShell
 @MainActor
 @Suite("Focus Mode environments")
 struct FocusEnvironmentTests {
+    private let temporary = TestScratch("focus")
+
     // MARK: - Files
 
     @Test("A room, a photo, iCloud's stand-in for one not here yet, and nothing else")
@@ -65,9 +67,7 @@ struct FocusEnvironmentTests {
     // MARK: - The library
 
     private func folder() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("focus-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
+        try temporary.folder()
     }
 
     private func picture(_ name: String, width: Int, height: Int, in folder: URL) throws -> URL {

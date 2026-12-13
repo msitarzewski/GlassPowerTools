@@ -8,6 +8,7 @@ import GlassEditorCore
 @Suite("Files that are not text open in a viewer")
 @MainActor
 struct GlassEditorViewerTests {
+    private let temporary = TestScratch("editor-viewer")
     private static let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + Data(count: 64)
 
     /// Another machine, in memory: a file's bytes and the size its stat reports.
@@ -34,10 +35,7 @@ struct GlassEditorViewerTests {
     }
 
     private func localFile(_ name: String, _ data: Data) throws -> URL {
-        let folder = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("glass-viewer-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appendingPathComponent(name)
+        let url = try temporary.folder().appendingPathComponent(name)
         try data.write(to: url)
         return url
     }
@@ -131,9 +129,10 @@ struct GlassEditorViewerTests {
 @Suite("A very long line opens wrapped")
 @MainActor
 struct GlassEditorVeryLongLineTests {
+    private let temporary = TestScratch("editor-long-line")
+
     private func file(_ text: String) throws -> URL {
-        let url = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("glass-longline-\(UUID().uuidString).svg")
+        let url = try temporary.folder().appendingPathComponent("glass-longline-\(UUID().uuidString).svg")
         try Data(text.utf8).write(to: url)
         return url
     }

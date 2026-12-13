@@ -68,7 +68,7 @@ struct LiveTypeAheadTests {
         hosting.layoutSubtreeIfNeeded()
 
         let history = TerminalCommandHistory(folder: root.appendingPathComponent("history"))
-        let defaults = try #require(UserDefaults(suiteName: "typeahead-live-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "typeahead-live-\(UUID().uuidString)"))
         TerminalTypeAheadController.attach(to: runtime.model, machine: "live", folder: { nil }, snippets: { [] },
                                            history: history, defaults: defaults)
 
@@ -174,7 +174,7 @@ struct LiveTypeAheadTests {
         defer { window.contentView = nil }
         hosting.layoutSubtreeIfNeeded()
         let history = TerminalCommandHistory(folder: root.appendingPathComponent("history"))
-        let defaults = try #require(UserDefaults(suiteName: "typeahead-tmux-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "typeahead-tmux-\(UUID().uuidString)"))
         TerminalTypeAheadController.attach(to: runtime.model, machine: "live", folder: { nil }, snippets: { [] },
                                            history: history, defaults: defaults)
 
@@ -243,7 +243,7 @@ struct LiveTypeAheadTests {
         defer { window.contentView = nil }
         hosting.layoutSubtreeIfNeeded()
         let history = TerminalCommandHistory(folder: home.appendingPathComponent("history"))
-        let defaults = try #require(UserDefaults(suiteName: "typeahead-tmux-plain-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "typeahead-tmux-plain-\(UUID().uuidString)"))
         TerminalTypeAheadController.attach(to: runtime.model, machine: "live", folder: { nil }, snippets: { [] },
                                            history: history, defaults: defaults)
         func type(_ text: String) { runtime.model.typeText(text) }
@@ -317,7 +317,7 @@ struct LiveTypeAheadTests {
         #expect(await waitFor(seconds: 5) { model.typeAheadLine?.text == "echo kept" }, "the line, before anything offers")
         let history = TerminalCommandHistory(folder: nil)
         history.record("echo kept-from-before", machine: "live", folder: nil)
-        let defaults = try #require(UserDefaults(suiteName: "typeahead-typed-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "typeahead-typed-\(UUID().uuidString)"))
         let controller = TerminalTypeAheadController.attach(to: model, machine: "live", folder: { nil }, snippets: { [] },
                                                             history: history, defaults: defaults)
         controller.offerForCurrentLine()
@@ -353,7 +353,7 @@ struct LiveTypeAheadTests {
         hosting.layoutSubtreeIfNeeded()
 
         let history = TerminalCommandHistory(folder: home.appendingPathComponent("history"))
-        let defaults = try #require(UserDefaults(suiteName: "typeahead-fg-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "typeahead-fg-\(UUID().uuidString)"))
         TerminalTypeAheadController.attach(to: runtime.model, machine: "live", folder: { nil }, snippets: { [] },
                                            history: history, defaults: defaults)
         func type(_ text: String) { runtime.model.typeText(text) }

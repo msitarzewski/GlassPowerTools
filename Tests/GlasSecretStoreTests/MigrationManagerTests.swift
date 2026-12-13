@@ -17,7 +17,9 @@ struct MigrationManagerTests {
             accessGroup: nil,
             legacyServiceNamePrefixes: []
         )
-        suiteName = "test.MigrationDefaults.\(UUID().uuidString.prefix(8))"
+        // A whole UUID: TestDefaults sweeps earlier runs' files only by one. Eight characters of it
+        // escaped the sweep, and 785 of these files had gathered by 2026-12-13.
+        suiteName = "test.MigrationDefaults.\(UUID().uuidString)"
         defaults = UserDefaults.forTest(suiteName: suiteName)!
     }
 

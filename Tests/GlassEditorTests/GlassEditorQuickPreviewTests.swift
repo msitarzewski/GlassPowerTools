@@ -11,10 +11,10 @@ import GlassEditorCore
 @MainActor
 @Suite("A file previewed over a terminal")
 struct GlassEditorQuickPreviewTests {
+    private let temporary = TestScratch("editor-quick-preview")
+
     private func file(_ name: String, _ data: Data) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "QuickPreviewTests-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appending(path: name)
+        let url = try temporary.folder().appending(path: name)
         try data.write(to: url)
         return url
     }

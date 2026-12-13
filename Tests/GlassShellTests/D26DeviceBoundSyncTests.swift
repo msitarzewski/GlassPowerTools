@@ -62,10 +62,11 @@ private final class BindingCapability: GlassCapability {
 @Suite("A device-bound service stays on its device (D26 stage 3)")
 struct D26DeviceBoundSyncTests {
 
+    /// The catalog can take its lock after a test's own removal; this sweeps what that leaves.
+    private let temporary = TestScratch("device-bound")
+
     private func makeShell() throws -> (GlassShellModel, BindingCapability, EchoingBackend, URL) {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("D26Bound-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporary.folder()
         let model = GlassShellModel(storageDirectory: root.appendingPathComponent("app"),
                                     sharedContainerURL: nil, resolveSharedContainer: false,
                                     accessGroup: "TEST.sh.glas.shared", layers: GlassLayerStore.forTest())

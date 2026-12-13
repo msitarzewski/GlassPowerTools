@@ -112,11 +112,12 @@ struct MacGlassAgentToolsTests {
         var runs: [(String, [String])] = []
         /// Whether a stand-in's `mcp add` writes glass into its list.
         var adds = true
+        /// Removed, home and all, when the test lets go of these.
+        let temporary = TestScratch("agent-tools")
         let home: URL
 
         init() throws {
-            home = FileManager.default.temporaryDirectory.appendingPathComponent("glass-tools-\(UUID().uuidString)")
-            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            home = try temporary.folder()
         }
 
         func write(_ agent: MacGlassAgent, glass command: String?) {
@@ -160,7 +161,7 @@ struct MacGlassAgentToolsTests {
 
     private func freshDefaults() -> UserDefaults {
         let name = "glass-tools-tests-\(UUID().uuidString)"
-        return UserDefaults(suiteName: name)!
+        return UserDefaults.forTest(suiteName: name)!
     }
 
     @Test("add: the agent's own mcp add, seen in its list, and when; remove takes it away and forgets when")

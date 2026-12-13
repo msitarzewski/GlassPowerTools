@@ -6,10 +6,10 @@ import Foundation
 @Suite("A folder open in a window, and the list that outlives it")
 @MainActor
 struct GlassEditorProjectKeepingTests {
+    private let temporary = TestScratch("editor-project")
+
     private func scratch() throws -> URL {
-        let url = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("glass-project-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let url = try temporary.folder()
         try Data("# hello\n".utf8).write(to: url.appendingPathComponent("README.md"))
         return url
     }

@@ -21,15 +21,15 @@ struct GlassEditorWindowSettingsTests {
 
     // MARK: Fixtures
 
+    private let temporary = TestScratch("editor-window-settings")
+
     private func defaults() -> UserDefaults {
         UserDefaults.forTest(suiteName: "editor.window-settings.\(UUID().uuidString)")!
     }
 
     /// A project folder with one Swift file in it.
     private func folder(_ name: String = "shop") throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("EditorWindowSettings-\(UUID().uuidString)", isDirectory: true)
-            .appendingPathComponent(name, isDirectory: true)
+        let url = try temporary.folder().appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try Data("let total = 1\n".utf8).write(to: url.appendingPathComponent("main.swift"))
         return url

@@ -25,7 +25,7 @@ struct GlassSystemKeyboardTests {
     /// Settings of their own, so a test's choice is never the next's.
     private func defaults() -> UserDefaults {
         let name = "GlassSystemKeyboardTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
+        let defaults = UserDefaults.forTest(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
         return defaults
     }

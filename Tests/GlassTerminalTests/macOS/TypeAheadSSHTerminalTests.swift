@@ -42,7 +42,7 @@ struct TypeAheadSSHTerminalTests {
 
         // As the terminal's window does when it appears, before the host has said anything.
         let history = TerminalCommandHistory(folder: nil)
-        let defaults = try #require(UserDefaults(suiteName: "typeahead-ssh-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "typeahead-ssh-\(UUID().uuidString)"))
         let controller = TerminalTypeAheadController.attach(to: model, machine: "alpha", folder: { nil }, snippets: { [] },
                                                             history: history, defaults: defaults)
         controller.offerForCurrentLine()

@@ -85,7 +85,7 @@ struct DesktopFoldKeyboardTests {
 
     @Test("recorded shortcuts are kept on this device, for PCs and Macs apart; anything else is the defaults")
     func shortcutStore() throws {
-        let defaults = try #require(UserDefaults(suiteName: "DesktopFoldKeyboardTests-\(UUID())"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "DesktopFoldKeyboardTests-\(UUID())"))
         #expect(DesktopFoldShortcuts.load(for: .rdp, from: defaults) == DesktopFoldChord.defaults(for: .rdp))
         var recorded = DesktopFoldChord.defaults(for: .rdp)
         recorded[1] = DesktopFoldChord([.control, .shift], DesktopKey(0x01), label: "esc")

@@ -10,9 +10,11 @@ import GlasSecretStore
 @Suite("tmux availability and the offer")
 @MainActor
 struct TerminalTmuxOfferTests {
+    /// The catalog can take its lock after a test's own removal; this sweeps what that leaves.
+    private let temporary = TestScratch("tmux-offer")
+
     private func fixture() async throws -> (SessionManager, ServerConfiguration, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("TmuxOffer-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporary.folder()
         let model = GlassShellModel(storageDirectory: root.appendingPathComponent("app"), sharedContainerURL: nil,
                                     resolveSharedContainer: false, accessGroup: "TEST.sh.glas.shared", layers: GlassLayerStore.forTest())
         await model.load()

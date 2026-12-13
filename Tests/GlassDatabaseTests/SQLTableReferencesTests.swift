@@ -58,7 +58,7 @@ struct SQLTableReferencesTests {
 
     @Test("SQL from a terminal is queued to find its table; a saved query isn't")
     func queued() {
-        let manager = DatabaseSessionManager(loadImmediately: false, defaults: UserDefaults(suiteName: "SQLTableReferencesTests.\(UUID())")!)
+        let manager = DatabaseSessionManager(loadImmediately: false, defaults: UserDefaults.forTest(suiteName: "SQLTableReferencesTests.\(UUID())")!)
         let connection = UUID()
         manager.queueQuery(name: "Query", sql: "SELECT * FROM orders", for: connection, findsTable: true)
         manager.queueQuery(name: "Saved", sql: "SELECT 1", for: connection)

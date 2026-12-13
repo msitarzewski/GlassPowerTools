@@ -37,10 +37,11 @@ private final class ScriptedBackend: GlassCatalogSyncBackend, @unchecked Sendabl
 @Suite("This Mac stays in the library")
 struct GlassLocalHostProjectionTests {
 
+    /// The catalog can take its lock after a test's own removal; this sweeps what that leaves.
+    private let temporary = TestScratch("local-host")
+
     private func makeShell() throws -> (GlassShellModel, ScriptedBackend, URL) {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("LocalHost-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporary.folder()
         let model = GlassShellModel(storageDirectory: root.appendingPathComponent("app"),
                                     sharedContainerURL: root.appendingPathComponent("group"),
                                     resolveSharedContainer: false,

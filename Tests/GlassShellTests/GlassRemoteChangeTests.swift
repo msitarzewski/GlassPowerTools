@@ -31,10 +31,11 @@ private struct Boom: Error {}
 @Suite("Live catalog updates", .serialized)
 @MainActor
 struct GlassRemoteChangeTests {
+    /// The catalog can take its lock after a test's own removal; this sweeps what that leaves.
+    private let temporary = TestScratch("remote-change")
+
     private func makeModel() throws -> (GlassShellModel, URL) {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GlassRemoteChangeTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporary.folder()
         let model = GlassShellModel(storageDirectory: root.appendingPathComponent("app"),
                                     sharedContainerURL: root.appendingPathComponent("group"),
                                     resolveSharedContainer: false, accessGroup: "TEST.sh.glas.shared",

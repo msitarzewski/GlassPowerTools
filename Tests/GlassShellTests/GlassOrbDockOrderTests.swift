@@ -61,7 +61,7 @@ struct GlassOrbDockOrderTests {
 
     @Test("The order is this device's, kept between launches")
     func keptInDefaults() throws {
-        let defaults = try #require(UserDefaults(suiteName: "GlassOrbDockOrderTests-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "GlassOrbDockOrderTests-\(UUID().uuidString)"))
         var order = GlassOrbDockOrder(defaults: defaults)
         #expect(order.ids.isEmpty)
         order.move("b", to: "a", among: ["a", "b"])

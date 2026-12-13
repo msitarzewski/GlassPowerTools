@@ -84,7 +84,7 @@ nonisolated struct MacTmuxHostCheckTests {
 
     @Test("with local tmux off, or no tmux, nothing is asked")
     @MainActor func currentAsksNothingWhenOff() throws {
-        let defaults = try #require(UserDefaults(suiteName: "MacTmuxHostCheckTests-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults.forTest(suiteName: "MacTmuxHostCheckTests-\(UUID().uuidString)"))
         var server = MacLocalTmux.Server(executablePath: { "/opt/homebrew/bin/tmux" }, listSessions: { _ in nil },
                                          kill: { _, _ in }, detachClients: { _, _ in }, scroll: { _, _, _ in })
         server.serverProcess = { _ in Issue.record("asked with local tmux off"); return nil }
