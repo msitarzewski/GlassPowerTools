@@ -845,6 +845,9 @@ final class MacWorkspaceController {
     /// on its mark.
     var helpersWorking: Int { paneModels.reduce(0) { $0 + $1.programStatus.helpersWorking } }
 
+    /// The permission mode its agent's footer shows (`TerminalProgramStatus.permissionMode`); nil where none is read.
+    var permissionMode: String? { paneModels.lazy.compactMap(\.programStatus.permissionMode).first }
+
     /// Every agent in the tab is at rest itself, only its helpers at work: its prompt takes typing as at any rest.
     var onlyHelpersWorking: Bool {
         helpersWorking > 0 && paneModels.allSatisfy { model in

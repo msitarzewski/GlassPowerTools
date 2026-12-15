@@ -57,8 +57,24 @@ public struct TerminalScreenRules: Equatable, Sendable {
     /// takes tmux's prompt answer to the DA1 it sends alongside as "no".
     public var takesLateAnswer: Bool
 
+    /// The permission modes its footer shows, first match first; empty for a program whose mode isn't read.
+    public var modes: [Mode]
+    /// How many of the last rows with text (above the helpers' list) the footer takes.
+    public var footerRows: Int
+
+    /// A permission mode: its name as the program's own option takes it, and the words its footer shows it by.
+    public struct Mode: Equatable, Sendable {
+        public var name: String
+        public var signs: [String]
+
+        public init(name: String, signs: [String]) {
+            self.name = name
+            self.signs = signs
+        }
+    }
+
     public init(app: String, needsYou: [String], working: [String], idleWhenNeither: Bool, rows: Int = 10,
-                helpers: Helpers? = nil, takesLateAnswer: Bool = false) {
+                helpers: Helpers? = nil, takesLateAnswer: Bool = false, modes: [Mode] = [], footerRows: Int = 2) {
         self.app = app
         self.needsYou = needsYou
         self.working = working
@@ -66,13 +82,25 @@ public struct TerminalScreenRules: Equatable, Sendable {
         self.rows = rows
         self.helpers = helpers
         self.takesLateAnswer = takesLateAnswer
+        self.modes = modes
+        self.footerRows = footerRows
+    }
+
+    /// The permission mode the footer shows; nil when it shows none of them (a dialog in its place, say).
+    public func mode(of screen: [String]) -> String? {
+        let footer = split(screen).above.suffix(footerRows)
+        return modes.first { mode in footer.contains { row in mode.signs.contains { row.contains($0) } } }?.name
     }
 
     /// The state the screen shows; nil when the rules can't say. The program's own: helpers at work are counted apart
     /// (`helpersWorking`).
     public func state(of screen: [String]) -> TerminalProgramState? {
         let bottom = split(screen).above.reversed().prefix(rows)
-        if bottom.contains(where: { row in needsYou.contains { row.contains($0) } }) { return .blocked }
+        // A dialog's words whatever their case: Claude Code 2.1.346 writes "enter to confirm · esc to cancel", where
+        // 2.1.326 wrote "Enter to confirm · Esc to cancel" (the VM, 2026-12-13).
+        if bottom.contains(where: { row in needsYou.contains { row.range(of: $0, options: .caseInsensitive) != nil } }) {
+            return .blocked
+        }
         if bottom.contains(where: { row in working.contains { row.contains($0) } }) { return .working }
         return idleWhenNeither ? .idle : nil
     }
@@ -117,6 +145,14 @@ public extension TerminalScreenRules {
     /// footer, "⏺ main" then a row each, "◯ Code Reviewer  Reading …  4m 43s · ↓ 234.5k tokens" while one works and
     /// "… idle" once it's done; above its input box, while it has nothing else to do, "✻ Waiting for 4 background
     /// agents to finish". Its footer's "esc to interrupt" is only for its own turn.
+    ///
+    /// 2.1.346 (the VM, 2026-12-13): its folder trust ends "enter to confirm · esc to cancel", a question "↑/↓ to
+    /// navigate · enter to select · esc to cancel", a permission "tab to amend · … · esc to cancel" under "Do you want
+    /// to proceed?" (matched whatever the case). Its footer's first words name the permission mode in each one
+    /// (`--permission-mode` X, at rest and while working): "⏸ manual mode on · ? for shortcuts" (also for `default`),
+    /// "⏵⏵ auto mode on", "⏵⏵ accept edits on", "⏸ plan mode on", "⏵⏵ don't ask on", "⏵⏵ bypass permissions on", each
+    /// but manual followed by "(shift+tab to cycle)". 2.1.332 named none at rest in the default mode: "? for shortcuts".
+    /// Started with no mode and none in its settings, 2.1.346 is in auto mode.
     static let claudeCode = TerminalScreenRules(
         app: "claude-code",
         needsYou: ["Esc to cancel", "Enter to confirm", "Enter to select", "Do you want to proceed?"],
@@ -124,7 +160,14 @@ public extension TerminalScreenRules {
         idleWhenNeither: true,
         helpers: Helpers(marks: ["⏺ ", "◯ ", "● ", "○ ", "◉ ", "◌ "], workingSuffix: " tokens",
                          workingSigns: ["· ↓ ", "· ↑ "], waitingBefore: "Waiting for ",
-                         waitingAfter: " background agent"))
+                         waitingAfter: " background agent"),
+        modes: [Mode(name: "bypassPermissions", signs: ["bypass permissions on"]),
+                Mode(name: "dontAsk", signs: ["don't ask on"]),
+                Mode(name: "acceptEdits", signs: ["accept edits on"]),
+                Mode(name: "plan", signs: ["plan mode on"]),
+                Mode(name: "auto", signs: ["auto mode on"]),
+                // Last: 2.1.332's footer in this mode said only this, and other modes' never do.
+                Mode(name: "manual", signs: ["manual mode on", "? for shortcuts"])])
 
     /// Antigravity CLI 1.5 (the VM run, 2026-11-27): a command permission asks "Run this command?" under "Requesting
     /// permission for:"; its folder-trust prompt asks "Do you trust the contents of this project?" (1.5.20's binary).

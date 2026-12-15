@@ -933,10 +933,10 @@ struct AgentTabsCommandTests {
         #expect(AgentTabs.directory("~/notes", from: "/src/app") == NSHomeDirectory() + "/notes")
     }
 
-    @Test("a list prints a row a tab; none says so")
+    @Test("a list prints a row a tab, - where no mode is read; none says so")
     func output() {
         let workers = [AgentTabs.Worker(handle: "w2kx", name: "tests", agent: "Codex", state: "working")]
-        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: workers), verb: .list) == "w2kx\ttests\tCodex\tworking")
+        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: workers), verb: .list) == "w2kx\ttests\tCodex\tworking\t-")
         #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: []), verb: .list) == "No tabs opened from this one.")
     }
 }

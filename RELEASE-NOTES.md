@@ -146,6 +146,23 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.701 (15 December 2026)
+- **Agent tabs: a long wait comes back once in Claude Code.** An agent waiting on the tabs it opened got "still
+  waiting" every four minutes and had to ask again. In Claude Code, `wait_for_tabs` now waits as long as it was asked:
+  after two minutes Claude Code moves the wait to the background and carries on, and the agent hears the answer when
+  it comes. Other agents still wait in steps, within their own time limits.
+- **Agent tabs: `glass list` and `list_tabs` show a Claude Code tab's permission mode**, as its screen shows it:
+  `manual`, `auto`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions`. Claude Code started with no mode set now
+  starts in auto mode, which acts without asking; the tools tell an agent how to start one that asks first.
+- **Agent tabs: results go in files.** A tab's screen folds long output away, so the tools now tell an agent to ask
+  the agent in a tab to write its results to a file, and to read the file.
+- **Claude Code's dialogs need you again.** Claude Code 2.1.346 writes its folder-trust and question dialogs in lower
+  case, which the app didn't recognise: those tabs showed as idle, with no bar, and text sent to one could land in the
+  dialog. They show as needing you again, and an agent can't type into them while they wait for you.
+- **iPhone and iPad: Siri and Spotlight.** What's Open asks for an unlocked device before it answers. Machine and
+  workgroup names reach Siri, Shortcuts' suggestions and Spotlight only while Show Machines in Search is on, and
+  Spotlight drops them as soon as it goes off.
+
 ### 0.4.700 (9 December 2026)
 - **Mac release, 10 December 2026.** Includes 0.4.699 and 0.4.700. On iPhone, iPad and Vision Pro, 0.4.700 is in
   TestFlight.

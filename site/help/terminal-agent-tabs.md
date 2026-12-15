@@ -27,7 +27,7 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 | Command | What it does |
 |---|---|
 | `glass open [--agent NAME] [--cwd DIR] [--name NAME] [-- COMMAND…]` | Opens a new tab right after this one, in the folder `glass` runs in (or `--cwd`), and starts the agent or command in it. Prints the new tab's handle. |
-| `glass list` | The tabs this one opened: handle, name, agent and state, with background agents at work. |
+| `glass list` | The tabs this one opened: handle, name, agent and state, with background agents at work, and for Claude Code its permission mode as its screen shows it, such as `auto` or `manual`. |
 | `glass send HANDLE TEXT` | Types `TEXT` into that tab and presses Enter, once the agent there is at rest. `--file FILE` or `-` sends a file or what comes in on standard input; `--no-submit` leaves Enter unpressed. |
 | `glass read HANDLE [--lines N]` | What that tab's screen shows: its last 60 lines, or `N`. |
 | `glass wait HANDLE… [--until needs-input\|idle\|done\|exited\|any] [--timeout SECONDS]` | Waits until one of the tabs gets there and says which and how. A turn that began and ended since the last message was sent still counts. Waits up to 30 minutes unless told otherwise. |
@@ -43,7 +43,9 @@ The same commands come as tools an agent sees whenever it starts: `open_tab`, `l
 - **An agent reads them when it starts.** One that was already running doesn't have them until you quit it and start it again.
 - **They do nothing elsewhere.** In a tab you haven't allowed, or with agent tabs turned off, each tool says why and does nothing.
 - **A command can be one line.** When an agent gives `open_tab` its command as one line of text, such as `npm run dev`, rather than word by word, the new tab runs it as that command line. A full path to a program, spaces and all, is still run as that program. A command of more than one line is refused before any tab opens, with what to do instead: open the tab, then send it the lines with `send_to_tab`.
-- **A long wait comes in steps.** An agent gives each tool call only so long, so `wait_for_tabs` answers *still waiting* before that and the agent asks again.
+- **A long wait.** In Claude Code, `wait_for_tabs` waits as long as it was asked: after two minutes Claude Code moves the wait to the background and carries on, and the agent hears the answer when it comes. Other agents give each tool call only so long, so there a long wait comes in steps: `wait_for_tabs` answers *still waiting* before that limit and the agent asks again.
+- **An agent starts in its own permission mode.** A new tab's agent runs in whatever mode its own settings give it, which may let it run commands without asking you. `list_tabs` shows a Claude Code tab's mode. To have an agent ask you before it acts, tell the lead to start it that way, for example with `claude --permission-mode manual`.
+- **Results go in files.** A tab's screen is its agent's interface, which folds long output away, so `read_tab` shows where an agent is rather than everything it found. Ask the agent in the tab to write its results to a file, and the lead reads the file.
 - **OpenCode** keeps the `glass` command: run as its background service, it starts tools there for every tab alike, so they can't tell which tab is asking.
 
 ## What you see

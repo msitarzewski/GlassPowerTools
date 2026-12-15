@@ -46,3 +46,14 @@
     sweep handles. The sweep was shown to bite.
   - **Cleared:** 1,352 old leftovers.
   - **Status:** checked for secrets, then committed and pushed at his word.
+- 2026-12-13 — [glass's tools after a lead's review](2026-12-13_agent-tabs-review-fixes.md): his "yes, please" to
+  three fixes.
+  - **Wait:** under Claude Code (which moves a call to the background after two minutes), a wait runs as long as asked;
+    the 240 s steps were glass's own registration.
+  - **Words:** results go in files; an agent starts in its own permission mode, and how to start one that asks.
+  - **Mode:** `list_tabs` and `glass list` show a Claude Code tab's permission mode, read from its footer.
+  - **Found and fixed:** Claude Code 2.1.346 writes its folder-trust and question dialogs in lower case, which glass
+    read as at rest (a send would have pasted into them); and with no mode set it starts in auto mode.
+  - **Verified:** 4,062 tests (new ones shown to bite); in the VM with real Claude Code, `list_tabs` said `plan` and
+    `auto`, a 300 s wait answered once, and interactively Claude Code backgrounded it at 120 s and delivered it at 300 s.
+  - **Status:** committed and pushed 2026-12-15 at his "ship it!"; built as 0.4.701 with the Siri fixes; not released.

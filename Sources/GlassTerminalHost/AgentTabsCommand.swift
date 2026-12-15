@@ -95,12 +95,15 @@ public nonisolated enum AgentTabs {
         public var name: String
         public var agent: String?
         public var state: String
+        /// The permission mode its agent's footer shows (Claude Code's `auto`, `manual`…); nil where none is read.
+        public var mode: String?
 
-        public init(handle: String, name: String, agent: String?, state: String) {
+        public init(handle: String, name: String, agent: String?, state: String, mode: String? = nil) {
             self.handle = handle
             self.name = name
             self.agent = agent
             self.state = state
+            self.mode = mode
         }
     }
 
@@ -132,7 +135,7 @@ public nonisolated enum AgentTabs {
           glass open [--agent NAME] [--cwd DIR] [--name NAME] [-- COMMAND…]
                 start a new tab next to this one; prints its handle
           glass list
-                the tabs this one opened: handle, name, agent, state
+                the tabs this one opened: handle, name, agent, state, permission mode (Claude Code's, else -)
           glass send HANDLE TEXT | --file FILE | -   [--no-submit]
                 type TEXT into the tab and press Enter, once the agent there is at rest
           glass read HANDLE [--lines N]
@@ -252,7 +255,7 @@ public nonisolated enum AgentTabs {
         if let workers = reply.workers {
             guard !workers.isEmpty else { return "No tabs opened from this one." }
             return workers.map { worker in
-                [worker.handle, worker.name, worker.agent ?? "-", worker.state].joined(separator: "\t")
+                [worker.handle, worker.name, worker.agent ?? "-", worker.state, worker.mode ?? "-"].joined(separator: "\t")
             }.joined(separator: "\n")
         }
         return reply.text ?? (reply.ok ? "" : "glass \(verb.rawValue): refused")

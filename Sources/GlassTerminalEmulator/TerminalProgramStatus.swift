@@ -289,6 +289,11 @@ public final class TerminalProgramStatus {
     /// its mark (the owner, 2026-11-28: "It'd be cool to see how many background agents are running per tab").
     public private(set) var helpersWorking = 0
 
+    /// The permission mode the program's footer last showed (`TerminalScreenRules.mode`: Claude Code's `auto`,
+    /// `manual`…), kept while a dialog hides it; nil where none was read. What `glass list` says of a worker, so the
+    /// agent that opened it can see whether it acts without asking (a lead's review, 2026-12-13).
+    public private(set) var permissionMode: String?
+
     /// The program itself at rest (idle, or done with its own turn), its helpers at work: what it has on screen takes
     /// typing as at any rest.
     public var onlyHelpersWorking: Bool { helpersWorking > 0 && (root?.state == .idle || root?.state == .done) }
@@ -402,6 +407,7 @@ public final class TerminalProgramStatus {
                 followed(from: before)
             }
             readsScreen = false
+            if permissionMode != nil { permissionMode = nil }
             heardProgram = true
         }
         apply(report)
@@ -421,6 +427,7 @@ public final class TerminalProgramStatus {
     public func readScreen(_ screen: [String], rules: TerminalScreenRules?) {
         guard !heardProgram else { return }
         guard let rules, let state = rules.state(of: screen) else {
+            if permissionMode != nil { permissionMode = nil }
             if readsScreen {
                 readsScreen = false
                 let before = activity
@@ -430,6 +437,7 @@ public final class TerminalProgramStatus {
             }
             return
         }
+        if let mode = rules.mode(of: screen), mode != permissionMode { permissionMode = mode }
         let helpers = rules.helpersWorking(in: screen)
         if readsScreen, root?.state == state, root?.app == rules.app, helpersWorking == helpers { return }
         // One change, the record and the count together, so a turn is counted once.
@@ -446,6 +454,7 @@ public final class TerminalProgramStatus {
         // The next program in front may speak, or may need its screen read.
         heardProgram = false
         readsScreen = false
+        if permissionMode != nil { permissionMode = nil }
         let gone = records.filter { $0.value.state != .done && $0.value.state != .error }.map(\.key)
         guard !gone.isEmpty || helpersWorking > 0 else { return }
         let before = activity

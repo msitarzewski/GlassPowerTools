@@ -29,6 +29,30 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
     public static let defaultLongestWait: TimeInterval = 55
     /// A wait asked without a timeout: the command's.
     public static let defaultWait: TimeInterval = 1_800
+    /// Claude Code's own limit on one tool call when `MCP_TOOL_TIMEOUT` doesn't set it: 100,000,000 ms, about 28 hours
+    /// (its documentation's environment variables, read 2026-12-13).
+    static let claudeCodeToolLimit: TimeInterval = 100_000
+
+    /// How long one wait may take, for the agent that started this server. Claude Code (`CLAUDECODE=1`, which it sets
+    /// for the servers it starts; Codex passes them only a short list of variables, not this one) moves a tool call
+    /// that takes over two minutes to the background, carries on, and gives its agent the answer when the call ends
+    /// (since 2.1.212): so a wait there runs as long as it was asked, under Claude Code's own limit, which its
+    /// environment says. Waits that came back "still waiting" every four minutes had the agent asking again and again
+    /// (a lead's review of the tools, 2026-12-13). The `--longest-wait` Settings registered for it before doesn't
+    /// apply. Any other agent: `--longest-wait`, else `defaultLongestWait`.
+    public static func longestWait(arguments: [String], environment: [String: String]) -> TimeInterval {
+        if environment["CLAUDECODE"] == "1" {
+            // Values under a second are ignored by Claude Code too.
+            let limit = environment["MCP_TOOL_TIMEOUT"].flatMap(Double.init).flatMap { $0 >= 1_000 ? $0 / 1_000 : nil }
+                ?? claudeCodeToolLimit
+            return max(1, limit * 0.9)
+        }
+        if let index = arguments.firstIndex(of: "--longest-wait"), index + 1 < arguments.count,
+           let seconds = TimeInterval(arguments[index + 1]), seconds > 0 {
+            return seconds
+        }
+        return defaultLongestWait
+    }
 
     public typealias Ask = @Sendable (AgentTabs.Request) -> AgentTabs.Exchange
 
@@ -59,15 +83,10 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
     /// The server's whole program: reads messages until standard input ends.
     public static func main(_ arguments: [String]) -> Never {
         signal(SIGPIPE, SIG_IGN)
-        var longestWait = defaultLongestWait
-        if let index = arguments.firstIndex(of: "--longest-wait"), index + 1 < arguments.count,
-           let seconds = TimeInterval(arguments[index + 1]), seconds > 0 {
-            longestWait = seconds
-        }
         let output = FileHandle.standardOutput
         let server = AgentTabsMCP(write: { data in
             do { try output.write(contentsOf: data) } catch { exit(0) }
-        }, longestWait: longestWait)
+        }, longestWait: longestWait(arguments: arguments, environment: ProcessInfo.processInfo.environment))
         while let line = readLine(strippingNewline: true) {
             server.receive(Data(line.utf8))
         }
@@ -190,7 +209,10 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
         watch. They work only in a Glass Power Tools tab on this Mac whose Allow Coordination is on; anywhere else \
         each call says why and does nothing. What you send arrives as a paste after a line naming this tab. A tab you \
         opened can't open tabs itself. Its permission prompts and questions are the person's to answer, never yours: \
-        when a tab needs input, tell the person.
+        when a tab needs input, tell the person. An agent you start runs in the permission mode its own settings \
+        give it, which may let it act without asking; list_tabs shows a Claude Code tab's. A tab's screen is its \
+        agent's interface, which folds long output away: for a result you need whole, ask the agent to write it to a \
+        file, and read the file.
         """
 
     static let toolNames: Set<String> = ["open_tab", "list_tabs", "send_to_tab", "read_tab", "wait_for_tabs", "close_tab"]
@@ -198,7 +220,9 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
     static var tools: [[String: Any]] { [
         tool("open_tab",
              "Open a new terminal tab next to this one and start an agent or a command in it. Returns the tab's "
-             + "handle, which only this tab can use. Opens at most eight tabs at a time.",
+             + "handle, which only this tab can use. Opens at most eight tabs at a time. An agent starts in the "
+             + "permission mode its own settings give it; to have it ask the person before it acts, start it with its "
+             + "own option as the command, such as [\"claude\", \"--permission-mode\", \"manual\"].",
              properties: [
                 "agent": ["type": "string",
                           "description": "The agent to start, by its command: claude, codex, agy, opencode, pi…"],
@@ -209,8 +233,9 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
                 "name": ["type": "string", "description": "A name for the tab."],
              ], required: [], readOnly: false, destructive: false),
         tool("list_tabs",
-             "The tabs this one opened: each one's handle, name, agent and state (working, needs you, idle, done, "
-             + "exited, taken over).",
+             "The tabs this one opened: each one's handle, name, agent, state (working, needs you, idle, done, "
+             + "exited, taken over) and, for Claude Code, the permission mode its screen shows (manual, auto, "
+             + "acceptEdits, plan, dontAsk, bypassPermissions; - where it can't be read).",
              properties: [:], required: [], readOnly: true, destructive: false),
         tool("send_to_tab",
              "Type text into a tab this one opened and press Enter, once the agent there is at rest. It arrives as one "
@@ -222,7 +247,8 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
                 "submit": ["type": "boolean", "description": "Press Enter after it. Default: true."],
              ], required: ["handle", "text"], readOnly: false, destructive: false),
         tool("read_tab",
-             "What a tab this one opened shows on its screen: its last lines.",
+             "What a tab this one opened shows on its screen: its last lines. That is the agent's interface, which "
+             + "folds long output away; for a result you need whole, ask the agent to write it to a file and read that.",
              properties: [
                 "handle": ["type": "string", "description": "The tab, as open_tab named it."],
                 "lines": ["type": "integer", "minimum": 1, "maximum": 2000,
@@ -230,8 +256,9 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
              ], required: ["handle"], readOnly: true, destructive: false),
         tool("wait_for_tabs",
              "Wait until one of these tabs gets to a state, and say which and how. A turn that began and ended since "
-             + "the last message was sent still counts. Answers \"still waiting\" before this agent's own time limit "
-             + "for a tool call; call it again to keep waiting.",
+             + "the last message was sent still counts. Waits as long as asked where this agent allows it (Claude "
+             + "Code moves a long call to the background and answers when it ends); elsewhere it answers \"still "
+             + "waiting\" before this agent's own time limit for a tool call: call it again to keep waiting.",
              properties: [
                 "handles": ["type": "array", "items": ["type": "string"], "minItems": 1,
                             "description": "The tabs, as open_tab named them."] as [String: Any],
@@ -402,8 +429,8 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
             }
             if call.request.verb == .list, let workers = reply.workers {
                 guard !workers.isEmpty else { return result("No tabs opened from this one.", isError: false) }
-                let rows = workers.map { [$0.handle, $0.name, $0.agent ?? "-", $0.state].joined(separator: "\t") }
-                return result((["handle\tname\tagent\tstate"] + rows).joined(separator: "\n"), isError: false)
+                let rows = workers.map { [$0.handle, $0.name, $0.agent ?? "-", $0.state, $0.mode ?? "-"].joined(separator: "\t") }
+                return result((["handle\tname\tagent\tstate\tmode"] + rows).joined(separator: "\n"), isError: false)
             }
             return result(AgentTabs.output(of: reply, verb: call.request.verb), isError: !reply.ok)
         case .failure(let reason):

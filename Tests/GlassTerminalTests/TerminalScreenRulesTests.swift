@@ -71,6 +71,92 @@ struct TerminalScreenRulesTests {
         #expect(TerminalScreenRules.claudeCode.state(of: SwiftTermBufferText.liveRows(of: terminal)) == .idle)
     }
 
+    // MARK: Claude Code 2.1.346 (the VM, 2026-12-13)
+
+    /// Its dialogs' last rows, as captured (the VM's folders written as /Users/me): the folder trust and a question end
+    /// in lower case now.
+    private var trust346: [String] {
+        [" Accessing workspace:", " /Users/me/work/fresh", " Claude Code'll be able to read, edit, and execute files here.",
+         " Security guide", " ❯ No, exit", "   Yes, I trust this folder", " enter to confirm · esc to cancel"]
+    }
+    private var question346: [String] {
+        ["❯ go", rule, "  Ask · Color", "  Which color?", "  ❯ 1. Red", "       Warm", "    2. Blue", "       Cool",
+         "    3. Type something else", "  ↑/↓ to navigate · enter to select · esc to cancel"]
+    }
+    private var permission346: [String] {
+        [" Bash command", " Remove the build folder", " rm -rf build", " Do you want to proceed?", " ❯ 1. Yes",
+         "   2. Yes, and always allow access to /Users/me/work/demo from this project",
+         "   3. Yes, and switch to auto mode · auto mode handles these prompts for you", "   4. No",
+         " tab to amend · ctrl+x r to report unwanted prompt · esc to cancel"]
+    }
+    /// Its input box and footer, at rest, in the mode `--permission-mode` named.
+    private func footer346(_ line: String) -> [String] { ["⏺ Done.", rule, "❯ ", rule, "  " + line] }
+
+    @Test("Claude Code 2.1.346: its folder trust and questions in lower case still need you; its permission prompt too")
+    func dialogs346() {
+        let rules = TerminalScreenRules.claudeCode
+        #expect(rules.state(of: trust346) == .blocked, "a paste here would choose No, exit")
+        #expect(rules.state(of: question346) == .blocked)
+        #expect(rules.state(of: permission346) == .blocked)
+        #expect(rules.state(of: footer346("⏸ manual mode on · ? for shortcuts · ← for agents")) == .idle)
+        #expect(rules.state(of: footer346("⏸ manual mode on · esc to interrupt")) == .working)
+    }
+
+    @Test("Claude Code's permission mode, read from its footer at rest and while working, in each mode")
+    func modes() {
+        let rules = TerminalScreenRules.claudeCode
+        let footers = [  // 2.1.346, each started with --permission-mode X (manual too for `default`)
+            ("manual", "⏸ manual mode on · ? for shortcuts · ← for agents", "⏸ manual mode on · esc to interrupt"),
+            ("auto", "⏵⏵ auto mode on (shift+tab to cycle) · ← for agents",
+             "⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt"),
+            ("acceptEdits", "⏵⏵ accept edits on (shift+tab to cycle) · ← for agents",
+             "⏵⏵ accept edits on (shift+tab to cycle) · esc to interrupt"),
+            ("plan", "⏸ plan mode on (shift+tab to cycle) · ← for agents", "⏸ plan mode on (shift+tab to cycle) · esc to interrupt"),
+            ("dontAsk", "⏵⏵ don't ask on (shift+tab to cycle) · ← for agents",
+             "⏵⏵ don't ask on (shift+tab to cycle) · esc to interrupt"),
+            ("bypassPermissions", "⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents",
+             "⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents"),
+        ]
+        for (mode, rest, busy) in footers {
+            #expect(rules.mode(of: footer346(rest)) == mode, "\(mode) at rest")
+            #expect(rules.mode(of: footer346(busy)) == mode, "\(mode) working")
+        }
+        // 2.1.332: the default mode said only "? for shortcuts"; auto with a status line above it, and with its agents
+        // listed below the footer.
+        #expect(rules.mode(of: ["⏺ Done.", rule, "❯ ", rule, "  ? for shortcuts"]) == "manual")
+        #expect(rules.mode(of: atRest) == "auto")
+        #expect(rules.mode(of: working) == "auto")
+        #expect(rules.mode(of: reviewersRunning) == "auto")
+        // A dialog in the footer's place says none; so does a mode named in the conversation, above the input box.
+        #expect(rules.mode(of: trust346) == nil)
+        #expect(rules.mode(of: permission346) == nil, "\"switch to auto mode\" is a choice, not the footer")
+        #expect(rules.mode(of: ["⏺ With plan mode on it stays read-only.", rule, "❯ ", rule,
+                                "  ⏵⏵ accept edits on (shift+tab to cycle)"]) == "acceptEdits")
+        #expect(TerminalScreenRules.antigravity.mode(of: footer346("⏵⏵ auto mode on")) == nil, "rules without modes read none")
+    }
+
+    @Test("the mode kept while a dialog hides it, changed when the footer changes, forgotten when the agent ends")
+    func modeInTheRecords() {
+        let status = TerminalProgramStatus()
+        #expect(status.permissionMode == nil)
+        status.readScreen(footer346("⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"), rules: .claudeCode)
+        #expect(status.permissionMode == "auto")
+        status.readScreen(permission346, rules: .claudeCode)
+        #expect(status.permissionMode == "auto", "a dialog over the footer keeps what it last said")
+        #expect({ if case .needsYou? = status.activity { return true }; return false }())
+        status.readScreen(footer346("⏸ plan mode on (shift+tab to cycle) · ← for agents"), rules: .claudeCode)
+        #expect(status.permissionMode == "plan", "Shift+Tab changed it")
+        status.programEnded()
+        #expect(status.permissionMode == nil, "the agent ended")
+        status.readScreen(footer346("⏸ manual mode on · ? for shortcuts"), rules: .claudeCode)
+        #expect(status.permissionMode == "manual")
+        status.readScreen(["$ "], rules: nil)
+        #expect(status.permissionMode == nil, "no rules: nothing read")
+        status.readScreen(footer346("⏸ manual mode on · ? for shortcuts"), rules: .claudeCode)
+        status.receive(Array("state=idle:app=claude-code".utf8))
+        #expect(status.permissionMode == nil, "a program that speaks for itself isn't read")
+    }
+
     @Test("only the last rows with text count: a sign further up is history")
     func lastRows() {
         let rules = TerminalScreenRules.claudeCode

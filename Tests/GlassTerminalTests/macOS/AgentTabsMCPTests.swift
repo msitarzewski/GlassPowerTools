@@ -5,8 +5,9 @@
 //  `glass mcp` (agent tabs, phase 3): the `glass` command's verbs as MCP tools, on MCP's stdio transport. What must
 //  hold: it speaks the protocol an agent's client expects (one JSON-RPC message a line, versions agreed, the six tools
 //  listed); each tool asks the app exactly what the command would, with who is asking (Codex's thread from the call's
-//  own `_meta`); a wait never runs past the agent's limit for a tool call and says to call again; refusals are the
-//  app's words. The app is a stand-in here.
+//  own `_meta`); a wait never runs past the agent's limit for a tool call and says to call again, and under Claude Code,
+//  which moves a long call to the background, runs as long as asked; refusals are the app's words. The app is a
+//  stand-in here.
 //
 
 #if os(macOS)
@@ -229,18 +230,32 @@ nonisolated struct AgentTabsMCPTests {
 
     // MARK: Answers
 
-    @Test("list_tabs: a header and a row a tab; none said in words")
+    @Test("list_tabs: a header and a row a tab, with the permission mode its screen shows; none said in words")
     func listAnswer() {
         let rig = Rig()
         rig.reply = .reply(AgentTabs.Reply(ok: true, workers: [
             AgentTabs.Worker(handle: "w7k2p", name: "review", agent: "Codex", state: "idle"),
             AgentTabs.Worker(handle: "wq3rt", name: "docs", agent: nil, state: "working"),
+            AgentTabs.Worker(handle: "wz9cc", name: "fix", agent: "Claude Code", state: "working", mode: "auto"),
         ]))
         rig.call("list_tabs")
-        #expect(rig.text == "handle\tname\tagent\tstate\nw7k2p\treview\tCodex\tidle\nwq3rt\tdocs\t-\tworking")
+        #expect(rig.text == "handle\tname\tagent\tstate\tmode\nw7k2p\treview\tCodex\tidle\t-\nwq3rt\tdocs\t-\tworking\t-\n"
+                + "wz9cc\tfix\tClaude Code\tworking\tauto")
+        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: [
+            AgentTabs.Worker(handle: "wz9cc", name: "fix", agent: "Claude Code", state: "idle", mode: "manual"),
+        ]), verb: .list) == "wz9cc\tfix\tClaude Code\tidle\tmanual", "glass list says it too")
         rig.reply = .reply(AgentTabs.Reply(ok: true, workers: []))
         rig.call("list_tabs")
         #expect(rig.text == "No tabs opened from this one.")
+    }
+
+    @Test("a worker's mode survives the app's reply as JSON, and an older reply without one reads as none")
+    func workerMode() throws {
+        let worker = AgentTabs.Worker(handle: "wz9cc", name: "fix", agent: "Claude Code", state: "idle", mode: "plan")
+        let data = try JSONEncoder().encode(worker)
+        #expect(try JSONDecoder().decode(AgentTabs.Worker.self, from: data) == worker)
+        let older = Data(#"{"handle":"w1","name":"n","agent":null,"state":"idle"}"#.utf8)
+        #expect(try JSONDecoder().decode(AgentTabs.Worker.self, from: older).mode == nil)
     }
 
     @Test("a refusal is the app's words, marked an error; no app, or one that quit, says so")
@@ -286,6 +301,36 @@ nonisolated struct AgentTabsMCPTests {
         rig.call("wait_for_tabs", ["handles": ["w7k2p"], "until": "soon"])
         rig.call("wait_for_tabs", ["handles": ["w7k2p"], "timeout_seconds": -1])
         #expect(rig.asked.count == asked)
+    }
+
+    @Test("the longest step: Claude Code's own limit from its environment, whatever was registered; else --longest-wait")
+    func longestWait() {
+        let claude = ["CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "cli"]
+        // A lead's review (2026-12-13): 15 minutes asked, "still waiting" every 4, under the 240 Settings registered.
+        #expect(AgentTabsMCP.longestWait(arguments: ["--longest-wait", "240"], environment: claude) == 90_000,
+                "Claude Code's 28-hour default, nine tenths of it")
+        #expect(AgentTabsMCP.longestWait(arguments: [], environment: claude) == 90_000)
+        #expect(AgentTabsMCP.longestWait(arguments: [], environment: claude.merging(["MCP_TOOL_TIMEOUT": "600000"]) { $1 })
+                == 540, "its limit set to ten minutes")
+        #expect(AgentTabsMCP.longestWait(arguments: [], environment: claude.merging(["MCP_TOOL_TIMEOUT": "500"]) { $1 })
+                == 90_000, "under a second, which Claude Code ignores too")
+        #expect(AgentTabsMCP.longestWait(arguments: [], environment: claude.merging(["MCP_TOOL_TIMEOUT": "soon"]) { $1 })
+                == 90_000)
+        // Codex passes its servers a short list of variables (HOME, PATH…), never CLAUDECODE.
+        #expect(AgentTabsMCP.longestWait(arguments: ["--longest-wait", "240"], environment: ["HOME": "/Users/me"]) == 240)
+        #expect(AgentTabsMCP.longestWait(arguments: [], environment: [:]) == AgentTabsMCP.defaultLongestWait)
+        #expect(AgentTabsMCP.longestWait(arguments: ["--longest-wait", "0"], environment: ["CLAUDECODE": "0"])
+                == AgentTabsMCP.defaultLongestWait)
+
+        // Under Claude Code, 15 minutes asked is 15 minutes waited, in one call.
+        let rig = Rig(longestWait: AgentTabsMCP.longestWait(arguments: ["--longest-wait", "240"], environment: claude))
+        rig.reply = .reply(AgentTabs.Reply(ok: false, text: "Timed out waiting (w7k2p: working).",
+                                           stillWaiting: "w7k2p: working"))
+        rig.call("wait_for_tabs", ["handles": ["w7k2p"], "until": "done", "timeout_seconds": 900])
+        #expect(rig.asked.last?.timeout == 900)
+        #expect(rig.text == "Timed out waiting (w7k2p: working).")
+        rig.call("wait_for_tabs", ["handles": ["w7k2p"]])
+        #expect(rig.asked.last?.timeout == AgentTabsMCP.defaultWait, "none asked: the command's 30 minutes")
     }
 
     @Test("a call cancelled before its answer gets none; others still do")

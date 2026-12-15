@@ -22,10 +22,10 @@ struct MacGlassAgentToolsTests {
 
     // MARK: Each agent's words
 
-    @Test("each agent's mcp add and remove, glass by its full path, its own longest wait")
+    @Test("each agent's mcp add and remove, glass by its full path, its own longest wait (none for Claude Code)")
     func arguments() {
         #expect(MacGlassAgent.claudeCode.addArguments(command: Self.path)
-                == ["mcp", "add", "--scope", "user", "glass", "--", Self.path, "mcp", "--longest-wait", "240"])
+                == ["mcp", "add", "--scope", "user", "glass", "--", Self.path, "mcp"])
         #expect(MacGlassAgent.codex.addArguments(command: Self.path)
                 == ["mcp", "add", "glass", "--", Self.path, "mcp", "--longest-wait", "240"])
         #expect(MacGlassAgent.antigravity.addArguments(command: Self.path)
@@ -63,6 +63,11 @@ struct MacGlassAgentToolsTests {
             #expect(agent.registration(in: Data("{}".utf8), command: Self.path) == .absent)
             #expect(agent.registration(in: json(["rea": ["command": "rea"]]), command: Self.path) == .absent)
             #expect(agent.registration(in: json(["glass": ["command": Self.path, "args": ["mcp", "--longest-wait", "55"]]]),
+                                       command: Self.path) == .added)
+            // Claude Code's as Settings adds it now, and as it did before (its longest wait since read from Claude Code).
+            #expect(agent.registration(in: json(["glass": ["command": Self.path, "args": ["mcp"]]]), command: Self.path)
+                    == .added)
+            #expect(agent.registration(in: json(["glass": ["command": Self.path, "args": ["mcp", "--longest-wait", "240"]]]),
                                        command: Self.path) == .added)
             #expect(agent.registration(in: json(["glass": ["command": "/Applications/Old.app/glass", "args": ["mcp"]]]),
                                        command: Self.path) == .elsewhere)

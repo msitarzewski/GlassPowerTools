@@ -399,7 +399,8 @@ final class MacAgentTabs {
         let helpers = TerminalTabMark.helpersWords(place.tab.helpersWorking)
         return AgentTabs.Worker(handle: place.tab.agentRole.handle ?? "?", name: title(of: place.tab),
                                 agent: place.tab.tabAgent?.displayName,
-                                state: [state, helpers].compactMap { $0 }.joined(separator: ", "))
+                                state: [state, helpers].compactMap { $0 }.joined(separator: ", "),
+                                mode: place.tab.permissionMode)
     }
 
     // MARK: open

@@ -52,18 +52,20 @@ nonisolated enum MacGlassAgent: String, CaseIterable, Identifiable, Sendable {
     static let serverName = "glass"
 
     /// The longest one `wait_for_tabs` call waits, under the agent's own limit for a tool call: Codex 0.172 allows 300
-    /// seconds (`DEFAULT_TOOL_TIMEOUT`); Claude Code's is its own; Antigravity's and Pi's weren't found, so theirs is
-    /// short. A longer wait is asked again (`AgentTabsMCP`).
-    var longestWait: Int {
+    /// seconds (`DEFAULT_TOOL_TIMEOUT`); Antigravity's and Pi's weren't found, so theirs is short. A longer wait is
+    /// asked again (`AgentTabsMCP`). None for Claude Code: the server reads its limit from Claude Code's environment and
+    /// waits as long as asked (`AgentTabsMCP.longestWait`); the 240 registered for it before then doesn't apply.
+    var longestWait: Int? {
         switch self {
-        case .claudeCode, .codex: 240
+        case .claudeCode: nil
+        case .codex: 240
         case .antigravity, .pi: 55
         }
     }
 
     /// What the agent runs: `glass mcp`, by its full path.
     func server(command path: String) -> [String] {
-        [path, "mcp", "--longest-wait", String(longestWait)]
+        [path, "mcp"] + (longestWait.map { ["--longest-wait", String($0)] } ?? [])
     }
 
     /// Its `mcp add`: options before the name, the server's words after `--`. Claude Code's into its user list, which
