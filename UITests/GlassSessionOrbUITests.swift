@@ -51,8 +51,8 @@ final class GlassSessionOrbUITests: XCTestCase {
     }
 
     /// D88: with Settings ▸ Appearance ▸ Orbs on Into the Dock, Shrink to Orb closes the terminal's
-    /// window into the dock, where its orb waits; a pinch on it brings the window back, and the dock,
-    /// holding nothing else, goes.
+    /// window into the dock, where its orb waits; a pinch on it brings the window back. The dock stays,
+    /// with the window's orb in it (D119; until 0.4.705 it went, and came back wherever visionOS put it).
     func testATerminalWindowShrinksIntoTheDockAndComesBack() {
         app = XCUIApplication()
         app.launchArguments += ["--ui-testing", UUID().uuidString, "--demo-open", "terminal",
@@ -75,11 +75,13 @@ final class GlassSessionOrbUITests: XCTestCase {
 
         orb.tap()
         XCTAssertTrue(element("terminal-footer-new-tab").waitForExistence(timeout: 15), "the window did not come back")
-        XCTAssertTrue(dock.waitForNonExistence(timeout: 10), "the dock stayed with nothing in it")
+        XCTAssertFalse(dock.waitForNonExistence(timeout: 5), "the dock went when its last window came back")
+        XCTAssertTrue(orb.exists, "the window back has no orb in the dock")
     }
 
-    /// D107: with Show Every Window in the Dock (the owner, 2026-11-13: "a toggle to allow all windows to show in the
-    /// dock all the time"), the dock opens at launch and lists the open terminal while its window stays open. A pinch
+    /// D107, every window since D119 (the owner, 2026-11-13: "a toggle to allow all windows to show in the dock all the
+    /// time"; 2026-12-16, the dock "initially built as a way for me to see windows and tabs as they need attention"):
+    /// with Into the Dock, the dock opens at launch and lists the open terminal while its window stays open. A pinch
     /// on that orb brings the window forward and closes nothing; put away and brought back, the dock stays.
     /// Usually about 95 s: the runner places no tap on visionOS ("hit point {-1, -1}"), and the pinch on the open
     /// window's orb also lands in the terminal (its log: `tap1 ended at=22,80`, `keyboard taken=true`). A terminal
@@ -88,14 +90,14 @@ final class GlassSessionOrbUITests: XCTestCase {
     func testEveryOpenWindowIsInTheDock() {
         app = XCUIApplication()
         app.launchArguments += ["--ui-testing", UUID().uuidString, "--demo-open", "terminal",
-                                "-com.glasspowertools.orbs.inDock", "YES", "-com.glasspowertools.orbs.everyWindow", "YES"]
+                                "-com.glasspowertools.orbs.inDock", "YES"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
 
         let window = element("terminal-footer-new-tab")
         XCTAssertTrue(window.waitForExistence(timeout: 40), "no terminal window")
         let dock = element("orb-dock")
-        XCTAssertTrue(dock.waitForExistence(timeout: 15), "the dock did not open with the setting on")
+        XCTAssertTrue(dock.waitForExistence(timeout: 15), "the dock did not open with Into the Dock")
         let orb = dock.descendants(matching: .any).matching(identifier: "session-orb").firstMatch
         XCTAssertTrue(orb.waitForExistence(timeout: 10), "the open window has no orb in the dock")
         XCTAssertTrue(window.exists, "listing the window in the dock closed it")
@@ -133,6 +135,8 @@ final class GlassSessionOrbUITests: XCTestCase {
         let orbs = dock.descendants(matching: .any).matching(identifier: "session-orb")
         let both = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: orbs)
         XCTAssertEqual(XCTWaiter().wait(for: [both], timeout: 20), .completed, "two windows, two orbs in the dock")
+        // Both put away: the carry comes 6 s after (D119: the bar shows open windows too, so two orbs came first).
+        XCTAssertTrue(element("session-orb-shrink").waitForNonExistence(timeout: 20), "a window stayed open")
         sleep(1)
         func names() -> [String] {
             orbs.allElementsBoundByIndex.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }.map(\.label)
@@ -146,8 +150,8 @@ final class GlassSessionOrbUITests: XCTestCase {
 
     /// D88: a database goes into the dock as its machine's orb, and comes back with its session:
     /// until the dock, closing a database's window disconnected it, and a session that ended would
-    /// leave no orb in the dock. (The demo desktop is on throwaway storage, which the app does not
-    /// list, so a desktop is not driven here; such a window shrinks where it is.)
+    /// leave no orb in the dock. The dock stays (D119). (The demo desktop is on throwaway storage,
+    /// which the app does not list, so a desktop is not driven here; such a window shrinks where it is.)
     func testADatabaseShrinksIntoTheDockAndComesBackStillConnected() {
         app = XCUIApplication()
         app.launchArguments += ["--ui-testing", UUID().uuidString, "--demo-open", "database",
@@ -170,22 +174,19 @@ final class GlassSessionOrbUITests: XCTestCase {
 
         orb.tap()
         XCTAssertTrue(shrink.waitForExistence(timeout: 15), "the database did not come back")
-        XCTAssertTrue(dock.waitForNonExistence(timeout: 10), "the dock stayed with nothing in it")
+        XCTAssertFalse(dock.waitForNonExistence(timeout: 5), "the dock went when its last window came back")
     }
 
-    // MARK: The dock's line, scroll, Connections menu and sides (the owner, 2026-10-26; 2026-11-05)
+    // MARK: The bar's row, sizes, scroll, Connections menu and side (the owner, 2026-10-26; 2026-11-05; 2026-12-16)
 
-    /// Two terminal windows shrunk into the dock as they open: a row, or a column (`vertical`); its longest
-    /// shortened to `longest`, so one orb is out of sight; resized to `size` (a hand on its corner, which the runner
-    /// cannot drag).
-    private func dockTwoTerminals(vertical: Bool = false, longest: Int? = nil,
-                                  resizedTo size: String? = nil) -> (dock: XCUIElement, orbs: XCUIElementQuery, connections: XCUIElement) {
+    /// Two terminal windows shrunk into the dock as they open, at one of its five sizes (`stop`, the middle one
+    /// unless given); its widest shortened to `longest`, so one orb is out of sight.
+    private func dockTwoTerminals(stop: Int? = nil, longest: Int? = nil) -> (dock: XCUIElement, orbs: XCUIElementQuery, connections: XCUIElement) {
         app = XCUIApplication()
         app.launchArguments += ["--ui-testing", UUID().uuidString, "--demo-open", "terminal-move",
                                 "--demo-session-orb", "-com.glasspowertools.orbs.inDock", "YES"]
-            + (vertical ? ["-com.glasspowertools.orbs.dockOrientation", "vertical"] : [])
+            + (stop.map { ["-com.glasspowertools.orbs.dockSize.stop", String($0)] } ?? [])
             + (longest.map { ["--demo-dock-longest", String($0)] } ?? [])
-            + (size.map { ["--demo-dock-resize", $0] } ?? [])
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
         let dock = element("orb-dock")
@@ -193,71 +194,52 @@ final class GlassSessionOrbUITests: XCTestCase {
         let orbs = dock.descendants(matching: .any).matching(identifier: "session-orb")
         let both = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: orbs)
         XCTAssertEqual(XCTWaiter().wait(for: [both], timeout: 20), .completed, "two windows, two orbs in the dock")
+        // Every window is in the bar, open or put away: wait for both windows to have gone into it.
+        let away = element("session-orb-shrink")
+        XCTAssertTrue(away.waitForNonExistence(timeout: 20), "a window stayed open")
         let connections = dock.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open Connections")).firstMatch
-        XCTAssertTrue(connections.waitForExistence(timeout: 10), "no Connections orb in the dock")
-        // The landing, and the resize asked for four seconds after the dock opened.
-        sleep(size == nil ? 3 : 7)
-        // At its start. The two windows dock a moment apart, and when the dock opens between them the second is an
-        // orb docked out of sight, which the dock scrolls to (as it should); when it opens after both, nothing
-        // scrolls. Each then began scrolled or not by that race (2026-11-05: the quick-drag test started with
+        XCTAssertTrue(connections.waitForExistence(timeout: 10), "no Connections in the dock")
+        // The landing.
+        sleep(3)
+        // At its start. The two windows dock a moment apart, and an orb docked out of sight is scrolled to (as it
+        // should be), so each test began scrolled or not by that race (2026-11-05: the quick-drag test started with
         // Connections at -246, the two dockings 44 ms apart in the app's log, and failed).
-        let above = element("orb-dock-more-above")
-        for _ in 0..<3 where above.exists {
-            above.tap()
+        let back = element("orb-dock-more-left")
+        for _ in 0..<3 where back.exists {
+            back.tap()
             sleep(1)
         }
         return (dock, orbs, connections)
     }
 
-    /// "An orientation selection for the dock. horizontal or vertical" (2026-11-05): a row, Connections then each orb
-    /// beside the last; a column, each below the last.
-    func testTheDockIsARowOrAColumn() {
-        let (_, orbs, connections) = dockTwoTerminals()
+    /// Always a row (D119): Connections, then each orb beside the last, one orb high at the middle size, three
+    /// quarters of 320 and its insets (`GlassOrbBar`). A dock set vertical before 0.4.705 was a column whose top
+    /// climbed out of sight as it grew (the owner, 2026-12-16: "The main dock is showing out side of the display").
+    func testTheDockIsARow() {
+        let (dock, orbs, connections) = dockTwoTerminals()
         let row = orbs.allElementsBoundByIndex.map(\.frame).sorted { $0.minX < $1.minX }
         let lead = connections.frame
         XCTAssertTrue(row.allSatisfy { abs($0.midY - lead.midY) < lead.height / 2 }, "not one row: \(row) \(lead)")
         XCTAssertGreaterThan(row[0].minX, lead.maxX, "the first orb is not beside Connections")
         XCTAssertGreaterThan(row[1].minX, row[0].maxX - 20, "the second orb is not beside the first: \(row)")
+        XCTAssertEqual(dock.frame.height, 0.75 * (320 + 2 * 16), accuracy: 2, "not one orb high at the middle size: \(dock.frame)")
+        // For the capture from outside.
+        sleep(4)
+    }
+
+    /// "It's too big on vision pro, like it needs a 1/2 size version (or a slider with 5 stops)" (2026-12-16): at the
+    /// smallest of its five sizes the bar is half as high, and narrower by a third, though no narrower than a window may
+    /// be (`GlassOrbBar.narrowest`, 320): Connections and two windows take 293 there.
+    func testTheDockHasFiveSizes() {
+        let (middle, _, _) = dockTwoTerminals()
+        let atMiddle = middle.frame.size
         app.terminate()
 
-        let (_, column, top) = dockTwoTerminals(vertical: true)
-        let stacked = column.allElementsBoundByIndex.map(\.frame).sorted { $0.minY < $1.minY }
-        XCTAssertGreaterThan(stacked[0].minY, top.frame.maxY - 20, "the first orb is not below Connections")
-        XCTAssertGreaterThan(stacked[1].minY, stacked[0].maxY - 20, "the second orb is not below the first: \(stacked)")
-        // For the capture from outside.
-        sleep(6)
-    }
-
-    /// "Make sure the a pinch and drag scrolls the dock 100% of the time": a dock too short for its
-    /// orbs scrolls under a quick drag that starts on an orb, and the orb is not carried.
-    func testAQuickDragOnAnOrbScrollsTheDock() {
-        // Connections and one orb in view, the other below.
-        let (_, orbs, connections) = dockTwoTerminals(vertical: true, longest: 700)
-        let highest = orbs.allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY }!
-        let before = connections.frame.minY
-        let names = orbs.allElementsBoundByIndex.map(\.label)
-        highest.swipeUp()
-        sleep(2)
-        XCTAssertLessThan(connections.frame.minY, before - 40, "the dock did not scroll: Connections stayed at \(before)")
-        XCTAssertEqual(orbs.allElementsBoundByIndex.map(\.label), names, "a quick drag carried an orb")
-    }
-
-    /// Resized by hand to 500x900 (a hand on its corner, which the runner can't drag): the length along its row is the
-    /// dock's longest from now on, to whole orbs, and its height goes back to one orb's (the owner, 2026-11-05: "if it
-    /// will fit one more and i rezize to ftt, that should be the new max width"). 500 holds Connections and one orb,
-    /// whole; the other is past the end, with an arrow to it.
-    func testAResizedDockKeepsItsLengthInWholeOrbs() {
-        let (dock, orbs, connections) = dockTwoTerminals(resizedTo: "500x900")
-        let back = expectation(for: NSPredicate { _, _ in dock.frame.height < 400 }, evaluatedWith: nil)
-        _ = XCTWaiter().wait(for: [back], timeout: 15)
-        let frame = dock.frame
-        XCTAssertEqual(frame.height, 320 + 2 * 16, accuracy: 2, "the dock is not one row of orbs tall: \(frame.size)")
-        let row = orbs.allElementsBoundByIndex.map(\.frame).sorted { $0.minX < $1.minX }
-        XCTAssertEqual(row.count, 2)
-        XCTAssertTrue(row[0].minX >= frame.minX && row[0].maxX <= frame.maxX, "the first orb isn't whole in it: \(row[0]) \(frame)")
-        XCTAssertGreaterThan(row[1].midX, frame.maxX, "the second orb isn't past its end: \(row[1]) \(frame)")
-        XCTAssertLessThan(frame.width, 600, "it kept its orbs' length, not the hand's: \(frame.size)")
-        XCTAssertTrue(element("orb-dock-more-right").waitForExistence(timeout: 5), "no arrow to the orb past its end")
+        let (smallest, orbs, connections) = dockTwoTerminals(stop: 0)
+        let size = smallest.frame.size
+        XCTAssertEqual(size.height, 0.5 * (320 + 2 * 16), accuracy: 2, "not half an orb high: \(size)")
+        XCTAssertEqual(size.width, max(320, atMiddle.width * 0.5 / 0.75), accuracy: 4,
+                       "not two thirds of the middle size, or a window's narrowest: \(size) \(atMiddle)")
         let lead = connections.frame
         XCTAssertTrue(orbs.allElementsBoundByIndex.allSatisfy { abs($0.frame.midY - lead.midY) < lead.height / 2 },
                       "the orbs are not in Connections' row")
@@ -265,36 +247,55 @@ final class GlassSessionOrbUITests: XCTestCase {
         sleep(4)
     }
 
-    /// "We need end arrows to show that there's more to scroll to in the dock": a column showing two of
-    /// its three orbs has an arrow at its foot and none at its head; a pinch on it scrolls an orb, and
-    /// the arrow at its head comes.
+    /// "Make sure the a pinch and drag scrolls the dock 100% of the time": a dock too short for its
+    /// orbs scrolls under a quick drag that starts on an orb, and the orb is not carried.
+    func testAQuickDragOnAnOrbScrollsTheDock() {
+        // Connections and one orb in view, the other past the end.
+        let (_, orbs, connections) = dockTwoTerminals(longest: 400)
+        let first = orbs.allElementsBoundByIndex.min { $0.frame.minX < $1.frame.minX }!
+        let before = connections.frame.minX
+        let names = orbs.allElementsBoundByIndex.map(\.label)
+        first.swipeLeft()
+        sleep(2)
+        XCTAssertLessThan(connections.frame.minX, before - 40, "the dock did not scroll: Connections stayed at \(before)")
+        XCTAssertEqual(orbs.allElementsBoundByIndex.map(\.label), names, "a quick drag carried an orb")
+    }
+
+    /// "We need end arrows to show that there's more to scroll to in the dock": a bar showing one of
+    /// its two orbs has an arrow at its end and none at its start; a pinch on it scrolls an orb, and
+    /// the arrow at its start comes.
     func testTheDockShowsArrowsWhereThereIsMore() {
-        let (_, _, connections) = dockTwoTerminals(vertical: true, longest: 700)
-        let below = element("orb-dock-more-below"), above = element("orb-dock-more-above")
-        XCTAssertTrue(below.waitForExistence(timeout: 10), "no arrow where there is more below")
-        XCTAssertFalse(above.exists, "an arrow above, with nothing there")
-        let before = connections.frame.minY
-        below.tap()
-        XCTAssertTrue(above.waitForExistence(timeout: 5), "no arrow above after scrolling down")
-        XCTAssertLessThan(connections.frame.minY, before - 100, "the arrow did not scroll the dock a row")
-        XCTAssertFalse(below.exists, "an arrow below, with nothing more there")
+        let (_, _, connections) = dockTwoTerminals(longest: 400)
+        let ahead = element("orb-dock-more-right"), back = element("orb-dock-more-left")
+        XCTAssertTrue(ahead.waitForExistence(timeout: 10), "no arrow where there is more")
+        XCTAssertFalse(back.exists, "an arrow at the start, with nothing there")
+        let before = connections.frame.minX
+        ahead.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no arrow at the start after scrolling")
+        XCTAssertLessThan(connections.frame.minX, before - 60, "the arrow did not scroll the dock an orb")
+        XCTAssertFalse(ahead.exists, "an arrow at the end, with nothing more there")
     }
 
     /// "Clicking the orb icon puts the window into the dock, but because the dock 'window' shrunk when the window was
-    /// moved out of the dock, it gets reinserted on a new row. That's not expected behavior" (2026-11-05): an orb
-    /// brings its window back, the dock shrinks, and the window goes into the dock again, into the same row.
+    /// moved out of the dock, it gets reinserted on a new row. That's not expected behavior" (2026-11-05); "It doesn't
+    /// stay in position when the last window moves" (2026-12-16): an orb brings its window back and keeps its place,
+    /// so the bar keeps its size; the window goes into it again, into the same row.
     func testAWindowDockedAgainGoesBackIntoTheRow() {
         let (dock, orbs, connections) = dockTwoTerminals()
         let before = dock.frame.size
+        let names = orbs.allElementsBoundByIndex.map(\.label)
         orbs.firstMatch.tap()
         let shrink = element("session-orb-shrink")
         XCTAssertTrue(shrink.waitForExistence(timeout: 15), "the window did not come back")
-        let shrunk = expectation(for: NSPredicate { _, _ in dock.frame.width < before.width - 100 }, evaluatedWith: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [shrunk], timeout: 15), .completed, "the dock did not shrink: \(dock.frame)")
+        sleep(2)
+        XCTAssertEqual(orbs.count, 2, "the window back has no orb in the dock")
+        XCTAssertEqual(dock.frame.width, before.width, accuracy: 2, "the dock changed size as a window came back: \(dock.frame)")
         shrink.tap()
-        let back = expectation(for: NSPredicate { _, _ in orbs.count == 2 && dock.frame.width > before.width - 2 }, evaluatedWith: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [back], timeout: 20), .completed, "the dock did not grow back: \(dock.frame)")
+        XCTAssertTrue(shrink.waitForNonExistence(timeout: 10), "the window did not go back into the dock")
+        sleep(2)
+        XCTAssertEqual(dock.frame.size.width, before.width, accuracy: 2, "the dock changed size: \(dock.frame)")
         XCTAssertEqual(dock.frame.height, before.height, accuracy: 2, "the dock grew a row: \(dock.frame)")
+        XCTAssertEqual(orbs.allElementsBoundByIndex.map(\.label), names, "the orbs changed places")
         let lead = connections.frame
         for orb in orbs.allElementsBoundByIndex {
             XCTAssertLessThan(abs(orb.frame.midY - lead.midY), lead.height / 2, "an orb is not in Connections' row: \(orb.frame)")
@@ -307,7 +308,7 @@ final class GlassSessionOrbUITests: XCTestCase {
     /// Settings (the owner, 2026-10-27: "No menu on the connections icon
     /// with pinch and hold").
     func testHoldingConnectionsInTheDockOpensItsMenu() {
-        let (_, _, connections) = dockTwoTerminals(resizedTo: nil)
+        let (_, _, connections) = dockTwoTerminals()
         connections.press(forDuration: 1.5)
         // A menu's items are found by their words, as the library's row menu is.
         let settings = app.buttons["Dock Settings"].firstMatch
@@ -317,18 +318,15 @@ final class GlassSessionOrbUITests: XCTestCase {
         sleep(4)
     }
 
-    /// "The windows (in dock mode) should know not to appear on the top in a vertical oriented dock,
-    /// it should appear to the left or right": from a vertical dock, a window comes back beside it. The
-    /// simulator's head faces straight ahead, so it comes back to the dock's trailing side. The
-    /// runner reads each window's frame in that window's own space, so the dock says the side it
-    /// chose (`orb-dock-last-side`); where the window stands is the capture's to show.
-    func testAWindowFromATallDockComesBackBesideIt() {
-        let (dock, orbs, _) = dockTwoTerminals(vertical: true)
-        XCTAssertEqual(dock.value as? String, "tall")
+    /// A window from the bar comes back above it (D88, D119). Beside a vertical dock until 0.4.705
+    /// (2026-10-26). The runner reads each window's frame in that window's own space, so the dock says
+    /// the side it chose (`orb-dock-last-side`); where the window stands is the capture's to show.
+    func testAWindowFromTheDockComesBackAboveIt() {
+        let (_, orbs, _) = dockTwoTerminals()
         orbs.firstMatch.tap()
         XCTAssertTrue(element("terminal-footer-new-tab").waitForExistence(timeout: 15), "the window did not come back")
-        XCTAssertEqual(element("orb-dock-last-side").value as? String, "trailing",
-                       "a window from a tall dock did not come back beside it")
+        XCTAssertEqual(element("orb-dock-last-side").value as? String, "above",
+                       "a window from the dock did not come back above it")
         // For the capture from outside.
         sleep(4)
     }

@@ -154,9 +154,11 @@ struct MacLocalTerminalPaneView: View {
                         appearance: resolved.theme.resolvedAppearance
                     )
                     // What the window shows behind its text (D84).
+                    // This Mac's terminal: its agent's plan is the one this Mac's agents report (Plan Limits).
                     TerminalBackdropView(style: resolved.lookStyle, theme: resolved.theme,
                                          activity: hostModel.outputActivity,
-                                         agent: resolved.lookStyle.usesAgent ? agent() : nil, findAgent: agent)
+                                         agent: resolved.lookStyle.usesAgent ? agent() : nil, findAgent: agent,
+                                         ringsPlanLimits: true)
                 }
             }
             // A framed canvas: the background is clipped to the session canvas's corner radius

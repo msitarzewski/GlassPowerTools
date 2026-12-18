@@ -45,8 +45,17 @@ tar -xzf "$work/m.tgz" -C "$work" package/dist/mermaid.min.js package/LICENSE 2>
   || tar -xzf "$work/m.tgz" -C "$work" package/dist/mermaid.min.js || { say "tarball lacks dist/mermaid.min.js; keeping ${current:-none}"; exit 0; }
 python3 "$ROOT/Tools/Mermaid/mermaid-licenses.py" --pin-embedded "$work/licenses.json" "$work/package/dist/mermaid.min.js" \
   || { say "could not read the bundled versions; keeping ${current:-none}"; exit 0; }
+# What the bundle carries from other projects, as the release names it (13.0.0 on: its packages declare no
+# dependencies, so the npm install above lists only Mermaid's own).
+tar -xzf "$work/m.tgz" -C "$work" package/THIRD_PARTY_NOTICES 2>/dev/null
+if [ -f "$work/package/THIRD_PARTY_NOTICES" ]; then
+  python3 "$ROOT/Tools/Mermaid/mermaid-licenses.py" --notices "$work/licenses.json" "$work/package/THIRD_PARTY_NOTICES" \
+    || { say "WARNING: $latest's third-party notices could not be listed, or bring a licence nobody has reviewed (above); keeping ${current:-none}"; exit 0; }
+fi
 cp "$work/package/dist/mermaid.min.js" "$DEST/mermaid.min.js"
 [ -f "$work/package/LICENSE" ] && cp "$work/package/LICENSE" "$DEST/LICENSE"
+if [ -f "$work/package/THIRD_PARTY_NOTICES" ]; then cp "$work/package/THIRD_PARTY_NOTICES" "$DEST/THIRD_PARTY_NOTICES"
+else rm -f "$DEST/THIRD_PARTY_NOTICES"; fi
 echo "$latest" > "$DEST/VERSION"
 cp "$work/licenses.json" "$LIST"
 python3 "$ROOT/Tools/Licenses/generate-acknowledgements.py" || say "WARNING: acknowledgements not rebuilt; run Tools/Licenses/generate-acknowledgements.py"

@@ -223,8 +223,27 @@ final class TerminalWorkerFollower {
     private func doHere(_ plan: TerminalWindowFollowing.Plan, made: [TerminalFollowedSession: Int],
                         _ capability: GlassTerminalCapability) {
         let manager = capability.runtime.sessionManager
+        if !plan.extras.isEmpty {
+            Logger.ssh.notice("Windows: \(plan.extras.values.joined().count, privacy: .public) session(s) shown in two tabs of one window; the copies close")
+        }
         #if os(macOS)
         let registry = MacWorkspacePreviewRegistry.shared
+        // A second tab on a session an earlier tab of the window shows: closed, its session running on.
+        for (windowID, sessions) in plan.extras {
+            guard let controller = registry.shownController(windowID: windowID),
+                  let following = registry.following(windowID: windowID) else { continue }
+            let panes = controller.tabs.flatMap { tab in tab.followedTabs.map { (tab: tab, followed: $0) } }
+            var closingTabs = Set<UUID>()
+            for copy in TerminalWindowFollowing.extraCopies(panes, of: sessions, key: { $0.followed.tab }) {
+                // A split tab loses that pane; a tab left with none closes.
+                if (copy.tab.state.root?.paneIDs.count ?? 0) <= 1 {
+                    closingTabs.insert(copy.tab.workspaceID)
+                } else {
+                    copy.tab.removePane(copy.followed.paneID, sessionManager: manager)
+                }
+            }
+            if !closingTabs.isEmpty { following.close(closingTabs) }
+        }
         for (windowID, sessions) in plan.close {
             guard let controller = registry.shownController(windowID: windowID),
                   let following = registry.following(windowID: windowID) else { continue }
@@ -258,6 +277,14 @@ final class TerminalWorkerFollower {
             }
         }
         #else
+        // A second terminal on a session an earlier one of the window shows: closed, its session running on.
+        for (windowID, sessions) in plan.extras {
+            guard let workgroup = manager.workgroup(for: windowID) else { continue }
+            for copy in TerminalWindowFollowing.extraCopies(Self.followedTerminals(of: workgroup, manager), of: sessions,
+                                                            key: { $0.tab }) {
+                manager.closeSession(copy.terminal.id, inWorkgroup: windowID)
+            }
+        }
         for (windowID, sessions) in plan.close {
             guard let workgroup = manager.workgroup(for: windowID) else { continue }
             let closing = Set(sessions)

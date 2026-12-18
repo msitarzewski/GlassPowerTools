@@ -191,8 +191,9 @@ private struct GlassConnectionsIdleShrinkModifier: ViewModifier {
     /// for, a host key to confirm, what failed), is in use, or was asked for: then it stays open.
     private func comeBackAsLeft() async {
         let wasDocked = GlassOrbDockModel.shared.takeConnectionsWereDocked()
-        // A dock that shows every window is up from the launch (2026-11-13), not only once a window goes in.
-        if inDock, GlassOrbDockEveryWindow.isOn(in: GlassUITestRun.settingsDefaults) {
+        // The bar of every window is up from the launch while Shrink to Orb goes into it (D119), not only once a
+        // window goes in. visionOS may have restored it already; asking again brings it forward.
+        if inDock {
             GlassOrbDockModel.shared.open(with: openWindow)
         }
         let askedAtLaunch = GlassConnectionsRequests.shared.untrackedCount

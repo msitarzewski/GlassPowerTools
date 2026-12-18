@@ -7,11 +7,18 @@ release and writes each package's name, version, licence and licence text.
 
 Usage: mermaid-licenses.py <node_modules> <mermaid version> <output.json>
        mermaid-licenses.py --pin-embedded <list.json> <mermaid.min.js>
+       mermaid-licenses.py --notices <list.json> <THIRD_PARTY_NOTICES>
 
 The second form corrects the list to the versions the bundle itself declares (2026-10-12). npm
 resolves a dependency's range to its newest release, while the bundle carries the one Mermaid was
 built with: the list said DOMPurify 3.4.16 for a bundle holding 3.4.12, and an advisory scan read
 the wrong version from it.
+
+The third adds the code Mermaid carries from other projects, as the release's own THIRD_PARTY_NOTICES
+names it (2026-12-16). From 13.0.0 Mermaid's packages declare no dependencies: the bundle carries
+re-implementations instead (d3-sankey's layout, venn.js, ZenUML's renderer and others), so an npm
+install showed only Mermaid's own 37 packages and the acknowledgements lost every third-party notice.
+Each section is kept whole, with its name, the release it follows and its licence.
 
 Exit 3 when a package's licence is not one already reviewed below. The caller then keeps the
 bundled Mermaid it has: a licence nobody has read does not ship.
@@ -64,9 +71,71 @@ def pin_embedded(list_path, bundle_path):
         handle.write("\n")
 
 
+# A notice's licence, as its section names it ("used under the BSD 3-Clause License", or a heading line such as
+# "MIT License"), by its SPDX id.
+NOTICE_LICENCES = {"BSD 3-Clause": "BSD-3-Clause", "BSD 2-Clause": "BSD-2-Clause", "ISC": "ISC", "MIT": "MIT",
+                   "Apache": "Apache-2.0"}
+
+
+def notice_sections(text):
+    """Each section of a THIRD_PARTY_NOTICES file: a title underlined with dashes, then its text to the next title."""
+    lines = text.splitlines()
+    starts = [i for i in range(len(lines) - 1)
+              if lines[i].strip() and re.fullmatch(r"-{3,}", lines[i + 1].strip())]
+    sections = []
+    for number, start in enumerate(starts):
+        end = starts[number + 1] if number + 1 < len(starts) else len(lines)
+        sections.append((lines[start].strip(), "\n".join(lines[start + 2:end]).strip()))
+    return sections
+
+
+def notice_licence(body):
+    named = re.search(r"used under\s+the\s+(.+?)\s+License", body, re.DOTALL)
+    names = [" ".join(named.group(1).split())] if named else []
+    names += [line.strip()[:-len(" License")] for line in body.splitlines() if line.strip().endswith(" License")]
+    for name in names:
+        if name in NOTICE_LICENCES:
+            return NOTICE_LICENCES[name]
+    return "UNKNOWN"
+
+
+def add_notices(list_path, notices_path):
+    with open(notices_path, encoding="utf-8") as handle:
+        sections = notice_sections(handle.read())
+    if not sections:
+        print("mermaid-licenses: no notices read from " + notices_path, file=sys.stderr)
+        sys.exit(2)
+    with open(list_path, encoding="utf-8") as handle:
+        listing = json.load(handle)
+    # Again from the file each time: a notice dropped by a later release goes from the list too.
+    packages = [entry for entry in listing["packages"] if not entry.get("notice")]
+    unreviewed = []
+    for name, body in sections:
+        licence = notice_licence(body)
+        if licence not in REVIEWED:
+            unreviewed.append(f"{name}: {licence}")
+        entry = {"name": name, "license": licence, "notice": True,
+                 "texts": [{"title": "THIRD_PARTY_NOTICES", "body": body}]}
+        release = re.search(r"release\s+(\d+\.\d+\.\d+)", body)
+        if release:
+            entry["version"] = release.group(1)
+        packages.append(entry)
+    if unreviewed:
+        print("mermaid-licenses: licence not yet reviewed — " + "; ".join(unreviewed), file=sys.stderr)
+        sys.exit(3)
+    listing["packages"] = sorted(packages, key=lambda entry: (entry["name"], entry.get("version", "")))
+    with open(list_path, "w", encoding="utf-8") as handle:
+        json.dump(listing, handle, indent=1, ensure_ascii=False, sort_keys=True)
+        handle.write("\n")
+    print(f"mermaid-licenses: {len(sections)} notices of code carried from other projects")
+
+
 def main():
     if sys.argv[1] == "--pin-embedded":
         pin_embedded(sys.argv[2], sys.argv[3])
+        return
+    if sys.argv[1] == "--notices":
+        add_notices(sys.argv[2], sys.argv[3])
         return
     root, version, output = sys.argv[1], sys.argv[2], sys.argv[3]
     packages, unreviewed = {}, []

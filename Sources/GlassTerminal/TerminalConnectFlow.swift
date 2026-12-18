@@ -266,12 +266,19 @@ struct TerminalConnectFlow: ViewModifier {
             for request in runtime.takeRequests() { handle(request) }
         }
         .onChange(of: pageIsFocused) { _, focused in
-            if focused { for request in runtime.takeRequests() { handle(request) } }
+            guard focused else { return }
+            for request in runtime.takeRequests() { handle(request) }
+            #if os(visionOS) || os(iOS)
+            reopenWorkgroupsFromLastRun()
+            #endif
         }
         #if os(visionOS) || os(iOS)
         // W15: the last run's terminal windows and tabs, once the library has loaded (until then
-        // the terminal knows no saved servers) — once per launch, whichever window asks first.
+        // the terminal knows no saved servers) — once per launch, whichever window asks first of
+        // those that carry out requests: what they say as they connect is shown where it was asked
+        // (Vision Pro's bar, up from launch, said it over its orbs; 2026-12-16).
         .onChange(of: runtime.catalogLoads, initial: true) { _, _ in
+            guard pageIsFocused else { return }
             reopenWorkgroupsFromLastRun()
         }
         #endif
@@ -861,11 +868,18 @@ struct TerminalConnectFlow: ViewModifier {
     /// comes forward on the first of them (the owner, 2026-10-15). A window that has closed since
     /// the menu showed it gets a new window instead, as Open N in New Window makes.
     private func addTmuxSessions(_ targets: [TerminalTmuxTarget], toWindow windowID: UUID) {
+        /// A session the window shows already isn't opened in it again: a second tab on it was only a copy (2026-12-16).
+        func notShown(in shown: [TerminalFollowedSession]) -> [TerminalTmuxTarget] {
+            let shown = Set(shown)
+            return targets.filter { !shown.contains(TerminalFollowedSession(machine: $0.serverID, name: $0.name)) }
+        }
         #if os(macOS)
         guard let window = MacWorkspacePreviewRegistry.shared.tabAdder(windowID: windowID) else {
             openTmuxSessionsTogether(targets)
             return
         }
+        let controller = MacWorkspacePreviewRegistry.shared.shownController(windowID: windowID)
+        let targets = notShown(in: controller?.tabs.flatMap(\.followedTabs).map(\.tab.session) ?? [])
         let plan = TerminalOpenTogether.plan(targets, servers: serverManager.servers, room: window.room)
         var failures = plan.notOpened
         for (target, tab) in zip(plan.opening, TerminalOpenTogether.macLaunchRequests(for: plan.opening).flatMap(\.tabs))
@@ -879,6 +893,11 @@ struct TerminalConnectFlow: ViewModifier {
         guard let workgroup = sessionManager.workgroup(for: windowID),
               TerminalWorkgroupOpening.isOpen(windowID, in: sessionManager) else {
             openTmuxSessionsTogether(targets)
+            return
+        }
+        let targets = notShown(in: TerminalWorkerFollower.followedTerminals(of: workgroup, sessionManager).map(\.tab.session))
+        guard !targets.isEmpty else {
+            showOpenWorkgroup(windowID)
             return
         }
         let servers = serverManager.servers

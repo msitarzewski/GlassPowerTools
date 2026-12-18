@@ -30,6 +30,13 @@ struct TerminalLooksSettingsView: View {
     private static let none = TerminalLookStyle()
     private static let source = "None"
 
+    /// What Plan Limits draws, where it can: this Mac's agents answer for their plans.
+    #if os(macOS)
+    private static let planLimitsWords = " With Plan Limits, a ring around it shows how much of the agent's week is left, and a thin ring inside it the 5-hour window, as Claude Code, Codex and Antigravity on this Mac report them."
+    #else
+    private static let planLimitsWords = ""
+    #endif
+
     var body: some View {
         let style = TerminalLookStyle.resolved(settings)
         Section {
@@ -63,6 +70,17 @@ struct TerminalLooksSettingsView: View {
             if style.backdrop != .none {
                 slider(TerminalWindowSettings.backdropIntensity, global: Self.none.intensity,
                        leading: "Faint", trailing: "Strong", identifier: "terminal-window-backdrop-intensity")
+                #if os(macOS)
+                if style.backdrop == .agent {
+                    GlassWindowSettingRow(TerminalWindowSettings.backdropPlanLimits, overrides: $settings,
+                                          global: Self.none.planLimits, inheritsFrom: Self.source) { value in
+                        GlassSettingLabeled(TerminalWindowSettings.backdropPlanLimits.title) {
+                            Toggle(TerminalWindowSettings.backdropPlanLimits.title, isOn: value)
+                                .accessibilityIdentifier("terminal-window-backdrop-plan-limits")
+                        }
+                    }
+                }
+                #endif
                 if style.backdrop.quickensWithOutput {
                     GlassWindowSettingRow(TerminalWindowSettings.backdropFollowsOutput, overrides: $settings,
                                           global: Self.none.followsOutput, inheritsFrom: Self.source) { value in
@@ -78,7 +96,7 @@ struct TerminalLooksSettingsView: View {
         } header: {
             Text("Look")
         } footer: {
-            Text("Drawn behind the text of \(subject). Coding Agent shows the agent each terminal is running, moving while it works and glowing while it waits for you. Readability darkens it under the text, and more where the text would be hard to read. Moving backgrounds stay still with Reduce Motion or Low Power Mode.")
+            Text("Drawn behind the text of \(subject). Coding Agent shows the agent each terminal is running, moving while it works and glowing while it waits for you.\(Self.planLimitsWords) Readability darkens it under the text, and more where the text would be hard to read. Moving backgrounds stay still with Reduce Motion or Low Power Mode.")
         }
 
         Section {

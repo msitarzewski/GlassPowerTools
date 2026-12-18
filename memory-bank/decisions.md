@@ -991,6 +991,17 @@ of the decision: Mermaid must never be stale. The scheme's build pre-action (`To
 checks the npm registry on every build, and a moved version is downloaded, sha512-verified against
 the registry's integrity field, and built in.
 
+**Observed 2026-12-16 — Mermaid 13.0.0.** The pre-action took 13.0.0 at a 0.4.705 build. It is a new design:
+no DOMPurify ("v13 has no HTML sanitizer: output is safe by construction"), labels drawn as SVG text only
+(HTML in a label shows as written), and packages that declare no dependencies, so the npm install the
+licence list came from named only Mermaid's own 37 and the acknowledgements lost every third-party
+notice; the full suite caught it. The release's own `THIRD_PARTY_NOTICES` names the carried code (d3
+layouts, venn.js, fmin, ZenUML): `mermaid-licenses.py --notices` now adds each section to the list, the
+updater keeps the file beside `mermaid.min.js`, and `AcknowledgementsTests` checks each is acknowledged
+whole. The page's policy is unchanged and is still what stops scripts. Checked in a browser under that
+policy, light and dark, preview and single-diagram view: eight diagram kinds draw, a hostile label stays
+text, a syntax error says where. The look changed upstream (dark mode's nodes navy, not gray).
+
 ## D36 — A TextKit 1 backend for the Mac editor — Implemented 2026-09-23
 
 **Context.** [Text engine research](tasks/2026-09/2026-09-23_text-engine-research.md) — the state of the art in native Mac editors — on the
@@ -2652,3 +2663,33 @@ Open here or Open here and elsewhere; in a group the line says only where it is 
 (`GlassRunningSession.line(inGroup:)`). Rows carry no device icons, and the row menu's "Open <device>'s Window Here"
 is gone. Search finds a group by its name or its device's, with all it holds, else the sessions in it found. The
 confirmation rules are unchanged.
+
+## D119 — Vision Pro's orb dock is a bar of every window that stays up — Approved 2026-12-16, implemented (0.4.705, not released)
+**Why.** The owner, 2026-12-16, after a vertical dock with every window shown stood its top, and Connections, out of
+sight: "Is there a better design for the dock all together? It was initially built as a way for me to see windows and
+tabs as they need attention. The version we have right now isn't working... it has to be resized manually as windows
+are added to it, it does this weird thing we encountered tonight. It's too big on vision pro, like it needs a 1/2 size
+version (or a slider with 5 stops). It doesn't stay in position when the last window moves and the connections shows
+up. It's just kind of a mess." Causes found: visionOS keeps a window's bar where it is and grows the window up from it,
+so a column climbed out of view; the dock's own late fit was taken for a hand's resize and kept; it closed when empty
+and reopened wherever visionOS put it, having opted out of restoration. Of the options offered (a bar of every window;
+a widget pinned in the room, deferred; a smaller fix), he chose the first: "Yep, let's see a first."
+**Decided.** On Vision Pro only (the Mac's dock is unchanged), `GlassOrbBar`:
+- Always a row (`GlassOrbDockOrientation` ignored there): one height only widens around its bar.
+- Every window, always (D107's setting retired there): put away at full strength, open fainter, one whose sessions
+  want the person (`GlassOpenSession.wants`) at full strength and 48 points forward in depth, in its own place. It does
+  not reorder: a line reshuffling as agents go between working and waiting would defeat finding a window by place.
+- Five sizes, 0.5 to 1 (`com.glasspowertools.orbs.dockSize.stop`, the middle to start); each orb drawn at full size
+  and scaled whole. Connections a button at three quarters of its old orb, no longer a third larger than the rest.
+- Sized by its content (`.windowResizability(.contentSize)`, the frame outside the look too): no corner to drag,
+  nothing kept, past 1700 points it scrolls. The hand-resize machinery (`GlassWindowSizer`, kept lengths) went.
+- Up while Shrink to Orb is Into the Dock: opened at launch and when the setting is chosen; closes only when the
+  setting is off and nothing is put away in it (`GlassOrbBar.closes`). Restoration no longer disabled, so visionOS
+  keeps it in place and it can be locked in the room.
+- Windows come back above it. The orientation, Show Every Window and vertical-side settings left Vision Pro's Settings.
+- Each orb keeps the place it came to as its window goes in and out (`GlassOrbDockOrder.note`), kept as moves are.
+- It carries out the capabilities' requests (connections, their questions, the last run's windows) only while no
+  Connections window is on screen (`glassCarriesOutRequestsWithoutConnections`, the Duo's gate): up from launch, it
+  had taken them first and shown a failed connection over its orbs.
+A widget pinned to a wall (visionOS 26) stays a possible later step; it cannot be tested in the simulator.
+**Seen:** `tasks/2026-12/2026-12-16_vision-dock-column.md`.

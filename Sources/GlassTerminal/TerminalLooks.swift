@@ -116,6 +116,8 @@ nonisolated extension TerminalWindowSettings {
     static let backdropTone = GlassWindowSetting<Double>.unit("terminal.backdropTone", title: "Tone to Theme")
     static let backdropFollowsOutput = GlassWindowSetting<Bool>("terminal.backdropFollowsOutput",
                                                                 title: "Quicken with Output")
+    /// The Coding Agent look's ring of the agent's plan left (the owner, 2026-12-15): on unless turned off.
+    static let backdropPlanLimits = GlassWindowSetting<Bool>("terminal.backdropPlanLimits", title: "Plan Limits")
     static let readability = GlassWindowSetting<Double>.unit("terminal.readability", title: "Readability")
     static let glow = GlassWindowSetting<Double>.unit("terminal.glow", title: "Text Glow")
     static let glowColor = GlassWindowSetting<TerminalGlowColor>.choice("terminal.glowColor", title: "Glow Color")
@@ -124,7 +126,8 @@ nonisolated extension TerminalWindowSettings {
     /// Every setting of a window's look (D84): what "Start from" replaces.
     static var lookStyleKeys: Set<String> {
         [backdrop.key, backdropPicture.key, backdropIntensity.key, backdropBlur.key, backdropPixelate.key,
-         backdropTone.key, backdropFollowsOutput.key, readability.key, glow.key, glowColor.key, phosphor.key]
+         backdropTone.key, backdropFollowsOutput.key, backdropPlanLimits.key, readability.key, glow.key, glowColor.key,
+         phosphor.key]
     }
 }
 
@@ -140,6 +143,8 @@ nonisolated struct TerminalLookStyle: Equatable {
     var pixelate: Double = 0
     var tone: Double = 0
     var followsOutput = true
+    /// The Coding Agent look rings the share of the agent's plan left, where the agent says it.
+    var planLimits = true
     var readability: Double = 0.35
     var glow: Double = 0
     var glowColor: TerminalGlowColor = .text
@@ -154,6 +159,7 @@ nonisolated struct TerminalLookStyle: Equatable {
         style.pixelate = window[TerminalWindowSettings.backdropPixelate] ?? style.pixelate
         style.tone = window[TerminalWindowSettings.backdropTone] ?? style.tone
         style.followsOutput = window[TerminalWindowSettings.backdropFollowsOutput] ?? style.followsOutput
+        style.planLimits = window[TerminalWindowSettings.backdropPlanLimits] ?? style.planLimits
         style.readability = window[TerminalWindowSettings.readability] ?? style.readability
         style.glow = window[TerminalWindowSettings.glow] ?? style.glow
         style.glowColor = window[TerminalWindowSettings.glowColor] ?? style.glowColor

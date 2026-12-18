@@ -328,19 +328,15 @@ public struct GlassShellSettingsView: View {
     private var orbsInDock = false
     @AppStorage(GlassOrbDock.lookKey, store: GlassUITestRun.settingsDefaults)
     private var dockLookData = Data()
-    @AppStorage(GlassOrbDockOrientation.key, store: GlassUITestRun.settingsDefaults)
-    private var dockOrientation = GlassOrbDockOrientation.horizontal.rawValue
-    @AppStorage(GlassOrbDock.tallSideKey, store: GlassUITestRun.settingsDefaults)
-    private var tallDockSide = GlassOrbDockSide.trailing.rawValue
-    /// Every open window in the dock (the owner, 2026-11-13); the dock opens as it is turned on.
-    @AppStorage(GlassOrbDockEveryWindow.key, store: GlassUITestRun.settingsDefaults)
-    private var everyWindowInDock = false
+    /// One of the bar's five sizes (D119; the owner, 2026-12-16: "a 1/2 size version (or a slider with 5 stops)").
+    @AppStorage(GlassOrbBar.sizeKey, store: GlassUITestRun.settingsDefaults)
+    private var dockSizeStop = GlassOrbBar.defaultStop
     @Environment(\.openWindow) private var openWindow
 
-    /// Where a window shrunk to its orb goes (D88): where it is, or into one dock with the rest. The
-    /// side a window comes back on from a tall dock outside Focus Mode (the owner, 2026-10-27: "Head
-    /// in Focus Mode, else setting"); the dock's own glass and Opacity, following Appearance until set
-    /// here (2026-10-26: "its own, but start with Appearance"), and its size back to fitting its orbs.
+    /// Where a window shrunk to its orb goes (D88): where it is, or into the bar of every window (D119), which comes
+    /// up as it is chosen; the bar's size, of five; its own glass and Opacity, following Appearance until set here
+    /// (2026-10-26: "its own, but start with Appearance"). A row or a column, Show Every Window and the side a window
+    /// came back on from a column went with the bar: always a row, always every window.
     @ViewBuilder
     private var orbsSection: some View {
         Section("Orbs") {
@@ -348,28 +344,27 @@ public struct GlassShellSettingsView: View {
                 Text("Where the Window Is").tag(false)
                 Text("Into the Dock").tag(true)
             }
+            .onChange(of: orbsInDock) { _, on in
+                if on { GlassOrbDockModel.shared.open(with: openWindow) }
+            }
             .accessibilityIdentifier("settings-orbs-dock")
-            Text("Into the Dock gathers your orbs, and Connections, in a row or a column you move by its bar. It grows and shrinks as they come and go, and scrolls when there are more than fit. Pinch an orb to bring its window back above a horizontal dock, or beside a vertical one.")
+            Text("Into the Dock keeps a bar of every window, and Connections, that you move by its bar and that stays where you put it. A window put away is at full strength, an open one fainter, and one that needs you comes forward with its tab lit. Pinch an orb to bring its window back above the bar.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if orbsInDock {
-                dockOrientationPicker
-                Toggle("Show Every Window in the Dock", isOn: $everyWindowInDock)
-                    .onChange(of: everyWindowInDock) { _, on in
-                        if on { GlassOrbDockModel.shared.open(with: openWindow) }
+                LabeledContent("Dock Size") {
+                    Slider(value: Binding(get: { Double(dockSizeStop) }, set: { dockSizeStop = Int($0.rounded()) }),
+                           in: 0...Double(GlassOrbBar.scales.count - 1), step: 1) {
+                        Text("Dock Size")
+                    } minimumValueLabel: {
+                        Image(systemName: "circle.fill").imageScale(.small).accessibilityLabel("Smallest")
+                    } maximumValueLabel: {
+                        Image(systemName: "circle.fill").imageScale(.large).accessibilityLabel("Largest")
                     }
-                    .accessibilityIdentifier("settings-orbs-every-window")
-                Text("Every open window has its orb in the dock, fainter than the ones put away, and the dock stays up. Pinch an open window's orb to bring it to the front.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Picker("Windows From a Vertical Dock", selection: $tallDockSide) {
-                    Text("On Its Left").tag(GlassOrbDockSide.leading.rawValue)
-                    Text("On Its Right").tag(GlassOrbDockSide.trailing.rawValue)
+                    .frame(maxWidth: 320)
+                    .accessibilityValue("\(Int(GlassOrbBar.scale(atStop: dockSizeStop) * 100)) percent")
                 }
-                .accessibilityIdentifier("settings-orbs-tall-side")
-                Text("In Focus Mode they come back on the side away from where you turned to look at the dock. Elsewhere visionOS doesn't say where you are looking.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .accessibilityIdentifier("settings-orbs-dock-size")
             }
         }
         if orbsInDock {
@@ -380,16 +375,6 @@ public struct GlassShellSettingsView: View {
     private var dockLook: Binding<GlassWindowOverrides> {
         Binding(get: { GlassOrbDock.look(from: dockLookData) },
                 set: { dockLookData = GlassOrbDock.data(of: $0) })
-    }
-
-    /// The dock a row or a column (the owner, 2026-11-05: "an orientation selection for the dock").
-    private var dockOrientationPicker: some View {
-        Picker("Dock", selection: $dockOrientation) {
-            ForEach(GlassOrbDockOrientation.allCases, id: \.rawValue) { orientation in
-                Text(orientation.title).tag(orientation.rawValue)
-            }
-        }
-        .accessibilityIdentifier("settings-orbs-dock-orientation")
     }
     #endif
 

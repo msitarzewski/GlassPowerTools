@@ -59,11 +59,71 @@ public enum GlassOrbDockEveryWindow {
         return docked + open.filter { seen.insert($0).inserted }
     }
 
-    /// The opacity of an orb holding `ids`: full while the setting is off, or while any of them is put away; fainter
-    /// when every one is open (a machine's orb holds several).
-    public static func opacity(of ids: [String], docked: (String) -> Bool, everyWindow: Bool) -> Double {
-        guard everyWindow, !ids.contains(where: docked) else { return 1 }
+    /// The opacity of an orb holding `ids`: full while the setting is off, while any of them is put away, or while
+    /// any of them wants the person (`wants`, Vision Pro's bar); fainter when every one is open and quiet (a machine's
+    /// orb holds several).
+    public static func opacity(of ids: [String], docked: (String) -> Bool, everyWindow: Bool, wants: Bool = false) -> Double {
+        guard everyWindow, !wants, !ids.contains(where: docked) else { return 1 }
         return openOpacity
+    }
+}
+
+/// Vision Pro's dock as a bar of every window, rebuilt for what it was made for (D119; the owner, 2026-12-16: "It was
+/// initially built as a way for me to see windows and tabs as they need attention. The version we have right now isn't
+/// working... it has to be resized manually as windows are added to it... It's too big on vision pro, like it needs a
+/// 1/2 size version (or a slider with 5 stops). It doesn't stay in position when the last window moves and the
+/// connections shows up"). Always a row: visionOS keeps a window's bar where it is and grows the window up from it, so
+/// a column climbed out of sight, while a row of one height only widens around its bar. It takes the size of its orbs,
+/// at one of five sizes; nothing is resized by hand or kept. Past its widest it scrolls.
+public enum GlassOrbBar {
+    /// An orb's room at full size: with a ring of tabs, without one, and its height (a ring's width and a little).
+    public static let ringedWidth: CGFloat = 280
+    public static let plainWidth: CGFloat = 200
+    public static let height: CGFloat = 320
+    /// Connections at the bar's start, a button of the app's icon: three quarters of the 184-point orb it was alone
+    /// (`GlassConnectionsWindowSize.orbSide`), and no longer a third larger than the rest.
+    public static let connectionsScale: CGFloat = 0.75
+    public static let connectionsWidth: CGFloat = 184 * connectionsScale
+    /// Between the bar's edge and its orbs, and between Connections and the first orb, at full size.
+    public static let inset: CGFloat = 16
+    public static let connectionsGap: CGFloat = 16
+    /// Its widest, about six orbs with rings at full size; past it, it scrolls. Not scaled: smaller orbs, more of them.
+    public static let widest: CGFloat = 1700
+    /// The narrowest window visionOS makes.
+    public static let narrowest: CGFloat = 320
+    /// How far forward an orb whose window wants the person stands, at full size, toward the person and out of the
+    /// line: the window's tabs glow already, and the orbs keep their places (a line that reordered itself would shuffle
+    /// as agents go between working and waiting).
+    public static let wantsLift: CGFloat = 48
+
+    /// The bar's five sizes, half to whole, and the one it starts at.
+    public static let sizeKey = "com.glasspowertools.orbs.dockSize.stop"
+    public static let scales: [CGFloat] = [0.5, 0.625, 0.75, 0.875, 1]
+    public static let defaultStop = 2
+
+    /// The scale at `stop`, held to the five (a stored value from elsewhere, `defaults write`, can be anything).
+    public static func scale(atStop stop: Int) -> CGFloat {
+        scales[min(max(stop, 0), scales.count - 1)]
+    }
+
+    /// Connections' room, then each orb's, at `scale`.
+    public static func sizes(ringed: [Bool], scale: CGFloat) -> [CGSize] {
+        [CGSize(width: connectionsWidth * scale, height: height * scale)]
+            + ringed.map { CGSize(width: ($0 ? ringedWidth : plainWidth) * scale, height: height * scale) }
+    }
+
+    /// The bar around Connections and orbs (`ringed`, one each) at `scale`: every orb, or the whole ones that fit in
+    /// `widest`; one orb high; never narrower than visionOS makes a window.
+    public static func size(ringed: [Bool], scale: CGFloat, widest: CGFloat = widest) -> CGSize {
+        GlassOrbLine.fitted(sizes(ringed: ringed, scale: scale), .horizontal, inset: inset * scale,
+                            gapAfterFirst: connectionsGap * scale, longest: widest,
+                            minimum: CGSize(width: narrowest, height: 0))
+    }
+
+    /// The bar closes only when Shrink to Orb no longer goes into it and nothing waits in it. Until 0.4.705 it closed
+    /// whenever only Connections was left, and opened again wherever visionOS put it.
+    public static func closes(inDock: Bool, holdsAWindow: Bool, holdsConnections: Bool) -> Bool {
+        !inDock && !holdsAWindow && !holdsConnections
     }
 }
 

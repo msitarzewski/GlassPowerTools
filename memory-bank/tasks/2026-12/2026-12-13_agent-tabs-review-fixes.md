@@ -107,3 +107,9 @@ Done (DOCS). 2026-12-15, his "ship it!": committed and pushed to main with RELEA
 covers the Siri fixes (`a42f29ac`) that 0.4.701 is the first build to carry. Then 0.4.701 (Release, development
 signed) for his Mac, the Duo and the headset. A Claude Code already running keeps the old server until it starts
 again. Not released: a release (notarized Mac build, GitHub, feed, site, TestFlight) is his to call.
+
+Shipped (2026-12-15): `b1c1efbd`, pushed, GitHub's main read back. 0.4.701 built for all three (`<work>/build-701.sh`),
+the built helper holding the new strings. His Mac 07:00 (`install-mac-701.zsh`, detached; read back 0.4.701 (701), no
+crash reports, tmux sessions kept; the build copy unregistered from Launch Services). The Duo 07:00, read back. The
+headset was out of reach for the hour (177 tries); `install-701-vision-wait.zsh` installed it at 15:33 (try 1,335),
+read back 0.4.701 (701).

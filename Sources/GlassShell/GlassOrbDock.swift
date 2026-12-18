@@ -31,17 +31,6 @@ public enum GlassOrbDock {
     /// The dock's own Opacity and Glass over Appearance (`GlassWindowOverrides`, as JSON), set in
     /// Settings ▸ Appearance ▸ Orbs: the owner, 2026-10-26, "its own, but start with Appearance".
     public static let lookKey = "com.glasspowertools.orbs.dockLook"
-    /// The size the person gave the dock ("1200x320"), empty while it fits its orbs in a row; the
-    /// dock snaps around its orbs within it. This device's.
-    public static let sizeKey = "com.glasspowertools.orbs.dockSize"
-    /// The side a window comes back on from a tall dock, outside Focus Mode (`GlassOrbDockSide`'s
-    /// raw value; its right when unset). Settings ▸ Appearance ▸ Orbs; this device's.
-    public static let tallSideKey = "com.glasspowertools.orbs.tallDockSide"
-
-    /// The side chosen for windows from a tall dock.
-    public static var tallSide: GlassOrbDockSide {
-        GlassUITestRun.settingsDefaults.string(forKey: tallSideKey).flatMap(GlassOrbDockSide.init(rawValue:)) ?? .trailing
-    }
 
     /// The dock's look as stored; following Appearance in everything when there is none.
     public static func look(from data: Data) -> GlassWindowOverrides {
@@ -85,11 +74,9 @@ public final class GlassOrbDockModel {
     /// Windows a launch reopens as their orb, until each appears and takes it; the size each grows
     /// back to, when known.
     @ObservationIgnored private var openingAsOrbs: [String: CGSize?] = [:]
-    /// Windows asked for from the dock, until visionOS places them: above it or beside it, each at
-    /// its size, in the order asked (a machine's orb asks for all of its windows at once).
+    /// Windows asked for from the dock, until visionOS places them: above it, each at its size, in
+    /// the order asked (a machine's orb asks for all of its windows at once).
     @ObservationIgnored private var returning: [(size: CGSize?, side: GlassOrbDockSide, until: ContinuousClock.Instant)] = []
-    /// The dock is taller than wide: windows come back beside it rather than above (set by the dock).
-    @ObservationIgnored var isTall = false
     /// Where the last window asked for from the dock was to come back; shown to UI tests, whose
     /// runner reads each window's frame in that window's own space.
     private(set) var lastSide: GlassOrbDockSide?
@@ -128,6 +115,15 @@ public final class GlassOrbDockModel {
     /// `id` takes `target`'s place among the orbs `shown` (`GlassOrbDockOrder.move`), kept.
     func move(_ id: String, to target: String?, first: Bool = false, among shown: [String]) {
         order.move(id, to: target, first: first, among: shown)
+        order.save(to: GlassUITestRun.settingsDefaults)
+    }
+
+    /// The orbs `shown` keep the places they came to (`GlassOrbDockOrder.note`), kept.
+    func note(_ shown: [String]) {
+        var noted = order
+        noted.note(shown)
+        guard noted != order else { return }
+        order = noted
         order.save(to: GlassUITestRun.settingsDefaults)
     }
 
@@ -229,16 +225,12 @@ public final class GlassOrbDockModel {
         return caches.appendingPathComponent("Orb Pictures", isDirectory: true).appendingPathComponent(name + ".png")
     }
 
-    /// The next window visionOS opens comes back by the dock, at `id`'s size when it has one: above a
-    /// wide dock; beside a tall one (the owner, 2026-10-26: "it should appear to the left or right
-    /// depending on dock position"), away from where the head turned to see it in Focus Mode, else on
-    /// the side chosen in Settings (`GlassOrbDockSide`). visionOS tells an app nothing of where its
-    /// windows stand, and which way the head is turned only in a Full Space (`GlassHeadTracker`).
+    /// The next window visionOS opens comes back by the dock, at `id`'s size when it has one: above
+    /// it, the dock being a row (D119). Beside a vertical dock until 0.4.705 (the owner, 2026-10-26).
     func returning(_ id: String?) {
         returning.removeAll { $0.until <= .now }
-        let heading = isTall ? GlassHeadTracker.current?.heading() : nil
-        let side = GlassOrbDockSide.returning(tall: isTall, headYaw: heading, otherwise: GlassOrbDock.tallSide)
-        GlassOrbDockView.logger.info("returning \(id ?? "connections", privacy: .public) \(String(describing: side), privacy: .public) heading \(heading.map { Int($0 * 180 / .pi) }.map(String.init) ?? "unknown", privacy: .public)")
+        let side = GlassOrbDockSide.returning(tall: false, headYaw: nil)
+        GlassOrbDockView.logger.info("returning \(id ?? "connections", privacy: .public) \(String(describing: side), privacy: .public)")
         returning.append((id.flatMap { sizes[$0] }, side, .now + .seconds(5)))
         lastSide = side
     }
@@ -271,25 +263,24 @@ public final class GlassOrbDockModel {
 }
 
 public extension Scene {
-    /// The dock opens at the size the person gave it, wherever visionOS puts it; at its first
-    /// otherwise, and fits its orbs (`GlassOrbDockView`).
-    func glassOrbDockOpensAtItsSize() -> some Scene {
+    /// The dock opens wherever visionOS puts it, at its orbs' size (`GlassOrbDockView`, sized by its
+    /// content); visionOS keeps it where the person moves it, and can lock it there (D119).
+    func glassOrbDockOpens() -> some Scene {
         defaultWindowPlacement { _, context in
-            let size = GlassConnectionsWindowSize.stored(GlassUITestRun.settingsDefaults.string(forKey: GlassOrbDock.sizeKey) ?? "")
             #if DEBUG
             if GlassOrbDockModel.demoOpensBelowConnections {
                 // Which windows the dock could open below, for a picture that came out framed wrong (2026-12-06).
                 GlassOrbDockView.logger.info("dock opens with \(context.windows.map { $0.id ?? "unnamed" }.joined(separator: ","), privacy: .public) open")
             }
             if GlassOrbDockModel.demoOpensBelowConnections, let main = context.windows.first(where: { $0.id == "main" }) {
-                return WindowPlacement(.below(main), size: size)
+                return WindowPlacement(.below(main))
             }
             #endif
-            return WindowPlacement(size: size)
+            return WindowPlacement()
         }
     }
 
-    /// A window asked for from the dock comes back by it (D88): above a wide dock, beside a tall one.
+    /// A window asked for from the dock comes back by it (D88): above it.
     func glassComesBackByOrbDock() -> some Scene {
         defaultWindowPlacement { _, context in
             GlassOrbDockModel.shared.placement(context)
@@ -304,42 +295,26 @@ public extension Scene {
 /// about 2x what it should be"); Connections first, larger and set apart, then the rest in the order
 /// the owner set by holding an orb and carrying it ("so muscle memory can land").
 ///
-/// The orbs stand in one line, a row or a column as Settings ▸ Appearance ▸ Orbs says (the owner,
-/// 2026-11-05: "horizontal or vertical, then honor that when adding/removing windows/sessions"): the
-/// dock grows and shrinks along it as orbs come and go, and past its longest it scrolls, an arrow at
-/// the end with more. Resized by hand, it goes back to fitting its orbs once the hand lets go. (From
-/// 2026-10-26 the orbs flowed into rows within the size the person gave it, which was kept; a window
-/// docked again then landed on a new row.) Its glass and Opacity are its own, following Appearance
-/// until set in Settings ▸ Appearance ▸ Orbs.
+/// A bar of every window since 0.4.705 (D119, `GlassOrbBar`): a row that takes its orbs' size at one
+/// of five sizes, scrolls past its widest, and stays up while Shrink to Orb goes into it, so visionOS
+/// keeps it where the person put it. Connections is a small button at its start. A window that wants
+/// the person comes forward, at full strength; a quiet open one is fainter. Until then it was a row
+/// or a column (2026-11-05) that kept a length given by hand, opened when a window went in and closed
+/// when the last came out, and showed open windows only with Show Every Window on (2026-11-13). Its
+/// glass and Opacity are its own, following Appearance until set in Settings ▸ Appearance ▸ Orbs.
 public struct GlassOrbDockView: View {
     let model: GlassShellModel
     @State private var dock = GlassOrbDockModel.shared
     /// The dock's size now, as its content fills it.
     @State private var shape: CGSize = .zero
-    @State private var sizer = GlassWindowSizer()
-    /// The size asked for to fit the orbs, until visionOS has given it; then what it gave.
-    @State private var fitting: CGSize?
-    @State private var fitted: CGSize?
-    /// The latest fit asked for: an earlier one finishing does not end it. Two windows docking
-    /// together asked twice; the first finishing let the second's new size count as the person's,
-    /// and the dock stopped fitting its orbs (seen in the simulator, 2026-10-26).
-    @State private var fitAsked = 0
-    /// Counts sizes the dock did not ask for: the person's hand on its corner.
-    @State private var resizes = 0
-    /// The size it last fitted itself to: where it opens next (`glassOrbDockOpensAtItsSize`).
-    @AppStorage(GlassOrbDock.sizeKey, store: GlassUITestRun.settingsDefaults) private var keptSize = ""
     @AppStorage(GlassOrbDock.lookKey, store: GlassUITestRun.settingsDefaults) private var lookData = Data()
-    @AppStorage(GlassOrbDockOrientation.key, store: GlassUITestRun.settingsDefaults)
-    private var orientationSetting = GlassOrbDockOrientation.horizontal.rawValue
-    /// A row or a column, as Settings ▸ Appearance ▸ Orbs says.
-    private var orientation: GlassOrbDockOrientation { GlassOrbDockOrientation(rawValue: orientationSetting) ?? .horizontal }
-    /// The longest a hand left a row and a column at (`GlassOrbDockLongest`); 0 until it has.
-    @AppStorage(GlassOrbDockLongest.key(.horizontal), store: GlassUITestRun.settingsDefaults) private var keptRow = 0.0
-    @AppStorage(GlassOrbDockLongest.key(.vertical), store: GlassUITestRun.settingsDefaults) private var keptColumn = 0.0
-    private var keptLongest: CGFloat? {
-        let kept = orientation == .horizontal ? keptRow : keptColumn
-        return kept > 0 ? CGFloat(kept) : nil
-    }
+    /// One of the bar's five sizes, Settings ▸ Appearance ▸ Orbs ▸ Dock Size.
+    @AppStorage(GlassOrbBar.sizeKey, store: GlassUITestRun.settingsDefaults) private var sizeStop = GlassOrbBar.defaultStop
+    private var scale: CGFloat { GlassOrbBar.scale(atStop: sizeStop) }
+    /// Shrink to Orb goes into the dock: while it does, the dock stays up.
+    @AppStorage(GlassOrbDock.settingKey, store: GlassUITestRun.settingsDefaults) private var inDock = false
+    /// Always a row (D119).
+    private let orientation = GlassOrbDockOrientation.horizontal
     /// The orb held to be carried, and how far it has gone; gone when the hold ends, however it ends.
     @State private var held: HeldOrb?
     /// When a held orb was let go: the pinch that let it go is not a pinch on it.
@@ -361,39 +336,19 @@ public struct GlassOrbDockView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
-    /// Every open window in the dock, not only those put away (Settings > Appearance > Orbs, 2026-11-13).
-    @AppStorage(GlassOrbDockEveryWindow.key, store: GlassUITestRun.settingsDefaults) private var everyWindow = false
+    /// Every open window is in the bar, those put away and those open (D119; a setting from 2026-11-13).
+    private let everyWindow = true
 
-    /// An orb with a ring, and one without: the ring's width and a little.
-    static let ringedWidth: CGFloat = 280
-    static let plainWidth: CGFloat = 200
-    static let height: CGFloat = 320
-    /// A row's longest until the person sets one by hand, about six orbs with rings; past it, it scrolls.
-    static let widest: CGFloat = 1700
-    /// A column's longest until the person sets one, about four orbs; past it, it scrolls.
-    static let tallest: CGFloat = 1340
-    /// The longest a hand can set.
-    static let largest: CGFloat = 4000
-    /// The narrowest window visionOS makes.
-    static let narrowest: CGFloat = GlassConnectionsWindowSize.narrowestWindow
-    /// Between the dock's edge and its orbs.
-    static let inset: CGFloat = 16
-    /// Connections, a third larger than the others' circles, and set apart from them (the owner,
-    /// 2026-10-26: "bring the connections orb to more prominence").
-    static let connectionsScale: CGFloat = 4.0 / 3
-    static let connectionsGap: CGFloat = 24
     static let connectionsID = "connections"
     /// How long an orb is held before it lifts to be carried.
     static let hold: Double = 0.5
-    /// How long a resized dock waits, once visionOS says the hand has let go, before it snaps.
-    static let settle: Double = 0.3
 
     public init(model: GlassShellModel) { self.model = model }
 
     public var body: some View {
         let open = model.registry.openSessions()
         let docked = dock.docked.compactMap { id in open.first { $0.id == id } }
-        // With every window shown, the open terminal windows too, after those put away.
+        // Every window: those put away, then the open terminal windows.
         let shown = GlassOrbDockEveryWindow.windows(docked: dock.docked, open: open.map(\.id), everyWindow: everyWindow)
         let terminals = shown.compactMap { id in open.first { $0.id == id } }.filter { Self.kind(of: $0) == .ssh }
         // An editor opened from a terminal in the dock is on that terminal's ring (`orbServiceDots`);
@@ -404,34 +359,39 @@ public struct GlassOrbDockView: View {
         })
         let cells = dock.order.arranged(terminals.map { DockCell.terminal(face(of: $0, open: open)) }
                                             + machines.map(DockCell.machine), id: \.id)
-        let sizes = [Self.connectionsSize] + cells.map(Self.size(of:))
-        let orientation = orientation
-        let fit = Self.fit(sizes, orientation: orientation, longest: keptLongest)
+        let scale = scale
+        let fit = Self.fit(cells, scale: scale)
+        let wanting = Set(cells.filter { wants($0) }.map(\.id))
         ScrollView(orientation.axis) {
-            GlassOrbLineLayout(orientation: orientation, gapAfterFirst: Self.connectionsGap) {
-                GlassConnectionsOrb(model: model, scale: Self.connectionsScale) {
+            GlassOrbLineLayout(orientation: orientation, gapAfterFirst: GlassOrbBar.connectionsGap * scale) {
+                // A button at the bar's start, not an orb leading the rest (D119).
+                GlassConnectionsOrb(model: model, scale: GlassOrbBar.connectionsScale * scale) {
                     comeBackToConnections()
                 } menu: {
                     connectionsMenu
                 }
-                .frame(height: Self.height)
+                .frame(height: GlassOrbBar.height * scale)
                 .environment(\.glassOrbKicks, jelly.kicks(for: Self.connectionsID))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.row)) } action: {
                     frames[Self.connectionsID] = $0
                 }
                 // Each orb a little in front of the ones after it, toward where names open: a later
                 // orb's dots covered an open name (the owner, 2026-10-26: "I was looking at the one on
-                // the left and the one to the right opened"). More than a ring's own depth apart.
+                // the left and the one to the right opened"). More than a ring's own depth apart. One whose
+                // window wants the person comes forward of the line, and stays in its place.
                 ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
-                    movable(dockCell(cell).opacity(strength(of: cell)), id: cell.id, among: cells)
+                    let forward = wanting.contains(cell.id) ? GlassOrbBar.wantsLift * scale : 0
+                    movable(dockCell(cell).opacity(strength(of: cell, wants: wanting.contains(cell.id))),
+                            id: cell.id, among: cells)
                         .environment(\.glassOrbKicks, jelly.kicks(for: cell.id))
-                        .offset(z: Self.depth(of: cells.count - 1 - index))
+                        .offset(z: Self.depth(of: cells.count - 1 - index) + forward)
+                        .animation(reduceMotion ? nil : .smooth, value: forward)
                 }
             }
             // The rest slide over to make room or close a gap, with a spring's snap.
             .animation(reduceMotion ? nil : GlassOrbJellyMotion.slide, value: cells.map(\.id))
             // Clear of the dock's edge, now it may have a glass of its own.
-            .padding(Self.inset)
+            .padding(GlassOrbBar.inset * scale)
             // Holding an orb carries it (`movable`).
             .background {
                 GlassOrbCarryProbe(hold: Self.hold) { point in
@@ -443,9 +403,9 @@ public struct GlassOrbDockView: View {
             }
             .coordinateSpace(.named(Self.row))
             // In the middle of the dock when they take less of it — Connections alone in a window visionOS keeps
-            // wider than it, or a dock made larger by hand — rather than in its top corner (the owner, 2026-11-28,
-            // with a picture of the empty dock: "the connections in the otherwise empty dock isn't centered").
-            // Outside the line's own space, so what measures the orbs and carries them is unchanged.
+            // wider than it — rather than in its top corner (the owner, 2026-11-28, with a picture of the empty
+            // dock: "the connections in the otherwise empty dock isn't centered"). Outside the line's own space, so
+            // what measures the orbs and carries them is unchanged.
             .frame(minWidth: viewport.width, minHeight: viewport.height)
         }
         .scrollPosition($scroll)
@@ -456,21 +416,25 @@ public struct GlassOrbDockView: View {
         // An orb carried, not the dock.
         .scrollDisabled(held != nil)
         .scrollIndicators(.hidden)
-        .frame(minWidth: Self.narrowest, maxWidth: .infinity, minHeight: Self.height, maxHeight: .infinity,
-               alignment: .topLeading)
+        // The window is this size: visionOS sizes it by its content and offers no corner to drag (the scene's
+        // `.contentSize`), so the bar grows and shrinks with its orbs and nothing is kept.
+        .frame(width: fit.width, height: fit.height)
+        .animation(reduceMotion ? nil : .smooth, value: fit)
         // More along the line: an arrow at that end, which a pinch scrolls an orb that way; in front
         // of the orbs, which stand a little in front of the dock and of each other.
         .overlay(alignment: orientation.arrowAlignment(back: true)) {
-            if room.above > 1 { moreArrow(back: true).offset(z: Self.depth(of: cells.count)) }
+            if room.more(back: true, inset: GlassOrbBar.inset * scale) { moreArrow(back: true).offset(z: Self.depth(of: cells.count)) }
         }
         .overlay(alignment: orientation.arrowAlignment(back: false)) {
-            if room.below > 1 { moreArrow(back: false).offset(z: Self.depth(of: cells.count)) }
+            if room.more(back: false, inset: GlassOrbBar.inset * scale) { moreArrow(back: false).offset(z: Self.depth(of: cells.count)) }
         }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { resized(to: $0) }
-        .background { GlassWindowSizerView(sizer: sizer).accessibilityHidden(true) }
-        // Orbs come and go, or Settings fits it to them again.
-        .onChange(of: fit, initial: true) { _, fit in fitToOrbs(fit) }
-        // An orb docked past what the dock shows, at its longest: scrolled to.
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { shape = $0 }
+        .onChange(of: fit, initial: true) { _, fit in
+            Self.logger.info("bar \(Int(fit.width))x\(Int(fit.height)) at \(Int(scale * 100))%, \(cells.count) orbs")
+        }
+        // An orb docked past what the dock shows, at its widest: scrolled to.
+        // Each orb keeps the place it came to as its window goes in and out of the bar.
+        .onChange(of: cells.map(\.id), initial: true) { _, ids in dock.note(ids) }
         .onChange(of: cells.map(\.id)) { old, new in
             jelly.changed(from: [Self.connectionsID] + old, to: [Self.connectionsID] + new, along: orientation)
             guard let id = new.last(where: { !old.contains($0) }) else { return }
@@ -484,54 +448,46 @@ public struct GlassOrbDockView: View {
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled, let frame = frames[id] else { return }
             arrived = nil
-            let start = orientation.start(of: frame) - Self.inset, end = orientation.end(of: frame) + Self.inset
+            let inset = GlassOrbBar.inset * scale
+            let start = orientation.start(of: frame) - inset, end = orientation.end(of: frame) + inset
             if start < room.offset - 1 || end > room.offset + room.shown + 1 {
                 let to = min(start, room.content - room.shown)
-                withAnimation(.smooth) { orientation == .horizontal ? scroll.scrollTo(x: to) : scroll.scrollTo(y: to) }
+                withAnimation(.smooth) { scroll.scrollTo(x: to) }
             }
         }
-        // Resized by hand: once the hand has let go, its length along the line is the dock's longest from now on,
-        // to the nearest whole orb, and the dock fits its orbs within it (the owner, 2026-11-05: "if it will fit one
-        // more and i rezize to ftt, that should be the new max width"); its thickness goes back to one orb's. The
-        // size given was kept whole until 2026-11-05, and the orbs wrapped into it, so a window docked again could
-        // land on a new row ("it gets reinserted on a new row"); then nothing of it was kept, until this.
-        .task(id: resizes) {
-            guard resizes > 0 else { return }
-            repeat {
-                try? await Task.sleep(for: .seconds(Self.settle))
-            } while !Task.isCancelled && sizer.isInteractivelyResizing
-            guard !Task.isCancelled else { return }
-            let length = orientation == .horizontal ? shape.width : shape.height
-            let longest = GlassOrbDockLongest.fromHand(length, sizes: sizes, orientation, inset: Self.inset,
-                                                       gapAfterFirst: Self.connectionsGap, largest: Self.largest)
-            GlassOrbDockLongest.keep(longest, orientation, in: GlassUITestRun.settingsDefaults)
-            let fit = Self.fit(sizes, orientation: orientation, longest: longest)
-            Self.logger.info("dock sized \(Int(shape.width))x\(Int(shape.height)) by hand: longest \(Int(longest)), \(Int(fit.width))x\(Int(fit.height))")
-            fitToOrbs(fit)
-        }
-        // A vertical dock sends windows back beside it.
-        .onChange(of: isTall, initial: true) { _, tall in dock.isTall = tall }
         #if DEBUG
-        // UI tests: `--demo-dock-resize 420x1100` stands for the person resizing the dock a few
-        // seconds after it opens: the simulator's runner can't drag a window's corner.
+        // `--demo-dock-sizes`: the five sizes in turn while the bar is up, smallest first, from 12 s and 6 s apart, as
+        // Settings' slider would set them: whether visionOS keeps the window's bar in place as the bar grows.
         .task {
-            guard let size = GlassOrbDockDemo.resize else { return }
-            try? await Task.sleep(for: .seconds(4))
-            sizer.resize(to: size, event: "orb-dock-demo")
+            guard GlassOrbDockDemo.stepsSizes else { return }
+            for stop in GlassOrbBar.scales.indices {
+                try? await Task.sleep(for: .seconds(stop == 0 ? 12 : 6))
+                guard !Task.isCancelled else { return }
+                sizeStop = stop
+            }
         }
         // `--demo-dock-carry`: the last orb held and carried onto the first, through what a hold
         // does (`carry`): the runner's hold reaches no UIKit recognizer, and came out as a pinch.
-        .task(id: cells.count) {
-            guard GlassOrbDockDemo.carries, cells.count >= 2 else { return }
+        // Once two windows are put away: the bar shows open windows too (D119), so two orbs came as
+        // the windows opened, and the carry ran before the UI test had read the order it reverses.
+        .task(id: dock.docked.count) {
+            guard GlassOrbDockDemo.carries, dock.docked.count >= 2, cells.count >= 2 else { return }
             try? await Task.sleep(for: .seconds(6))
             let from = cells[cells.count - 1].id, to = cells[0].id
-            guard let start = frames[from], let end = frames[to] else { return }
+            guard let start = frames[from], let end = frames[to] else {
+                Self.logger.info("demo carry: \(from, privacy: .public) or \(to, privacy: .public) not laid out")
+                return
+            }
             carry(from, .lifted, among: cells)
             carry(from, .dropped(CGSize(width: end.midX - start.midX, height: end.midY - start.midY)), among: cells)
         }
         #endif
         // Its own glass and Opacity, over Appearance.
         .modifier(GlassOrbDockLook(look: GlassOrbDock.look(from: lookData)))
+        // And the window that size too: the window's frame inside the look fills whatever it is given
+        // (`GlassNativeWindowFrame`), so with the size only on the orbs visionOS opened the window at its default
+        // 1280 by 720, the glass out to its edges around a small bar (the simulator, 2026-12-16).
+        .frame(width: fit.width, height: fit.height)
         #if DEBUG
         .overlay(alignment: .topLeading) {
             if GlassOrbDockDemo.marksSides {
@@ -546,22 +502,30 @@ public struct GlassOrbDockView: View {
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("orb-dock")
-        .accessibilityValue(isTall ? "tall" : "wide")
+        .accessibilityValue("wide, \(Int(scale * 100)) percent")
         .onAppear { dock.isShown = true }
         .onDisappear { dock.isShown = false }
         .onChange(of: open.map(\.id), initial: true) { _, ids in dock.keepOnly(Set(ids)) }
         .onChange(of: dock.docked, initial: true) { _, ids in
             Self.logger.info("dock holds \(ids.joined(separator: ","), privacy: .public); open \(open.map(\.id).joined(separator: ","), privacy: .public); orbs \(terminals.count + machines.count, privacy: .public)")
         }
-        // Nothing left in it but Connections, which is open: the dock goes, unless it shows every window.
-        .onChange(of: docked.isEmpty && !dock.holdsConnections && !everyWindow) { _, empty in
-            if empty { dismissWindow() }
+        // Up while Shrink to Orb goes into it, so it stays where the person put it; it goes only once the setting is
+        // off and nothing waits in it. Until 0.4.705 it went whenever only Connections was left, and came back
+        // wherever visionOS put it (the owner, 2026-12-16: "It doesn't stay in position when the last window moves").
+        .onChange(of: GlassOrbBar.closes(inDock: inDock, holdsAWindow: !docked.isEmpty,
+                                         holdsConnections: dock.holdsConnections), initial: true) { _, closes in
+            if closes { dismissWindow() }
         }
     }
 
     private func cell(_ face: GlassSessionOrbFace, id: String, ringed: Bool, grow: @escaping () -> Void) -> some View {
-        GlassSessionOrbView(face: face, expandsDots: true, nameRoom: nameRoom(of: id), grow: grow)
-            .frame(width: ringed ? Self.ringedWidth : Self.plainWidth, height: Self.height)
+        let scale = scale
+        let size = CGSize(width: ringed ? GlassOrbBar.ringedWidth : GlassOrbBar.plainWidth, height: GlassOrbBar.height)
+        // Drawn at full size and scaled as a whole, its dots, names and looks with it, in the room its scale takes.
+        return GlassSessionOrbView(face: face, expandsDots: true, nameRoom: nameRoom(of: id), grow: grow)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: size.width * scale, height: size.height * scale)
             // Lands as a drop of water (the owner, 2026-10-25).
             .modifier(GlassOrbDropArrival())
     }
@@ -641,7 +605,7 @@ public struct GlassOrbDockView: View {
             Label(arrow.title, systemImage: arrow.symbol)
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.semibold))
-                .frame(width: orientation == .horizontal ? nil : 44, height: orientation == .horizontal ? 44 : nil)
+                .frame(height: 44)
         }
         .buttonBorderShape(.capsule)
         .controlSize(.small)
@@ -651,65 +615,36 @@ public struct GlassOrbDockView: View {
 
     /// To the next orb's start along the line, or the last before: orbs meet the dock's edge as they do unscrolled.
     private func scrollStep(back: Bool) {
-        let starts = Set(frames.values.map { (orientation.start(of: $0) - Self.inset).rounded() }).sorted()
-        let end = max(room.content - room.shown, 0)
-        let next = back ? starts.last { $0 < room.offset - 1 } ?? 0 : starts.first { $0 > room.offset + 1 } ?? end
-        let to = min(max(next, 0), end)
-        if orientation == .horizontal { scroll.scrollTo(x: to) } else { scroll.scrollTo(y: to) }
+        let inset = GlassOrbBar.inset * scale
+        let starts = Set(frames.values.map { (orientation.start(of: $0) - inset).rounded() })
+        scroll.scrollTo(x: room.step(back: back, starts: Array(starts), inset: inset))
     }
 
     /// The room either side of an orb's middle within the dock, for its dots' names
-    /// (`GlassOrbNameSide`); nil until it has been laid out.
+    /// (`GlassOrbNameSide`), in the orb's own points: it is drawn at full size and scaled;
+    /// nil until it has been laid out.
     private func nameRoom(of id: String) -> GlassOrbNameRoom? {
         guard let frame = frames[id], shape.width > 0 else { return nil }
-        return GlassOrbNameRoom(leading: frame.midX, trailing: shape.width - frame.midX)
+        return GlassOrbNameRoom(leading: frame.midX / scale, trailing: (shape.width - frame.midX) / scale)
     }
 
     // MARK: Its shape
 
-    /// A column: windows come back beside it rather than above.
-    private var isTall: Bool { orientation == .vertical }
-
-    static var connectionsSize: CGSize { CGSize(width: GlassConnectionsOrb.windowSide * connectionsScale, height: height) }
-
-    private static func size(of cell: DockCell) -> CGSize {
-        CGSize(width: cell.ringed ? ringedWidth : plainWidth, height: height)
-    }
-
-    /// The dock's size around these orbs in a row or a column: all of them, or the whole orbs that fit in its longest,
-    /// the person's (`kept`) or the dock's own.
-    static func fit(_ sizes: [CGSize], orientation: GlassOrbDockOrientation, longest kept: CGFloat? = nil) -> CGSize {
-        var longest = kept ?? (orientation == .horizontal ? widest : tallest)
+    /// The bar's size around Connections and these orbs at `scale` (`GlassOrbBar`).
+    private static func fit(_ cells: [DockCell], scale: CGFloat) -> CGSize {
+        var widest = GlassOrbBar.widest
         #if DEBUG
-        if let demo = GlassOrbDockDemo.longest { longest = demo }
+        if let demo = GlassOrbDockDemo.longest { widest = demo }
         #endif
-        return GlassOrbLine.fitted(sizes, orientation, inset: inset, gapAfterFirst: connectionsGap, longest: longest,
-                                   minimum: CGSize(width: narrowest, height: height))
+        return GlassOrbBar.size(ringed: cells.map(\.ringed), scale: scale, widest: widest)
     }
 
-    /// The dock takes the size that fits its orbs, and opens at it next time.
-    private func fitToOrbs(_ fit: CGSize) {
-        keptSize = GlassConnectionsWindowSize.stored(fit)
-        fitting = fit
-        fitAsked &+= 1
-        let asked = fitAsked
-        sizer.resize(to: fit, event: "orb-dock-fit") {
-            guard asked == fitAsked else { return }
-            fitting = nil
-            fitted = shape
+    /// What the orb's window, or one of a machine's, wants of the person (`GlassAttention`).
+    private func wants(_ cell: DockCell) -> Bool {
+        switch cell {
+        case .terminal(let terminal): terminal.session.wants != nil
+        case .machine(let machine): machine.sessions.contains { $0.wants != nil }
         }
-    }
-
-    /// The dock's size now. One the dock did not ask for is the person's, and the dock snaps around
-    /// its orbs within it once the hand lets go.
-    private func resized(to size: CGSize) {
-        Self.logger.debug("dock shape \(Int(size.width))x\(Int(size.height)) fitting=\(fitting != nil) kept=\(keptSize, privacy: .public) resizing=\(sizer.isInteractivelyResizing)")
-        shape = size
-        guard fitting == nil, size.width > 0, size.height > 0 else { return }
-        // Opening, before it has fitted itself: not the person's.
-        guard let fitted else { return }
-        if abs(fitted.width - size.width) < 2, abs(fitted.height - size.height) < 2 { return }
-        resizes &+= 1
     }
 
     private func put(_ orb: HeldOrb, among cells: [DockCell]) {
@@ -722,7 +657,8 @@ public struct GlassOrbDockView: View {
                 dock.move(orb.id, to: nil, first: true, among: shown)
             case .last:
                 dock.move(orb.id, to: nil, among: shown)
-            default:
+            case let landing:
+                Self.logger.info("let go of \(orb.id, privacy: .public) where it stood: \(String(describing: landing), privacy: .public)")
                 return
             }
             Self.logger.info("moved \(orb.id, privacy: .public) by \(Int(orb.by.width), privacy: .public),\(Int(orb.by.height), privacy: .public)")
@@ -881,14 +817,14 @@ public struct GlassOrbDockView: View {
         }
     }
 
-    /// Full for an orb with a window put away; fainter for one whose windows are all open, while the dock shows
-    /// every window (the owner's choice: put-away orbs at full strength).
-    private func strength(of cell: DockCell) -> Double {
+    /// Full for an orb with a window put away, or one that wants the person; fainter for one whose windows are all
+    /// open and quiet (the owner's choice: put-away orbs at full strength).
+    private func strength(of cell: DockCell, wants: Bool) -> Double {
         let ids: [String] = switch cell {
         case .terminal(let terminal): [terminal.session.id]
         case .machine(let machine): machine.sessions.map(\.id)
         }
-        return GlassOrbDockEveryWindow.opacity(of: ids, docked: { dock.isDocked($0) }, everyWindow: everyWindow)
+        return GlassOrbDockEveryWindow.opacity(of: ids, docked: { dock.isDocked($0) }, everyWindow: everyWindow, wants: wants)
     }
 
     /// Each one forward, or back from the dock above it.
@@ -1074,14 +1010,12 @@ enum GlassOrbDockDemo {
         return arguments.contains("--ui-testing") && arguments.contains("--demo-dock-carry")
     }
 
-    static var resize: CGSize? {
+    static var stepsSizes: Bool {
         let arguments = ProcessInfo.processInfo.arguments
-        guard arguments.contains("--ui-testing"), let index = arguments.firstIndex(of: "--demo-dock-resize"),
-              arguments.indices.contains(index + 1) else { return nil }
-        return GlassConnectionsWindowSize.stored(arguments[index + 1])
+        return arguments.contains("--ui-testing") && arguments.contains("--demo-dock-sizes")
     }
 
-    /// `--demo-dock-longest 700`: the dock's longest, short enough that two windows' orbs need scrolling to.
+    /// `--demo-dock-longest 700`: the bar's widest, short enough that two windows' orbs need scrolling to.
     static var longest: CGFloat? {
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains("--ui-testing"), let index = arguments.firstIndex(of: "--demo-dock-longest"),

@@ -154,11 +154,7 @@ nonisolated struct CodexPlanLimits: Equatable, Sendable {
 
     /// A reset time: the time today, else the weekday and time within the week, else the date.
     static func when(_ date: Date, now: Date, calendar: Calendar) -> String {
-        if calendar.isDate(date, inSameDayAs: now) { return date.formatted(date: .omitted, time: .shortened) }
-        if date > now, date.timeIntervalSince(now) < 6 * 86_400 {
-            return date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-        }
-        return date.formatted(date: .abbreviated, time: .shortened)
+        AgentPlanLimits.when(date, now: now, calendar: calendar)
     }
 }
 #endif

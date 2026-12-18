@@ -167,6 +167,25 @@ public extension View {
     func trackWindowPresence(key: String, recovery: GlassWindowRecoveryManager) -> some View {
         modifier(WindowPresenceTrackingModifier(key: key, recovery: recovery))
     }
+
+    /// Carries out what the capabilities are asked (a connection, its prompts, what failed, the last run's windows)
+    /// only while no Connections window is on screen, through the same gate as an iPhone Duo's other page
+    /// (`glassPageIsFocused`). For Vision Pro's bar of every window, which carries every capability's bootstrap so an
+    /// orb can open a window with Connections put away in it, and is up from launch since 0.4.705 (D119): whichever
+    /// window took the requests first showed their alerts, so the last run's terminal failing to connect said so in
+    /// the bar, over its orbs, and Connections, with nothing to show, went back into the bar (the UI tests,
+    /// 2026-12-16). Attached outside the bootstraps.
+    func glassCarriesOutRequestsWithoutConnections(_ recovery: GlassWindowRecoveryManager) -> some View {
+        modifier(CarriesOutRequestsWithoutConnections(recovery: recovery))
+    }
+}
+
+private struct CarriesOutRequestsWithoutConnections: ViewModifier {
+    let recovery: GlassWindowRecoveryManager
+
+    func body(content: Content) -> some View {
+        content.environment(\.glassPageIsFocused, !recovery.visibleWindowKeys.contains("main"))
+    }
 }
 
 extension Logger {

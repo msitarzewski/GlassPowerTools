@@ -51,6 +51,19 @@ public struct GlassOrbDockOrder: Equatable, Sendable {
         }.map(\.element)
     }
 
+    /// Orbs in the dock with no place yet take one after the rest, as they stand in it: each keeps the place it came
+    /// to. Vision Pro's bar holds every window, put away or open (D119), and listed those put away first, so a window
+    /// brought back from its orb moved to the end of the row, and went back into the bar there (the UI test, 2026-12-16,
+    /// two windows: "bravo, alpha" from "alpha, bravo"). Places past `kept` go as `move`'s do.
+    public mutating func note(_ shown: [String]) {
+        let new = arranged(shown, id: { $0 }).filter { !ids.contains($0) }
+        guard !new.isEmpty else { return }
+        ids += new
+        while ids.count > Self.kept, let gone = ids.lastIndex(where: { !shown.contains($0) }) {
+            ids.remove(at: gone)
+        }
+    }
+
     /// `id` takes `target`'s place among `shown`, the orbs in the dock as it stands; with no target,
     /// it goes after the last of them, and with `first`, before the first. An orb not in the dock
     /// keeps its place between those that are.

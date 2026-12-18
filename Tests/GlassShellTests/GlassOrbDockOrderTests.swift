@@ -35,6 +35,38 @@ struct GlassOrbDockOrderTests {
         #expect(arranged(order, shown) == ["c", "b", "a", "d"])
     }
 
+    /// Vision Pro's bar lists the windows put away first, then those open (D119): without a place of its own, a window
+    /// brought back from its orb went to the end of the row, and back into the bar there.
+    @Test("Noted, an orb keeps the place it came to as its window goes in and out of the bar")
+    func notedOrbsKeepThePlaceTheyCameTo() {
+        var order = GlassOrbDockOrder()
+        // Both put away; then the first brought back, listed after the one still put away.
+        order.note(["alpha", "bravo"])
+        #expect(arranged(order, ["bravo", "alpha"]) == ["alpha", "bravo"])
+        order.note(["bravo", "alpha"])
+        #expect(order.ids == ["alpha", "bravo"])
+        // One new comes after them; a moved orb keeps its move.
+        order.note(["bravo", "alpha", "charlie"])
+        #expect(arranged(order, ["charlie", "bravo", "alpha"]) == ["alpha", "bravo", "charlie"])
+        order.move("charlie", to: "alpha", among: ["alpha", "bravo", "charlie"])
+        order.note(["alpha", "bravo", "charlie"])
+        #expect(arranged(order, ["alpha", "bravo", "charlie"]) == ["charlie", "alpha", "bravo"])
+        // Noting what is placed changes nothing.
+        let before = order
+        order.note(["bravo"])
+        #expect(order == before)
+    }
+
+    @Test("Noting keeps no more places than kept, losing those of orbs gone first")
+    func notingForgetsGoneOrbsPastKept() {
+        var order = GlassOrbDockOrder((0..<GlassOrbDockOrder.kept).map { "gone\($0)" })
+        order.note(["new"])
+        #expect(order.ids.count == GlassOrbDockOrder.kept)
+        #expect(order.ids.last == "new")
+        #expect(!order.ids.contains("gone\(GlassOrbDockOrder.kept - 1)"))
+        #expect(order.ids.first == "gone0")
+    }
+
     @Test("An orb that leaves the dock comes back where it stood")
     func comesBackToItsPlace() {
         var order = GlassOrbDockOrder()

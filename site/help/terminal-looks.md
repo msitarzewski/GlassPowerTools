@@ -49,6 +49,20 @@ With **Coding Agent** as the **Background**, each terminal shows the coding agen
 
 Agents without a colour of their own show in the text's colour. **Glow Color** ▸ **Coding Agent's Color** makes the text glow in the agent's colour too.
 
+#### How much of the agent's plan is left
+
+**On Mac**, for Claude Code, Codex and Antigravity running in this Mac's own terminals, a ring around the mark shows how much of the agent's plan is left:
+
+- **The ring** fills clockwise from twelve o'clock with the share of the week that is left, over a faint track of the whole week. An empty ring means the week is used up.
+- **A thin ring inside it** does the same for the 5-hour window, where the plan has one.
+- **Antigravity** has an allowance for each group of models (Gemini; Claude and GPT). The ring shows the group of the model Antigravity is set to.
+
+Each agent is asked by its own command on this Mac, signed in as you are: `claude /usage`, Codex's app server and `agy usage`. The app never reads your sign-in or asks the services itself. The limits are your account's, so every terminal running the same agent shows the same ring. They are asked again every ten minutes while a ring shows, and soon after the agent finishes a turn. If an agent can't say, or says it in words the app doesn't recognise, no ring is drawn rather than a guess.
+
+**Get Info** on the tab shows the same numbers in words, beside **Plan**.
+
+To turn the ring off, switch off **Plan Limits** under **Look**. Terminals on other machines show no ring: an agent there may be signed in to another account.
+
 ### A picture
 
 1. Choose **Picture** as the **Background**.

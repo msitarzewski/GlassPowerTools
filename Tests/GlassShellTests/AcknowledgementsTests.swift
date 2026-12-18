@@ -59,16 +59,47 @@ struct AcknowledgementsTests {
         #expect(components.first { $0.id == "mermaid" }?.version == bundled, "\(Self.regenerate)")
         #expect(try json("Documentation/ThirdPartyLicenses/mermaid/bundled-packages.json")["mermaid"] as? String == bundled,
                 "run Tools/Mermaid/update-mermaid.sh")
-        #expect(components.filter { $0.group == "Inside Mermaid" }.count > 50)
+        // Every package and notice on Mermaid's list, but Mermaid itself (listed above, at its own entry).
+        let listed = try #require(json("Documentation/ThirdPartyLicenses/mermaid/bundled-packages.json")["packages"] as? [[String: Any]])
+            .filter { $0["name"] as? String != "mermaid" }
+        #expect(!listed.isEmpty)
+        #expect(components.filter { $0.group == "Inside Mermaid" }.count == listed.count, "\(Self.regenerate)")
+    }
+
+    /// Everything the bundle's own notices name is acknowledged (2026-12-16). From 13.0.0 Mermaid's
+    /// packages declare no dependencies and carry re-implementations instead (d3-sankey's layout,
+    /// venn.js, ZenUML's renderer), named only in the release's THIRD_PARTY_NOTICES: the list built
+    /// from an npm install had lost every one of them.
+    @Test("Mermaid's third-party notices are each acknowledged, whole")
+    func mermaidNoticesAcknowledged() throws {
+        let path = Self.root.appendingPathComponent("Sources/GlassEditor/Resources/Mermaid/THIRD_PARTY_NOTICES")
+        guard FileManager.default.fileExists(atPath: path.path) else { return }   // a release that ships none
+        let notices = try String(contentsOf: path, encoding: .utf8)
+        let lines = notices.components(separatedBy: .newlines)
+        let titles = lines.indices.dropLast().filter { index in
+            !lines[index].trimmingCharacters(in: .whitespaces).isEmpty
+                && lines[index + 1].trimmingCharacters(in: .whitespaces).wholeMatch(of: /-{3,}/) != nil
+        }.map { lines[$0].trimmingCharacters(in: .whitespaces) }
+        #expect(!titles.isEmpty, "no sections read from THIRD_PARTY_NOTICES")
+        let acknowledged = Dictionary(try GlassAcknowledgements.load().filter { $0.group == "Inside Mermaid" }.map { ($0.name, $0) },
+                                      uniquingKeysWith: { first, _ in first })
+        for title in titles {
+            let component = acknowledged[title]
+            #expect(component != nil, "\(title), in Mermaid's THIRD_PARTY_NOTICES, is not acknowledged — run Tools/Mermaid/mermaid-licenses.py --notices, then generate-acknowledgements.py")
+            #expect(component?.license != "UNKNOWN", "\(title)'s licence was not read")
+            #expect(component?.texts.contains { notices.contains($0.body) } == true, "\(title)'s notice is not carried whole")
+        }
     }
 
     /// The list's DOMPurify is the one inside the bundle (2026-10-12): npm resolved the newest in
     /// its range, 3.4.16, for a bundle carrying 3.4.12, and the acknowledgements said 3.4.16.
-    @Test("Mermaid's list names DOMPurify at the version the bundle carries")
+    /// Mermaid 13.0.0 dropped DOMPurify ("v13 has no HTML sanitizer: output is safe by construction"),
+    /// so a bundle without one is acknowledged without one.
+    @Test("Mermaid's list names DOMPurify at the version the bundle carries, or not at all")
     func mermaidListMatchesBundledDOMPurify() throws {
         let bundle = try String(contentsOf: Self.root.appendingPathComponent("Sources/GlassEditor/Resources/Mermaid/mermaid.min.js"),
                                 encoding: .utf8)
-        let embedded = try #require(bundle.firstMatch(of: /DOMPurify (\d+\.\d+\.\d+)/)?.1).description
+        let embedded = bundle.firstMatch(of: /DOMPurify (\d+\.\d+\.\d+)/).map { String($0.1) }
         let packages = try #require(json("Documentation/ThirdPartyLicenses/mermaid/bundled-packages.json")["packages"] as? [[String: Any]])
         let listed = packages.first { $0["name"] as? String == "dompurify" }?["version"] as? String
         #expect(listed == embedded, "run Tools/Mermaid/mermaid-licenses.py --pin-embedded, then generate-acknowledgements.py")

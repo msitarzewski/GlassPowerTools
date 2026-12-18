@@ -57,3 +57,31 @@
   - **Verified:** 4,062 tests (new ones shown to bite); in the VM with real Claude Code, `list_tabs` said `plan` and
     `auto`, a 300 s wait answered once, and interactively Claude Code backgrounded it at 120 s and delivered it at 300 s.
   - **Status:** committed and pushed 2026-12-15 at his "ship it!"; built as 0.4.701 with the Siri fixes; not released.
+- 2026-12-15 — [the Coding Agent look rings the agent's plan limits](2026-12-15_agent-plan-limits-ring.md): his "hell
+  yes build that" to a ring of the week left around the agent's mark, in each of this Mac's tabs.
+  - **Read from:** each agent's own command, no login read: `claude -p /usage` in safe mode, Codex's app server,
+    `agy usage --json`.
+  - **Verified:** 4,093 tests (25 deliberate breaks each caught); live on his Mac, all three agents answered with no
+    hook fired.
+  - **Status:** 0.4.702 installed on his Mac, the Duo and the headset; committed and pushed 2026-12-17 at his word
+    ("yes, commit plan limits, etc.!"), not released.
+- 2026-12-16 — [an agent's tab opened as it closes another jumps to the bottom](2026-12-16_worker-tab-reused-name.md):
+  his screenshot of a worker tab below its driver's other tabs; "the top tab spawns a new one and it shows up in the
+  middle or at the bottom".
+  - **Cause:** the agent closed a tab and opened another in one step; tmux gave the new session the closed one's
+    name, and window following, knowing sessions by name, took it for the closed tab and put it last unwritten.
+  - **Verified:** two new tests red before the fix and green after; the rollback line bites; 4,095 package tests pass.
+  - **Status:** 0.4.703 installed on his Mac, the Duo and the headset (read back); committed and pushed 2026-12-17
+    with Plan Limits, not released.
+  - **Then (same note):** the headset's window held its tabs twice ("All of my windows in here are double tabs?");
+    its order, written with every copy, moved tabs on every device. Following now counts a session once per window
+    and closes the copy; Open as Tab In skips a session shown. 4,098 tests; 0.4.704 on his Mac (09:45).
+- 2026-12-16 — [Vision Pro's orb dock rebuilt as a bar of every window](2026-12-16_vision-dock-column.md) (D119,
+  0.4.705): began with "The main dock is showing out side of the display so I had to trick it into letting me click
+  it".
+  - **Cause:** visionOS grows a window up from its bar, and a column's default was 1,340 points; the dock's own late
+    fit was also kept as a hand's. Reproduced in the visionOS simulator; a shorter column still rose out of view.
+  - **Then:** he asked for a better design and chose the bar ("Yep, let's see a first"): always a row of every window,
+    five sizes, sized by its content, up while Into the Dock is on, a window wanting him forward.
+  - **Status:** all 20 dock UI tests pass; 4,108 package tests pass. 0.4.705 on his Mac, the Duo and the headset
+    (00:58 on 12-17). Committed and pushed 2026-12-17 with 0.4.702–0.4.704 and Mermaid 13.0.0, not released.

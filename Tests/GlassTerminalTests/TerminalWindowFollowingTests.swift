@@ -143,6 +143,13 @@ struct TerminalWindowFollowingTests {
                 }
                 if let name = plan.rename[id] { windows[index].givenName = name }
                 if let adding = plan.add[id] { windows[index].tabs += adding.map { Following.Tab($0) } }
+                if let extras = plan.extras[id] {
+                    let copies = Following.extraCopies(Array(windows[index].tabs.enumerated()), of: extras,
+                                                       key: { $0.element })
+                    let closing = Set(copies.map(\.offset))
+                    windows[index].tabs = windows[index].tabs.enumerated().filter { !closing.contains($0.offset) }
+                        .map(\.element)
+                }
             }
             // A window closes with its last tab.
             windows.removeAll(where: \.tabs.isEmpty)
@@ -363,6 +370,96 @@ struct TerminalWindowFollowingTests {
         let plan = mac.pass(&host, at: now)
         #expect(plan.order[Self.shop] == nil, "not moved to the other device's place")
         #expect(host.place("w") == .window(Self.shop, place: 1) && host.place("b") == .window(Self.shop, place: 2))
+    }
+
+    /// The Mac with an agent's worker `w` after its driver `a`, placed and agreed.
+    static func macKeepingShopAndWorker() -> (Host, Device, Date) {
+        var (host, mac, now) = Self.macKeepingShop()
+        host.sessions.append(TerminalTmux.Session(name: "w", attachedClients: 1, windows: 1, lastActivity: nil,
+                                                  created: Self.made))
+        mac.edit(Self.shop) { $0.tabs.insert(Following.Tab(.init(machine: nil, name: "w")), at: 1) }
+        for _ in 0..<2 {
+            mac.pass(&host, at: now)
+            now += 8
+        }
+        return (host, mac, now)
+    }
+
+    /// The agent closes its worker and opens another in one step, between two passes: tmux gives the new session the
+    /// name the closed one freed (the owner, 2026-12-16: "the top tab spawns a new one and it shows up in the middle or
+    /// at the bottom").
+    static func reopenWorker(_ host: inout Host, _ mac: inout Device, at now: Date) {
+        host.sessions.removeAll { $0.name == "w" }
+        host.sessions.append(TerminalTmux.Session(name: "w", attachedClients: 1, windows: 1, lastActivity: nil,
+                                                  created: Int(now.timeIntervalSince1970) - 3))
+        mac.edit(Self.shop) { $0.tabs[1] = Following.Tab(.init(machine: nil, name: "w")) }
+    }
+
+    @Test func aTabMadeUnderAClosedTabsNameIsPlacedWhereItWasOpened() {
+        var (host, mac, now) = Self.macKeepingShopAndWorker()
+        #expect(host.place("w") == .window(Self.shop, place: 1) && mac.names(Self.shop) == ["a", "w", "b", "c"])
+        Self.reopenWorker(&host, &mac, at: now)
+        mac.pass(&host, at: now)
+        #expect(mac.names(Self.shop) == ["a", "w", "b", "c"], "left after its driver, where it was opened, not sent last")
+        #expect(host.place("w") == .window(Self.shop, place: 1), "its place kept on its new session")
+        now += 8
+        mac.pass(&host, at: now)
+        #expect(mac.names(Self.shop) == ["a", "w", "b", "c"] && host.place("w") == .window(Self.shop, place: 1))
+    }
+
+    /// A Vision Pro window held each of a window's sessions twice (the owner, 2026-12-16: "All of my windows in here are
+    /// double tabs? There's weird shuffling now"). Each copy's place was written after the first's, so every tab after
+    /// the first copy moved on every device, an agent's tabs to the bottom.
+    @Test func aSessionHeldTwiceInAWindowIsWrittenOnceAndItsCopyClosed() {
+        var (host, phone, shopHere, now) = Self.phoneFollowingShop()
+        let b = phone.session("b")
+        phone.edit(shopHere) { $0.tabs.append(Following.Tab(b)) }
+        let plan = phone.pass(&host, at: now)
+        #expect(plan.keeps.isEmpty, "nothing moved here: a second tab on b is no new place for it")
+        #expect(plan.extras[shopHere] == [phone.session("b")])
+        #expect(phone.names(shopHere) == ["a", "b", "c"], "the copy closed, the first kept where it was")
+        #expect(host.place("a") == .window(Self.shop, place: 0) && host.place("b") == .window(Self.shop, place: 1)
+                    && host.place("c") == .window(Self.shop, place: 2))
+        now += 8
+        #expect(phone.pass(&host, at: now).keeps.isEmpty && phone.names(shopHere) == ["a", "b", "c"])
+    }
+
+    @Test func aLaunchWithEverySessionHeldTwiceWritesNothingAndClosesTheCopies() {
+        var (host, _, now) = Self.macKeepingShop()
+        // As the headset came back at 09:16: its window restored with each of b and c twice.
+        var headset = Device(machine: UUID(), [(UUID(), ["a", "b", "b", "c", "c"], nil)])
+        let shopHere = headset.windows[0].id
+        for _ in 0..<3 {
+            let plan = headset.pass(&host, at: now)
+            #expect(plan.keeps.isEmpty, "the machines' order stands: nothing here moved")
+            now += 8
+        }
+        #expect(headset.names(shopHere) == ["a", "b", "c"])
+        #expect(host.place("a") == .window(Self.shop, place: 0) && host.place("b") == .window(Self.shop, place: 1)
+                    && host.place("c") == .window(Self.shop, place: 2))
+    }
+
+    @Test func aCopyIsOnlyATabOnTheSameSession() {
+        let b = TerminalFollowedSession(machine: nil, name: "b")
+        let tabs = [Following.Tab(b, created: 1), Following.Tab(.init(machine: nil, name: "a")), Following.Tab(b, created: 1),
+                    Following.Tab(b), Following.Tab(b, created: 2), Following.Tab(.init(machine: UUID(), name: "b"))]
+        let copies = Following.extraCopies(Array(tabs.enumerated()), of: [b], key: { $0.element }).map(\.offset)
+        #expect(copies == [2, 3], "the same session, or one not known yet; not one made at another moment, which is a session that ended and goes by itself, nor another machine's")
+        #expect(Following.extraCopies(tabs, of: [], key: { $0 }).isEmpty, "only the sessions asked about")
+    }
+
+    @Test func aTabMadeUnderAClosedTabsNameIsPlacedOnceARefusedWriteIsTaken() {
+        var (host, mac, now) = Self.macKeepingShopAndWorker()
+        Self.reopenWorker(&host, &mac, at: now)
+        host.refuses = true
+        mac.pass(&host, at: now)
+        host.refuses = false
+        now += 8
+        mac.pass(&host, at: now)
+        #expect(host.place("w") == .window(Self.shop, place: 1), "written again once tmux takes it")
+        now += 8
+        mac.pass(&host, at: now)
+        #expect(mac.names(Self.shop) == ["a", "w", "b", "c"])
     }
 
     // MARK: Waiting and failing

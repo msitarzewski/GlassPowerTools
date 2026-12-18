@@ -289,6 +289,23 @@ struct GlassOrbDockRoom: Equatable {
     /// What lies before what is shown along the dock's line (above, or on the left), and after it.
     var above: CGFloat { offset }
     var below: CGFloat { content - offset - shown }
+
+    /// Whether part of an orb lies past what is shown that way, not only the line's `inset` of glass: an arrow says
+    /// there is more to see (Vision Pro's bar, D119).
+    func more(back: Bool, inset: CGFloat) -> Bool { (back ? above : below) > inset + 1 }
+
+    /// Where an arrow's step goes: to the next orb's start that way (`starts`, each less the line's `inset`, so an orb
+    /// meets the dock's edge as it does unscrolled), and on to the end when only the inset would be left past it. The
+    /// bar fits whole orbs and is then no narrower than a window may be, so a step stopped 3.5 points short of the end
+    /// with its arrow still up (the UI test, 2026-12-16).
+    func step(back: Bool, starts: [CGFloat], inset: CGFloat) -> CGFloat {
+        let end = max(content - shown, 0)
+        let sorted = starts.sorted()
+        let next = back ? sorted.last { $0 < offset - 1 } ?? 0 : sorted.first { $0 > offset + 1 } ?? end
+        let to = min(max(next, 0), end)
+        if back { return to <= inset + 1 ? 0 : to }
+        return end - to <= inset + 1 ? end : to
+    }
 }
 
 /// The orbs in one line, as `GlassOrbLine` lays them out: a row or a column, as long as all of them, in a scroll view

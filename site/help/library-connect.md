@@ -241,27 +241,26 @@ A terminal window standing as its orb when the app quits stands as its orb again
 
 ## Gather orbs in a dock on Vision Pro
 
-Orbs can gather in one place instead of standing where their windows were: a dock, a window of its own that you move by its bar like any other. To turn it on, set **Settings** ▸ **Appearance** ▸ **Orbs** ▸ **Shrink to Orb** to **Into the Dock**; see [Orbs on Vision Pro](library-settings.md#orbs-on-vision-pro).
+Orbs can gather in one place instead of standing where their windows were: a dock, a bar with an orb for every window, so you can see at a glance which one needs you. To turn it on, set **Settings** ▸ **Appearance** ▸ **Orbs** ▸ **Shrink to Orb** to **Into the Dock**; see [Orbs on Vision Pro](library-settings.md#orbs-on-vision-pro). The dock opens as you choose it, and from then on whenever the app starts.
 
 With it on:
 
+- **Every window is in the dock.** A window you've put away has its orb at full strength; a window that's open has its orb there too, fainter. When a terminal in a window needs you, say an agent waiting on an answer, its tab lights on the orb's ring and the orb comes forward out of the row, at full strength, in its own place.
 - **Shrink to Orb** closes the window into the dock: it gathers into a drop that lands there as its orb, squashing and wobbling like jelly until it settles. Its session keeps running: terminals stay connected, and so do databases and desktops.
-- The orbs already in the dock slide over to make room, and the landing goes along them as a wave of wobble, smaller in each one further on. A window leaving does the same as the gap closes, and so does an orb you move to another place.
+- The orbs slide over to make room, and the landing goes along them as a wave of wobble, smaller in each one further on. A window closing does the same as the gap closes, and so does an orb you move to another place.
 - The library window, left alone, goes into the dock too, instead of shrinking where it is.
-- **Connections** is first in the dock, a little larger than the rest. Each terminal window has an orb of its own, with its terminals as dots around it. Databases, remote desktops and editors are gathered by machine: one orb for each machine with any of them open, docked or not, with a dot for each. An editor opened from a terminal in the dock is a dot on that terminal's orb.
+- **Connections** is a small button at the start of the dock: the app's icon, with ⚡ and the number of open sessions on its rim. Each terminal window has an orb of its own, with its terminals as dots around it. Databases, remote desktops and editors are gathered by machine: one orb for each machine with any of them open, with a dot for each. An editor opened from a terminal is a dot on that terminal's orb.
 - Look at a dot to see its name beside it.
 
-The dock closes by itself when no window is in it and Connections is open, unless it shows every window.
-
-To keep every open window in the dock, not only the ones put away, turn on **Show Every Window in the Dock** in **Settings** ▸ **Appearance** ▸ **Orbs**. Each open terminal window then has its orb there too, fainter than the windows put away, and the dock stays open from the moment the app starts. Pinch an open window's orb to bring that window to the front; a machine's orb is fainter while none of its windows is put away.
+The dock stays open while **Shrink to Orb** is set to **Into the Dock**, even with every window open, so it stays where you put it. Move it by its bar like any other window; visionOS keeps it there, and you can lock it in place in your room as you can any window. Set **Shrink to Orb** back to **Where the Window Is** and it closes once nothing is put away in it.
 
 ### Bring a window back from the dock
 
-- Pinch an orb to bring its window back, at the size it had. On a terminal's orb, pinch a dot to bring the window back with that terminal in front. On a machine's orb, pinch a dot to bring back that one window, or the orb to bring back all of them.
+- Pinch a put-away window's orb to bring the window back, at the size it had; pinch an open window's orb to bring that window to the front. On a terminal's orb, pinch a dot to bring the window back with that terminal in front. On a machine's orb, pinch a dot to bring back that one window, or the orb to bring back all of them.
 - Pinch **Connections** to bring the library window back.
 - **Active**, **Show All Windows** and the library bring a docked window back too.
 
-A window comes back above a horizontal dock. From a vertical dock, the window comes back beside it instead: in Focus Mode, on the side away from where you turned to look at the dock; elsewhere, on the side set in **Settings** ▸ **Appearance** ▸ **Orbs** ▸ **Windows From a Vertical Dock**. visionOS doesn't let an app put a window back where it stood.
+A window comes back above the dock. visionOS doesn't let an app put a window back where it stood.
 
 ### Connect from the dock
 
@@ -277,9 +276,9 @@ Choose a machine to connect to it. A machine with several services lists them, f
 
 - **Move an orb:** pinch and hold it until it lifts, then move your hand. Let go over another orb to put it in that orb's place; over **Connections**, it goes first; past the last orb, last. Each orb keeps its place on this device, so a window that leaves the dock comes back to the same place.
 - **Scroll:** pinch and move at once, without holding.
-- **Row or column:** **Settings** ▸ **Appearance** ▸ **Orbs** ▸ **Dock** makes it **Horizontal** (the starting setting) or **Vertical**. The dock grows and shrinks along it as windows come and go: a window you bring back and dock again goes back into the same row or column. Past about six orbs in a row, or four in a column, it scrolls, with an arrow at the end where there's more. **Resize the dock** longer to show more orbs, or shorter to show fewer: when you let go, it keeps that length as its longest, to the nearest whole orb, and goes back to one orb thick. Fewer orbs than fit, and it's shorter; more, and it scrolls. A row and a column each keep their own.
+- **Size:** **Settings** ▸ **Appearance** ▸ **Orbs** ▸ **Dock Size** has five sizes, from half to the full size of an orb. It starts at the middle one. The dock is always one row, and always as long as its orbs: it grows to the right and shrinks back as windows open and close, with nothing to resize.
 
-When there are more orbs than fit (about six in a row, four in a column), an arrow at the dock's end says so; pinch the arrow to scroll an orb that way. A window docked out of sight is scrolled to.
+When there are more orbs than fit, about six at the full size and more at the smaller ones, the dock scrolls, and an arrow at its end says so; pinch the arrow to scroll an orb that way. A window docked out of sight is scrolled to.
 
 ### After a relaunch
 

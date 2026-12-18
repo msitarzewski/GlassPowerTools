@@ -938,16 +938,16 @@ struct GlassPowerToolsApp: App {
         }
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
         .restorationBehavior(.disabled)
-        // The orb dock (D88): windows shrunk into their orbs, moved by the window's bar. Opened by
-        // the first window to dock, or a launch that puts docked windows back. Resized, it keeps the
-        // size it is given, and stands its orbs in a column when taller than wide.
+        // The orb dock (D88), a bar of every window since 0.4.705 (D119): moved by the window's bar,
+        // sized by its orbs (no corner to drag), and up while Shrink to Orb goes into it. Restored
+        // and lockable in place like any window, so it stays where the person put it; until then it
+        // opted out (`.restorationBehavior(.disabled)`) and came back wherever visionOS put it.
         Window("Orbs", id: GlassOrbDock.windowID) {
             orbDockContent
         }
         .windowStyle(.plain)
-        .windowResizability(.contentMinSize)
-        .glassOrbDockOpensAtItsSize()
-        .restorationBehavior(.disabled)
+        .windowResizability(.contentSize)
+        .glassOrbDockOpens()
         #endif
     }
 
@@ -971,7 +971,8 @@ struct GlassPowerToolsApp: App {
     }
 
     /// The dock inside every capability's bootstrap, as All Windows is: a pinch on an orb asks for
-    /// a terminal's window or a desktop's, which a bootstrap carries out.
+    /// a terminal's window or a desktop's, which a bootstrap carries out. Only while Connections is
+    /// not on screen: the bar is up from launch, and Connections is where a question is answered.
     private var orbDockContent: some View {
         GlassTerminalBootstrap(runtime: terminal) {
             GlassDatabaseBootstrap(runtime: database) {
@@ -982,6 +983,7 @@ struct GlassPowerToolsApp: App {
                 }
             }
         }
+        .glassCarriesOutRequestsWithoutConnections(windowRecovery)
         .glassLayers(layers)
         .environment(model.registry)
         .glassRegistersWindowOpener()

@@ -146,6 +146,44 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.705 (16 December 2026)
+- **Vision Pro: the orb dock is a bar of every window, to see at a glance which one needs you.** It had to be resized
+  by hand as windows came, a vertical dock could grow its top out of sight, it was large, and it closed when the last
+  window came out and came back somewhere else. With **Shrink to Orb** set to **Into the Dock**, the dock now opens
+  with the app and stays open, so visionOS keeps it where you put it, and you can lock it in your room. It is always
+  one row, as long as its orbs, growing and shrinking by itself, and scrolls past about six. Every window has its orb:
+  a window put away at full strength, an open one fainter, and one with a terminal that needs you, such as an agent
+  waiting on an answer, comes forward out of the row, at full strength, in its own place. **Dock Size** in **Settings**
+  ▸ **Appearance** ▸ **Orbs** has five sizes, half to whole, the middle to start. Connections is a small button at the
+  bar's start. Each orb keeps its place as its window goes in and out, and what a connection asks or says (a password,
+  a failure) appears on Connections while it is open, never over the bar. **Dock** (horizontal or vertical), **Show
+  Every Window in the Dock** and **Windows From a Vertical Dock** are gone on Vision Pro; the Mac's dock is unchanged.
+- **The editor's diagrams use Mermaid 13.0.0**, a new design: dark mode draws in navy rather than gray, and a label
+  written as HTML shows as written. **Acknowledgements** lists the code Mermaid 13 carries from other projects (d3's
+  layouts, venn.js, fmin, ZenUML), as its own notices name it.
+
+### 0.4.704 (16 December 2026)
+- **Windows that follow each other: a window never keeps a terminal twice.** A Vision Pro window could come back
+  from a relaunch holding most of its terminals twice, and the order it wrote moved the tabs on every device, an
+  agent's tabs to the bottom. Following now counts a terminal shown in two tabs of one window once, keeping it in
+  the first one's place, and closes the copy; its tmux session runs on. **Open as Tab In**, which also brings an
+  agent's tabs to the window showing it, no longer opens a terminal the window already shows.
+
+### 0.4.703 (16 December 2026)
+- **Agent tabs: a tab an agent opens stays under the agent's tab when it replaces one.** An agent that closed one of
+  its tabs and opened another in the same step saw the new tab jump to the bottom of the window, or below others,
+  because the new terminal had the name of the one just closed. Windows that follow each other knew terminals by name
+  alone, so they took the new tab for the closed one with no place of its own. They now also go by when each
+  terminal was made, so the new tab stays where it opened, after its agent's tab and the other tabs that agent opened.
+
+### 0.4.702 (15 December 2026)
+- **The Coding Agent background shows how much of the agent's plan is left.** On a Mac, around the mark of Claude
+  Code, Codex or Antigravity in this Mac's terminals, a ring fills with the share of the week left, and a thin ring
+  inside it with the 5-hour window where the plan has one; Antigravity's is the allowance of the model it is set to.
+  Each agent is asked by its own command (`claude /usage`, Codex's app server, `agy usage`), never with your sign-in,
+  every ten minutes while a ring shows and after a turn. **Plan Limits** under **Look** turns it off. Get Info's
+  **Plan** line now says the same for all three.
+
 ### 0.4.701 (15 December 2026)
 - **Agent tabs: a long wait comes back once in Claude Code.** An agent waiting on the tabs it opened got "still
   waiting" every four minutes and had to ask again. In Claude Code, `wait_for_tabs` now waits as long as it was asked:

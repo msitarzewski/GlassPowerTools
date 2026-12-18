@@ -46,7 +46,9 @@ final class GlassOrbRelaunchUITests: XCTestCase {
     }
     /// The window standing as its orb.
     private var orb: XCUIElement { element("session-orb") }
-    /// Connections' orb, in the dock: the terminal's own way to Connections is no orb.
+    /// Connections at the start of the dock, there whether Connections is put away in it or open (D119): whether it
+    /// is put away is whether its window is open (`connections-window-state`). The terminal's own way to Connections
+    /// is no orb.
     private var connections: XCUIElement {
         dock.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open Connections")).firstMatch
     }
@@ -80,7 +82,8 @@ final class GlassOrbRelaunchUITests: XCTestCase {
 
         launch(Self.dockOn + Self.kept)
         XCTAssertTrue(shrink.waitForExistence(timeout: 60), "the window left open did not come back open")
-        XCTAssertFalse(dock.exists, "the dock came back, with nothing left in it")
+        // The dock is up with Into the Dock on, its window in it though open (D119; until 0.4.705 it stayed closed).
+        XCTAssertTrue(orbInDock.waitForExistence(timeout: 15), "the window left open has no orb in the dock")
     }
 
     func testAWindowLeftAsItsOrbComesBackAsItsOrb() {
@@ -110,9 +113,9 @@ final class GlassOrbRelaunchUITests: XCTestCase {
     private func putConnectionsInTheDock() {
         launch(Self.dockOn + ["--demo-open", "terminal", "--demo-idle-seconds", "8"])
         XCTAssertTrue(shrink.waitForExistence(timeout: 60), "the demo terminal did not open")
-        XCTAssertTrue(connections.waitForExistence(timeout: 60), "Connections did not idle into the dock")
-        XCTAssertTrue(element("connections-window-state").waitForNonExistence(timeout: 10),
-                      "the Connections window stayed open beside the dock")
+        XCTAssertTrue(connections.waitForExistence(timeout: 30), "no Connections in the dock")
+        XCTAssertTrue(element("connections-window-state").waitForNonExistence(timeout: 60),
+                      "Connections did not idle into the dock")
         letTheListBeWritten()
     }
 
@@ -135,7 +138,6 @@ final class GlassOrbRelaunchUITests: XCTestCase {
         XCTAssertTrue(element("connections-window-state").waitForExistence(timeout: 30), "Connections did not open")
         sleep(10)
         XCTAssertTrue(element("connections-window-state").exists, "Connections left open went into the dock")
-        XCTAssertFalse(connections.exists, "Connections left open is in the dock")
     }
 
     /// A window the last run left asks for something as it connects — here a password, as the demo's
@@ -150,37 +152,39 @@ final class GlassOrbRelaunchUITests: XCTestCase {
         // Longer than Connections waits for the last run's windows and what they say.
         sleep(10)
         XCTAssertTrue(element("connections-window-state").exists, "Connections went into the dock with a question on it")
-        XCTAssertFalse(connections.exists, "Connections is in the dock")
     }
 
     // MARK: The dock's shape
 
-    /// The owner, 2026-11-05: "an orientation selection for the dock. horizontal or vertical" (until then a dock
-    /// resized taller than wide stood its orbs in a column and kept that size). Vertical, the dock stands its orbs in a
-    /// column from the first, after a relaunch too.
-    func testAVerticalDockStandsInAColumn() {
+    /// A dock set vertical before 0.4.705 is a row (D119): a column's top climbed out of sight as it grew (the owner,
+    /// 2026-12-16: "It's vertical right now with show all windows checked. The main dock is showing out side of the
+    /// display"). After a relaunch too, which visionOS may now restore the dock across: one dock, still a row.
+    func testADockSetVerticalIsARow() {
         let terminalIntoTheDock = Self.dockOn + ["--demo-open", "terminal", "--demo-session-orb",
                                                  "-com.glasspowertools.orbs.dockOrientation", "vertical"]
         launch(terminalIntoTheDock)
         XCTAssertTrue(orbInDock.waitForExistence(timeout: 60), "the terminal did not go into the dock")
-        let column = expectation(for: NSPredicate(format: "value == %@", "tall"), evaluatedWith: dock)
-        XCTAssertEqual(XCTWaiter().wait(for: [column], timeout: 20), .completed, "vertical, the dock is \(dock.value ?? "nothing")")
-        assertStacked()
+        sleep(3)
+        XCTAssertTrue((dock.value as? String)?.hasPrefix("wide") == true, "the dock is \(dock.value ?? "nothing")")
+        assertInARow()
         // For the capture from outside.
         sleep(6)
 
         launch(terminalIntoTheDock)
         XCTAssertTrue(orbInDock.waitForExistence(timeout: 60), "the terminal did not go into the dock")
         sleep(3)
-        XCTAssertEqual(dock.value as? String, "tall", "relaunched, the dock is not a column")
-        assertStacked()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "orb-dock").count, 1, "relaunched, not one dock")
+        XCTAssertTrue((dock.value as? String)?.hasPrefix("wide") == true, "relaunched, the dock is \(dock.value ?? "nothing")")
+        assertInARow()
     }
 
-    /// Connections' orb above the terminal's, not beside it.
-    private func assertStacked(file: StaticString = #filePath, line: UInt = #line) {
+    /// The terminal's orb beside Connections, not below it.
+    private func assertInARow(file: StaticString = #filePath, line: UInt = #line) {
         let first = connections.frame, second = orbInDock.frame
-        XCTAssertGreaterThan(second.minY, first.minY + first.height / 2,
-                             "the terminal's orb is not below Connections': \(first) \(second)", file: file, line: line)
+        XCTAssertGreaterThan(second.minX, first.maxX - 2,
+                             "the terminal's orb is not beside Connections: \(first) \(second)", file: file, line: line)
+        XCTAssertLessThan(abs(second.midY - first.midY), first.height / 2,
+                          "the terminal's orb is not in Connections' row: \(first) \(second)", file: file, line: line)
     }
 }
 #endif

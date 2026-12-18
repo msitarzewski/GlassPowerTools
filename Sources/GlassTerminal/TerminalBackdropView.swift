@@ -32,6 +32,9 @@ struct TerminalBackdropView: View {
     var scale: CGFloat = 1
     /// A picture of the terminal (Show All Windows, the overview): never animated.
     var still = false
+    /// The terminal is this Mac's, so its agent is one of this Mac's, whose plan this Mac's agents report: only then
+    /// does the Coding Agent look ring it (Plan Limits). A terminal on another machine may run under another account.
+    var ringsPlanLimits = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -63,7 +66,40 @@ struct TerminalBackdropView: View {
                 guard style.backdrop == .picture, let name = style.picture else { picture = nil; return }
                 picture = await TerminalBackdropPicture.load(name)
             }
+            #if os(macOS)
+            // The ring's agent asked while it shows, and again when it finishes a turn.
+            .task(id: ringedAgent) {
+                guard let agent = ringedAgent else { return }
+                await AgentPlanLimitsStore.shared.follow(agent)
+            }
+            .onChange(of: activity?.isActive == true) { wasPrinting, isPrinting in
+                guard wasPrinting, !isPrinting, let agent = ringedAgent else { return }
+                AgentPlanLimitsStore.shared.refresh(agent, ifOlderThan: AgentPlanLimitsStore.afterTurn)
+            }
+            #endif
         }
+    }
+
+    private var ringedAgent: TerminalAgent? {
+        Self.ringedAgent(style: style, agent: shownAgent, ringsPlanLimits: ringsPlanLimits, still: still)
+    }
+
+    /// The agent whose plan the look rings: the Coding Agent look's, on this Mac's terminals, with Plan Limits on.
+    /// None in a picture of the terminal, which asks nothing.
+    static func ringedAgent(style: TerminalLookStyle, agent: TerminalAgent?, ringsPlanLimits: Bool,
+                            still: Bool) -> TerminalAgent? {
+        guard ringsPlanLimits, !still, style.backdrop == .agent, style.planLimits, style.drawsBackdrop else { return nil }
+        return agent
+    }
+
+    /// What the ring shows for `agent`; nil where the look rings nothing or nothing is known.
+    private func planRing(for agent: TerminalAgent) -> AgentPlanRing? {
+        #if os(macOS)
+        guard ringedAgent == agent else { return nil }
+        return AgentPlanLimitsStore.shared.ring(for: agent)
+        #else
+        return nil
+        #endif
     }
 
     // MARK: - Backdrops
@@ -81,7 +117,8 @@ struct TerminalBackdropView: View {
             if let agent = shownAgent {
                 TerminalAgentBackdrop(agent: agent, color: (agent.accent ?? textColor).color,
                                       working: activity?.isActive == true, still: isStill,
-                                      frameInterval: frameInterval, intensity: style.intensity, scale: scale)
+                                      frameInterval: frameInterval, intensity: style.intensity, scale: scale,
+                                      ring: planRing(for: agent))
             }
         case .rain, .synthwave, .aurora, .starfield:
             TimelineView(.animation(minimumInterval: frameInterval, paused: isStill)) { context in
@@ -311,6 +348,8 @@ struct TerminalAgentBackdrop: View {
     let frameInterval: Double
     let intensity: Double
     var scale: CGFloat = 1
+    /// The share of the agent's plan left, ringed around the mark (Plan Limits); nil for no ring.
+    var ring: AgentPlanRing? = nil
 
     @State private var clock = TerminalBackdropClock()
 
@@ -324,10 +363,52 @@ struct TerminalAgentBackdrop: View {
                     smoke(time: time)
                     mark(side: side, time: time)
                         .frame(width: geometry.size.width, height: geometry.size.height)
+                    planRing(side: side)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
                 }
             }
         }
         .animation(.easeInOut(duration: 1.2), value: working)
+    }
+
+    // MARK: The plan's ring
+
+    /// How much of the agent's plan is left, around its mark (the owner, 2026-12-15: "The agent logo with a ring of
+    /// availability around it"): the week's as a ring filled clockwise from twelve o'clock, the 5-hour window's as a
+    /// thin ring inside it, each over a faint track of the whole. Steady while the mark breathes: it is a reading.
+    @ViewBuilder
+    private func planRing(side: CGFloat) -> some View {
+        if let ring {
+            let width = Self.ringWidth(side: side)
+            let diameter = side * Self.ringDiameter
+            ZStack {
+                if let week = ring.week {
+                    arc(week, diameter: diameter, width: width)
+                }
+                if let fiveHours = ring.fiveHours {
+                    arc(fiveHours, diameter: diameter - 2 * width * 1.9, width: max(1.5, width * 0.45))
+                }
+            }
+            .animation(.easeInOut(duration: 0.8), value: ring)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// The ring's line, in points, for a mark `side` across: thicker in a bigger window, within reason.
+    static func ringWidth(side: CGFloat) -> CGFloat { min(10, max(2.5, side * 0.04)) }
+    /// The week's ring across, as a share of the mark's side: clear of the mark's corners.
+    static let ringDiameter: CGFloat = 1.5
+
+    private func arc(_ left: Double, diameter: CGFloat, width: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .stroke(color.opacity(0.18 * intensity), lineWidth: width)
+            Circle()
+                .trim(from: 0, to: min(1, max(0, left)))
+                .stroke(color.opacity(0.8 * intensity), style: StrokeStyle(lineWidth: width, lineCap: .butt))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: diameter, height: diameter)
     }
 
     // MARK: Smoke

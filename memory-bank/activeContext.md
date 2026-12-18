@@ -31,7 +31,79 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-15 — RESUME HERE: glass's tools after a lead's review, shipped as 0.4.701 (his "ship it!")
+## 2026-12-16 (evening) — RESUME HERE: Vision Pro's orb dock rebuilt as a bar of every window (0.4.705, D119)
+
+- **Task:** `tasks/2026-12/2026-12-16_vision-dock-column.md`. Began with his report of a vertical dock whose top stood
+  out of sight; the cause was found (visionOS grows a window up from its bar; the dock's own late fit kept as a hand's).
+  He then asked for a better design altogether and chose option A, the bar: "Yep, let's see a first." Authorized:
+  implementation, tests, builds, installs. Not a commit.
+- **Built (Vision Pro only):** `GlassOrbBar` (geometry file): always a row, every window, five sizes (Settings ▸
+  Appearance ▸ Orbs ▸ Dock Size), sized by its content (`.contentSize`, the frame outside the look too), up while Into
+  the Dock is on, restoration on; a window wanting him forward and full strength. The column, Show Every Window,
+  vertical side and hand resize are gone there. The Mac's dock is unchanged. Help, release notes 0.4.705, D119 written.
+- **State:** 0.4.705 on his Mac (23:45, read back, no crash or hang) and the Duo (read back 705, no crash). The
+  headset took it at 00:58 on 12-17 from the detached `<work>/headset-crash-and-install.zsh` (devicectl "App
+  installed"; out of reach again, so not read back; a 23:55 jetsam report, before the install, has the app the
+  largest process at 2.4 GB while suspended, not killed: not investigated). Full suite 4,108 pass after fixing Mermaid 13.0.0's acknowledgements (a build's
+  pre-action took it; D35's 2026-12-16 note); the installed builds predate that fix. Unit tests pass and bite. Simulator: the bar at each size, its window its size (after a fix: `GlassNativeWindowFrame`
+  fills, so visionOS had opened it at 1280 × 720), growth about its middle, a ringing tab's orb forward. The two dock
+  UI test classes, 20 tests, all pass after fixing what their first run found: an orb's place lost as its window came
+  back (`GlassOrbDockOrder.note`), an end arrow left up over glass (`GlassOrbDockRoom.step/more`), the bar taking
+  connection requests and alerts from Connections (`glassCarriesOutRequestsWithoutConnections`, the Duo's gate; the
+  last run's reopen goes through it too), and a race in the carry demo. The Mac's dock builds its list the same way
+  and would lose places with its Show Every Window on: not changed, to tell him.
+- **Committed and pushed 2026-12-17** at his "yes, commit plan limits, etc.!": 0.4.702 (Plan Limits), 0.4.703,
+  0.4.704, 0.4.705 and the Mermaid 13.0.0 update. Not released. Told him: "moves forward" is depth, not reordering;
+  the Mac dock's order loss with Show Every Window on (not changed).
+- **Next (his ask the same message):** "let's experiment with this type of system for GTP focus modes, to!": live
+  visionOS effects in the style of a room-sensing visualizer he had researched (effects painted on the room's
+  mesh, and fully immersive scenes), for the app's Focus Mode.
+
+## 2026-12-16 (late morning): a window never keeps a session twice (0.4.704)
+
+- **Task:** the second section of `tasks/2026-12/2026-12-16_worker-tab-reused-name.md`. His headset pictures: one
+  window's sidebar with each tab twice, and "weird shuffling". From his Mac's tmux (read only): the headset restored
+  that window with the copies (they predate this build) and wrote one place per copy, moving tabs on every device.
+- **Fix:** `TerminalWindowFollowing` counts a session in two tabs of a window once and names the copies
+  (`Plan.extras`, `extraCopies`); `TerminalWorkerFollower.doHere` closes them on every platform, sessions running on;
+  `addTmuxSessions` skips a session the window shows. Which path first made the copies isn't proven (headset asleep).
+- **State:** APPLY. 4,098 tests (new ones bite, each half broken in turn); 0.4.704 built for all three; on his Mac at
+  09:45 (read back, no crash report, no place moved), the headset at 09:46 and the Duo at 09:47 (each read back).
+  Uncommitted. Not yet seen: the headset closing its copies once the app is opened. The Mac's order the
+  headset wrote at 09:16 stands until he drags that window's three agent tabs back once.
+
+## 2026-12-16 — earlier: an agent's tab opened as it closes another stays under its agent (0.4.703)
+
+- **Task:** `tasks/2026-12/2026-12-16_worker-tab-reused-name.md`. His screenshot: an agent's tab sat below the other
+  tabs, away from its agent's; "the top tab spawns a new one and it shows up in the middle or at the bottom".
+- **Cause:** the agent's transcript showed `close_tab` and `open_tab` in one step both times; tmux gave the new session
+  the closed one's name, and window following (`TerminalWindowFollowing`), knowing sessions by name, took it for the
+  closed tab: no place on its session, so put last and never written.
+- **Fix:** `State.made` remembers when tmux made each window's sessions; a session listed under a remembered name but
+  made at another moment is forgotten for that window first (`forgettingRemade`), so it arrives here and is written
+  where it was opened. A refused write rolls `made` back too.
+- **State:** DOCS. Two new tests red before, green after; the rollback line bites; 4,095 package tests pass. 0.4.703
+  (it carries 0.4.702's uncommitted Plan Limits too) installed at 06:35 on his Mac, the Duo and the headset, each
+  read back; no crash report; every tab re-attached in place. Not committed (needs his word); not yet seen live. A read-only recorder of his tmux places runs until about 10:10
+  (`<work>/tabs-0516/watch.py`, `stream.log`).
+
+## 2026-12-15 (evening) — earlier: the Coding Agent look rings the agent's plan limits (0.4.702, installed)
+
+- **Task:** `tasks/2026-12/2026-12-15_agent-plan-limits-ring.md`. His idea, mocked up on a private canvas, then "hell
+  yes build that": around the agent's mark in the Coding Agent background, a ring of the week's allowance left and a
+  thin ring for the 5-hour window, in this Mac's tabs; on by default, **Plan Limits** under Look turns it off; Get
+  Info's Plan line from the same reads.
+- **How it reads:** each agent's own command, never a login: `claude -p /usage` (safe mode: no MCP servers, no hooks;
+  no session kept), Codex's app server `account/rateLimits/read` (input kept open: `GlassSpawn.converse`), `agy usage
+  --json` (the group of agy's set model). Every ten minutes while a ring shows, after a turn at most every two.
+- **State:** DOCS. New: `AgentPlanLimits.swift`, `macOS/AgentPlanLimitsStore.swift`, `GlassSpawn.converse`, the
+  ring in `TerminalAgentBackdrop`, the setting, Get Info, help, RELEASE-NOTES 0.4.702. 4,093 tests pass (25 deliberate
+  breaks each caught); live on his Mac all three agents answered. 0.4.702 installed at 21:11 on his Mac, the Duo and
+  the headset (read back). Not committed (needs his word); the ring not yet seen on a screen.
+- **Noticed:** my probe runs of plain `claude -p /usage` (before safe mode) fired his Claude SessionStart/End hooks,
+  which report to Agent Room: a few short "claude" sessions from scratch folders may show there.
+
+## 2026-12-15 — earlier: glass's tools after a lead's review, shipped as 0.4.701 (his "ship it!")
 
 - **Task:** `tasks/2026-12/2026-12-13_agent-tabs-review-fixes.md`. Three changes from a lead agent's review of the tab
   tools: Claude Code's waits run as long as asked (no 240 s steps); the descriptions say results go in files and
@@ -40,7 +112,8 @@ use the disposable test VM only).
 - **Verified:** 4,062 tests pass, the new ones shown to bite; the VM end-to-end with real Claude Code 2.1.346 (modes
   listed; a 300 s wait answered once; backgrounded at 120 s and delivered at 300 s interactively).
 - **State:** committed and pushed 2026-12-15 at his "ship it!", with RELEASE-NOTES' 0.4.701 entry (it also carries the
-  Siri fixes, `a42f29ac`); 0.4.701 built next for his Mac, the Duo and the headset. Not released: his call.
+  Siri fixes, `a42f29ac`) as `b1c1efbd`. 0.4.701 installed on his Mac and the Duo at 07:00, and on the headset at 15:33
+  after a day out of reach (`<work>/install-701-vision-wait.zsh`), each read back. Not released: his call.
 
 ## 2026-12-13 — earlier: the package tests clean up after themselves (committed and pushed at his word)
 

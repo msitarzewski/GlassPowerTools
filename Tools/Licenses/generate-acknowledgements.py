@@ -145,9 +145,14 @@ def main():
         licence = package["license"]
         if "elected" in package:
             licence = f"{licence} — {package['elected']} taken"
-        components.append({"id": f"npm:{package['name']}", "name": package["name"],
-                           "group": "Inside Mermaid", "license": licence,
-                           "version": package["version"], "texts": package["texts"]})
+        # A notice of code Mermaid carries from another project (its THIRD_PARTY_NOTICES, 13.0.0 on) is no npm
+        # package, and may follow no release.
+        component = {"id": (f"notice:{package['name']}" if package.get("notice") else f"npm:{package['name']}"),
+                     "name": package["name"], "group": "Inside Mermaid", "license": licence,
+                     "texts": package["texts"]}
+        if package.get("version"):
+            component["version"] = package["version"]
+        components.append(component)
 
     output = json.dumps({"components": components}, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
     current = read(OUTPUT) if os.path.exists(OUTPUT) else None

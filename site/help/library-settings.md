@@ -49,10 +49,8 @@ Each follows **Appearance** until you change it there, and only that window chan
 
 **Settings** ▸ **Appearance** ▸ **Orbs** decides where a window goes when you choose **Shrink to Orb**:
 
-- **Shrink to Orb**: **Where the Window Is** (the starting setting), and the window becomes an orb where it stands; or **Into the Dock**, and orbs, with Connections, gather in a dock. See [Gather orbs in a dock on Vision Pro](library-connect.md#gather-orbs-in-a-dock-on-vision-pro).
-- **Dock**, with **Into the Dock**: **Horizontal** (the starting setting), a row of orbs, or **Vertical**, a column. The dock grows and shrinks along it as windows come and go, and scrolls when there are more orbs than fit; resize it to set how many fit.
-- **Show Every Window in the Dock**, with **Into the Dock**: off (the starting setting), the dock holds the windows you put in it; on, every open terminal window has its orb there too, fainter than those put away, and the dock stays open. Pinch an open window's orb to bring it to the front.
-- **Windows From a Vertical Dock**, with **Into the Dock**: **On Its Left** or **On Its Right** (the starting setting), the side a window comes back on from a vertical dock. In Focus Mode a window comes back on the side away from where you turned to look at the dock instead.
+- **Shrink to Orb**: **Where the Window Is** (the starting setting), and the window becomes an orb where it stands; or **Into the Dock**, and every window, with Connections, has its orb in a dock that stays open, the ones that need you coming forward. See [Gather orbs in a dock on Vision Pro](library-connect.md#gather-orbs-in-a-dock-on-vision-pro).
+- **Dock Size**, with **Into the Dock**: five sizes, from half to the full size of an orb; the middle one to start. The dock is one row as long as its orbs, and scrolls when there are more than fit.
 
 With **Into the Dock**, a **Dock** section follows, with the dock's own **Opacity** and **Glass**. They follow **Appearance** until you change them here; a small ↺ beside a setting returns it to **Appearance**. Set both to 0% for a clear dock.
 

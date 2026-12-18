@@ -115,6 +115,13 @@ enum TerminalWindowFollowing {
         var unclaimedSince: [TerminalFollowedSession: Date] = [:]
         /// A pass has run since the launch: before it, nothing here is this device's doing.
         var hasPassed = false
+        /// When tmux made each session a window here held or agreed at the last pass, as its machine listed it then. A
+        /// session listed now under one of those names, made at another moment, is another session: tmux gives the
+        /// next session made the name of one that ended, so an agent closing a tab and opening another in one step,
+        /// between two passes, gets the closed one's name. Remembered as that tab, the new one wasn't arrived here, had
+        /// no place on its session, and was put last, its place never written (the owner, 2026-12-16: "the top tab
+        /// spawns a new one and it shows up in the middle or at the bottom").
+        var made: [UUID: [TerminalFollowedSession: Int]] = [:]
     }
 
     /// What to keep on one session, on its machine.
@@ -135,6 +142,9 @@ enum TerminalWindowFollowing {
         var order: [UUID: [TerminalFollowedSession]] = [:]
         /// A window here to rename: its given name, or nil for none.
         var rename: [UUID: String?] = [:]
+        /// Sessions a window here shows in more than one tab: each tab on one after the first closes (`extraCopies`),
+        /// its session running on.
+        var extras: [UUID: Set<TerminalFollowedSession>] = [:]
         /// The window each window here is, where it is one (for the shared layout and Active).
         var shared: [UUID: UUID] = [:]
         /// What is remembered once the keeping is written.
@@ -155,6 +165,8 @@ enum TerminalWindowFollowing {
             for (window, machines) in writes where !machines.isDisjoint(with: failed) {
                 settled.agreed[window] = previous.agreed[window]
                 settled.lastSeen[window] = previous.lastSeen[window]
+                // With what it had seen, so a session made again under a name it knew is still found to be new.
+                settled.made[window] = previous.made[window]
                 settled.arrivals[window] = previous.arrivals[window]
                 // A tab brought in and done with this pass would otherwise read as arrived here next pass; one this pass
                 // is bringing is still on its way. One given up on stays given up on.
@@ -180,12 +192,15 @@ enum TerminalWindowFollowing {
     ///   - resting: windows here not followed for now, whose state is kept for when they are again (a Vision Pro
     ///     window closed by hand, its terminals running on): back, they are as they were, not new, so what changed
     ///     elsewhere meanwhile is done in them rather than undone.
-    static func plan(windows: [Window], machines: [UUID?: Machine], state previous: State, now: Date,
+    static func plan(windows: [Window], machines: [UUID?: Machine], state given: State, now: Date,
                      resting: Set<UUID> = []) -> Plan {
         var plan = Plan()
+        // A session made again under a name a window here knew is new to it (`State.made`).
+        let previous = forgettingRemade(given, machines: machines)
         var state = previous
         let here = Set(windows.map(\.id)).union(resting)
         state.agreed = state.agreed.filter { here.contains($0.key) }
+        state.made = state.made.filter { here.contains($0.key) }
         state.adding = state.adding.filter { here.contains($0.key) }
         state.closing = state.closing.filter { here.contains($0.key) }
         state.lastSeen = state.lastSeen.filter { here.contains($0.key) }
@@ -284,7 +299,11 @@ enum TerminalWindowFollowing {
         }
 
         for window in windows {
+            // A session in two tabs here is one, in the first's place: written twice, the second place won, and every
+            // tab after the first copy moved on every device (`Plan.extras`).
+            var once = Set<TerminalFollowedSession>()
             let tabsHere = window.tabs.map(\.session).filter { followedIn[$0].map { $0 == window.id } ?? true }
+                .filter { once.insert($0).inserted }
             let seenBefore = previous.lastSeen[window.id]
             let waiting = previous.arrivals[window.id] ?? []
             var adding = state.adding[window.id] ?? [:]
@@ -305,6 +324,16 @@ enum TerminalWindowFollowing {
                 state.copies[window.id] = copies.isEmpty ? nil : copies
                 let pending = tabsHere.filter { arrivedHere($0) && !lookedAt.contains($0) }
                 state.arrivals[window.id] = pending.isEmpty ? nil : Set(pending)
+                // When tmux made what it holds and agreed, as listed now; as it was where the machine didn't answer.
+                var made: [TerminalFollowedSession: Int] = [:]
+                for session in Set(tabsHere).union(state.agreed[window.id]?.sessions ?? []) {
+                    if answered(session) {
+                        if let created = listed(session)?.created { made[session] = created }
+                    } else if let created = previous.made[window.id]?[session] {
+                        made[session] = created
+                    }
+                }
+                state.made[window.id] = made.isEmpty ? nil : made
             }
             guard let shared = sharedByWindow[window.id] else { continue }
             let agreed = state.agreed[window.id]
@@ -314,6 +343,12 @@ enum TerminalWindowFollowing {
                 if agreed != nil { plan.shared[window.id] = shared }
                 continue
             }
+            // A running session shown in two tabs here: the copies close, the session running on (the owner,
+            // 2026-12-16, of a Vision Pro window holding most of its sessions twice: "All of my windows in here are
+            // double tabs?").
+            let copies = Set(extraCopies(window.tabs, of: Set(window.tabs.map(\.session)), key: { $0 }).map(\.session))
+                .filter { answered($0) && listed($0) != nil }
+            if !copies.isEmpty { plan.extras[window.id] = copies }
             var closing = state.closing[window.id] ?? [:]
             let createdHere = Dictionary(window.tabs.map { ($0.session, $0.created) }, uniquingKeysWith: { first, _ in first })
 
@@ -531,13 +566,64 @@ enum TerminalWindowFollowing {
         return plan
     }
 
+    /// Of a window's `items`, each on one of `sessions` after the first on it: a second tab on a session an earlier tab
+    /// shows. One whose session was made at another moment is not: it is the terminal of a session that ended, which
+    /// goes by itself.
+    static func extraCopies<Item>(_ items: [Item], of sessions: Set<TerminalFollowedSession>,
+                                  key: (Item) -> Tab?) -> [Item] {
+        var first: [TerminalFollowedSession: Int?] = [:]
+        var copies: [Item] = []
+        for item in items {
+            guard let tab = key(item), sessions.contains(tab.session) else { continue }
+            guard let made = first[tab.session] else {
+                first.updateValue(tab.created, forKey: tab.session)
+                continue
+            }
+            if tab.created == nil || made == nil || tab.created == made { copies.append(item) }
+        }
+        return copies
+    }
+
+    /// `state` without what it remembers of each session its machine now lists under a name a window here knew, made
+    /// at another moment (`State.made`): out of that window's agreed order, what it saw, what was arriving there and
+    /// what was being closed out of it, and no longer declined or waited on. The session is then new where it shows.
+    static func forgettingRemade(_ state: State, machines: [UUID?: Machine]) -> State {
+        var state = state
+        for (window, made) in state.made {
+            let remade = Set(made.compactMap { session, created -> TerminalFollowedSession? in
+                guard let now = machines[session.machine]?.sessions.first(where: { $0.name == session.name })?.created,
+                      now != created else { return nil }
+                return session
+            })
+            guard !remade.isEmpty else { continue }
+            func without(_ sessions: Set<TerminalFollowedSession>?) -> Set<TerminalFollowedSession>? {
+                sessions.map { $0.subtracting(remade) }.flatMap { $0.isEmpty ? nil : $0 }
+            }
+            state.agreed[window]?.sessions.removeAll { remade.contains($0) }
+            state.lastSeen[window] = without(state.lastSeen[window])
+            state.arrivals[window] = without(state.arrivals[window])
+            state.copies[window] = without(state.copies[window])
+            let closing = state.closing[window]?.filter { !remade.contains($0.key) }
+            state.closing[window] = closing?.isEmpty == false ? closing : nil
+            let kept = made.filter { !remade.contains($0.key) }
+            state.made[window] = kept.isEmpty ? nil : kept
+            for session in remade {
+                state.declined[session] = nil
+                state.unclaimedSince[session] = nil
+            }
+        }
+        return state
+    }
+
     /// The window most of a window's sessions are kept in, with how many it holds; nil when none is kept. A tie goes to
     /// the least id, not the first tab's, so two devices holding the same sessions in another order pick the same.
     static func derivedWindow(_ window: Window, listed: (TerminalFollowedSession, Int?) -> TerminalTmux.Session?)
         -> (id: UUID, count: Int)? {
         var counts: [UUID: Int] = [:]
         var first: [UUID] = []
-        for tab in window.tabs {
+        var counted = Set<TerminalFollowedSession>()
+        // A session in two tabs here counts once.
+        for tab in window.tabs where counted.insert(tab.session).inserted {
             guard let id = listed(tab.session, tab.created)?.window?.windowID else { continue }
             if counts[id] == nil { first.append(id) }
             counts[id, default: 0] += 1

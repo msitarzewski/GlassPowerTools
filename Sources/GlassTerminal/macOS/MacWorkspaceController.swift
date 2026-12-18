@@ -627,10 +627,13 @@ final class MacWorkspaceController {
         let folder = TerminalSessionInfo.folder(context?.directory, home: home)
         switch pane.intent.kind {
         case .local:
-            return TerminalSessionInfo(
+            var info = TerminalSessionInfo(
                 id: pane.id, title: title, machine: "This Mac", tmuxSession: pane.intent.localTmuxSession,
                 created: pane.intent.localTmuxSessionCreated.map { Date(timeIntervalSince1970: TimeInterval($0)) },
                 folder: folder, running: running)
+            // The agent's plan as it last said it; asked again in `sessionInfoAskingTheMachines`.
+            info.limits = agent(for: pane.id).flatMap { AgentPlanLimitsStore.shared.limits[$0]?.summary() }
+            return info
         case .ssh:
             if let terminal = session(for: pane.id) {
                 var info = terminal.sessionInfo(title: title)
@@ -659,9 +662,20 @@ final class MacWorkspaceController {
         for (index, pane) in panes.enumerated() where index < infos.count {
             switch pane.intent.kind {
             case .local:
-                // Codex's plan, from its own session files on this Mac (phase 1f): the account's, read off the main actor.
-                if agent(for: pane.id) == .codex {
-                    infos[index].limits = await Task.detached { CodexPlanLimits.newest()?.summary() }.value
+                // The agent's plan, as the agent says it (Plan Limits): asked now when it never has been, else when
+                // due. Codex's own session files where it couldn't be asked (phase 1f), read off the main actor.
+                if let agent = agent(for: pane.id), AgentPlanLimitsReader.agents.contains(agent) {
+                    let store = AgentPlanLimitsStore.shared
+                    if store.limits[agent] == nil {
+                        await store.refresh(agent, ifOlderThan: AgentPlanLimitsStore.afterTurn)?.value
+                    } else {
+                        store.refresh(agent)
+                    }
+                    if let limits = store.limits[agent] {
+                        infos[index].limits = limits.summary()
+                    } else if agent == .codex {
+                        infos[index].limits = await Task.detached { CodexPlanLimits.newest()?.summary() }.value
+                    }
                 }
                 guard let name = pane.intent.localTmuxSession, let localSessions else { continue }
                 let own = localSessions.first { $0.isSession(name, created: pane.intent.localTmuxSessionCreated) }
