@@ -366,6 +366,8 @@ In an SSH terminal, folders can't be dropped; drop the files inside them.
 
 **With a keyboard connected to Vision Pro**, the small on-screen keyboard (suggestions and the dictation microphone) no longer comes up when you type in a terminal. To dictate or pick an emoji, choose **Keys** > **Show Keyboard**; **Keys** > **Hide Keyboard** puts it away again.
 
+**Which window you're typing into, on Vision Pro:** the terminal window your typing goes to has its **Keys** button green, its keyboard filled in. Only one window's is green at a time: the one whose terminal you last pinched or typed in. If you pinch a terminal and its **Keys** stays plain, the pinch didn't give it the keyboard; pinch it again. When you move to another app's window, the green may stay on the terminal you left. While a menu from the window's bar is open, **Keys** is plain, since typing would go to the menu; it turns green again when the menu closes.
+
 **With a keyboard connected to iPhone or iPad**, no on-screen keyboard comes up either. To dictate or pick an emoji, choose **Keys** > **Show Keyboard**. With VoiceOver or Switch Control on, the bars don't float over the terminal, and **Show Keyboard** is also the keyboard button at the left of the bar at the foot of the screen.
 
 **When a keyboard goes to sleep, is turned off or goes out of reach**, the on-screen keyboard doesn't come up by itself over the terminal you were typing in. Tap the terminal (on Vision Pro, pinch it), or choose **Show Keyboard**, to bring it up.

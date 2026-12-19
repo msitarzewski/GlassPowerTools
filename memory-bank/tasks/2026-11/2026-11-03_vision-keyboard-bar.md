@@ -16,6 +16,9 @@ dictation and emoji selection"); built in 0.4.599 (below). Uncommitted.
   headers searched for key-scene/keyboard-focus API: none); forum threads found nothing either.
 - **Proposed proxy:** the window that last got a key press, or the pinch that put the cursor in it, is the one with
   the keyboard; mark it app-wide. Unmeasured: whether we learn anything when he pinches into another app's window.
+- **Corrected 2026-12-19:** the headset's own file (2026-12-06) has "window became key" moving between the app's
+  windows as he moved between them, so key-window status does say which of our windows gets the keys. Built as the
+  green Keys button (D123, `2026-12/2026-12-19_vision-keyboard-green.md`).
 
 ## Hiding the mini keyboard
 - **No switch from Apple.** On iPad, apps empty the bar with `inputAssistantItem.leading/trailingBarButtonGroups = []`

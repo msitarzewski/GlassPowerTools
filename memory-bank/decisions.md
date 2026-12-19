@@ -2778,3 +2778,19 @@ says what 0 draws. The orb dock, which takes no pointer on its glass, stays comp
 gone. This narrows W28's "not drawn at all at 0" and the help's "completely clear at 0% Glass and 0% Opacity" for
 Vision Pro windows; other platforms are unchanged.
 **Seen:** `tasks/2026-12/2026-12-02_vision-pointer.md`.
+
+## D123 — Vision Pro: the Keys button is green in the window typing goes to — Approved 2026-12-19, implemented (0.4.714, not released)
+**Why.** The owner, 2026-12-19, on the headset: "Sometime the keyboard still doesn't focus and I end up thrash pinching
+to get it to work ... The simple solution is to show me when the keyboard is focused so I don't have to thrash." Offered
+a keyboard in the title, dimming the other windows or a brighter title: "Given that I'm usually typing in the bottom, the
+title isn't as useful as you'd think ... dimming other GPT windows is fine, a better solution might just be filling the
+keyboard tools icon green?"; the Paste/Select/Select All menu a pinch near the cursor opens: "Keep it".
+**Decided.** The terminal window's Keys button (the bar below the window) is filled and green in the one window whose
+terminal holds the keys in the window visionOS made key last (`TerminalKeyboardHolder`); plain everywhere else. No
+dimming, no title mark. UIKit keeps one application key window on visionOS, the last to become key ("LastOneWins",
+its log in the simulator), and it moves between the app's windows (the headset's file, 2026-12-06): this corrects
+2026-11-03's reading of `UIWindow.h`. Watched from launch. Moving to another app's window may leave the green on ours: not yet known.
+The cursor's hollow outline when a terminal lacks the keys (SwiftTerm) stays: the terminal's own, often hidden.
+While a menu from the bar is open its window is key, so Keys is plain then and green again when it closes. Each button
+observes only the holder: redrawn on every key-window change, Keys left the bar after a key chosen from it.
+**Seen:** `tasks/2026-12/2026-12-19_vision-keyboard-green.md`.

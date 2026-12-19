@@ -2206,7 +2206,7 @@ struct TerminalWindowView: View {
             #if os(visionOS)
             // The keys the headset's keyboard lacks: its apps get no keyboard accessory, where the
             // phone's and iPad's Terminal Keys menu sits (2026-10-21).
-            TerminalKeysMenu { terminalHostModel.press($0) }
+            TerminalKeysMenu(keyboardOwner: terminalHostModel) { terminalHostModel.press($0) }
                 .disabled(!isTerminalActive)
             #endif
 

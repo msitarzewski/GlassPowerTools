@@ -2839,6 +2839,9 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
 
     override func willMove(toWindow newWindow: UIWindow?) {
         if newWindow == nil, window != nil { onLeavingWindow?() }
+        #if os(visionOS)
+        if newWindow !== window { tellKeyboardHolder { $0.terminal($1, gaveUp: $2) } }
+        #endif
         super.willMove(toWindow: newWindow)
     }
 
@@ -2859,6 +2862,7 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         let became = super.becomeFirstResponder()
         #if os(visionOS)
         note("keyboard taken=\(became)")
+        if became { tellKeyboardHolder { $0.terminal($1, took: $2) } }
         #endif
         if became { hostModel()?.onTerminalFocused?() }
         return became
@@ -2888,7 +2892,21 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         note("keyboard given up=\(resigned)")
+        if resigned { tellKeyboardHolder { $0.terminal($1, gaveUp: $2) } }
         return resigned
+    }
+
+    /// A key reached this terminal: the keys go here (`TerminalKeyboardHolder`), whatever was missed on the way.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        tellKeyboardHolder { $0.keyArrived(at: $1, in: $2) }
+        super.pressesBegan(presses, with: event)
+    }
+
+    /// Tells the app's record of where the keys go about this terminal (its host model) in its window.
+    private func tellKeyboardHolder(_ change: (inout TerminalKeyboardFocus, ObjectIdentifier, ObjectIdentifier) -> Void) {
+        guard let model = hostModel(), let window else { return }
+        let terminal = ObjectIdentifier(model), place = ObjectIdentifier(window)
+        TerminalKeyboardHolder.shared.update { change(&$0, terminal, place) }
     }
     #endif
 
@@ -2915,11 +2933,19 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     private func watchKeyWindow() {
         if let observedWindow {
             NotificationCenter.default.removeObserver(self, name: UIWindow.didBecomeKeyNotification, object: observedWindow)
+            #if os(visionOS)
+            NotificationCenter.default.removeObserver(self, name: UIWindow.didResignKeyNotification, object: observedWindow)
+            #endif
         }
         observedWindow = window
         guard let window else { return }
         NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey),
                                                name: UIWindow.didBecomeKeyNotification, object: window)
+        #if os(visionOS)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowResignedKey),
+                                               name: UIWindow.didResignKeyNotification, object: window)
+        TerminalKeyboardHolder.shared.watchKeyWindows()
+        #endif
     }
 
     @objc private func windowBecameKey() {
@@ -2929,6 +2955,14 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         guard isFirstResponder else { return }
         hostModel()?.onTerminalFocused?()
     }
+
+    #if os(visionOS)
+    /// Whether visionOS resigns a window as key when the person moves to another app's: the headset's file says
+    /// (`TerminalKeyboardHolder`).
+    @objc private func windowResignedKey() {
+        note("window resigned key holding=\(isFirstResponder)")
+    }
+    #endif
 
     /// **While there is a selection, the program does not get the mouse** (the owner on the
     /// headset, 2026-10-15: "selecting text is still broken wholly in the terminal in visionOS with

@@ -14,10 +14,28 @@ import GlassShell
 import GlassTerminalEmulator
 
 struct TerminalKeysMenu: View {
+    /// The terminal (its host model) whose keyboard this button shows: green while the keys go to it (Vision Pro).
+    let keyboardOwner: AnyObject?
     let press: (SwiftTermAccessoryKey) -> Void
     #if os(visionOS) || os(iOS)
     private var systemKeyboard: GlassSystemKeyboard { .shared }
     #endif
+
+    init(keyboardOwner: AnyObject? = nil, press: @escaping (SwiftTermAccessoryKey) -> Void) {
+        self.keyboardOwner = keyboardOwner
+        self.press = press
+    }
+
+    /// **The keys go to this window's terminal** (the owner, 2026-12-19, on the headset: "show me when the keyboard
+    /// is focused so I don't have to thrash", then "filling the keyboard tools icon green"): the button he types
+    /// beside, not the title above. Only one window's at a time (`TerminalKeyboardHolder`).
+    private var hasTheKeyboard: Bool {
+        #if os(visionOS)
+        keyboardOwner.map { TerminalKeyboardHolder.shared.holds($0) } ?? false
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         Menu {
@@ -55,9 +73,13 @@ struct TerminalKeysMenu: View {
             }
             #endif
         } label: {
-            Label("Keys", systemImage: "keyboard.badge.ellipsis")
+            // One label whose symbol and colour change, never one label swapped for another: a button redrawn as
+            // its menu closes must stay the same view in the bar.
+            Label("Keys", systemImage: hasTheKeyboard ? "keyboard.badge.ellipsis.fill" : "keyboard.badge.ellipsis")
+                .foregroundStyle(hasTheKeyboard ? AnyShapeStyle(.green) : AnyShapeStyle(.foreground))
         }
         .accessibilityLabel("Terminal Keys")
+        .accessibilityValue(hasTheKeyboard ? "Typing goes here" : "")
         .accessibilityHint("Escape, Tab, Control for the next key, the arrows and function keys.")
         .accessibilityIdentifier("terminal-keys")
         .help("Keys")

@@ -31,7 +31,24 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-19 (evening) — RESUME HERE: a window keeps 2% glass at Glass 0 (0.4.712, D122)
+## 2026-12-19 (evening) — RESUME HERE: the Keys button green where typing goes (0.4.714, D123)
+
+- **His words, from the headset:** "Sometime the keyboard still doesn't focus and I end up thrash pinching ... The
+  simple solution is to show me when the keyboard is focused"; of the look, "filling the keyboard tools icon green";
+  the pinch's Paste/Select/Select All menu: "Keep it". Task note `tasks/2026-12/2026-12-19_vision-keyboard-green.md`.
+- **Built and seen in the simulator:** `TerminalKeyboardHolder` (GlassTerminalEmulator), watched from the app's init;
+  `TerminalKeysMenu(keyboardOwner:)` on Vision Pro's bar. UI tests pass and bite; unit 8, six breaks.
+- **0.4.713 lost Keys after a key chosen from it** (the whole ornament class found it): a bar menu makes its own
+  window key, and every Keys button redrew. 0.4.714 observes only the holder; 0.4.713 reached the Mac only.
+- **0.4.714 done locally:** ornament class 15 of 15, terminal unit 1,700, Release ×3; `install-714-devices.zsh` running
+  (0.4.712's and 0.4.713's stopped). The Mac stays on 0.4.713 while he works on it from the headset.
+- **Open question to him:** agent tabs from the headset. Allow Coordination is Mac-only, on local tabs; proposed a
+  headset command that asks the Mac's app (over the existing SSH connection) for a local tab with coordination on,
+  plus the switch on Mac tabs opened from Active. Not started. When the headset is back: copy its diagnostics
+  file for today's thrash ("keyboard taken", "window became key", now "window resigned key"). 0.4.711–0.4.712 committed
+  `43c64ff5` (not pushed); 0.4.713 uncommitted.
+
+## 2026-12-19 (evening): a window keeps 2% glass at Glass 0 (0.4.712, D122)
 
 - **His test on the headset (0.4.709):** at Glass 0 "the cursor never enters the terminal window", at 13% "it works
   perfectly"; asked for the lowest, "2%. Users will have to deal", then "Verified. 2% works." 0.4.710's 0.2% paint

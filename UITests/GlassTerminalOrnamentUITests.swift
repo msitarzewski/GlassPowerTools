@@ -98,6 +98,48 @@ final class GlassTerminalOrnamentUITests: XCTestCase {
         app.buttons["Up"].tap()
     }
 
+    /// The Keys button says where typing goes (the owner, 2026-12-19, on the headset: "show me when the keyboard is
+    /// focused so I don't have to thrash", then "filling the keyboard tools icon green"): once a pinch gives the
+    /// terminal the keys in the window visionOS made key, its Keys button is green and says so to VoiceOver. A
+    /// terminal holding the keys never reports its animations idle, so the runner's next look waits its 60 s.
+    func testKeysSayWhereTypingGoes() {
+        launch("terminal-tabs")
+        let keys = elements("terminal-keys").firstMatch
+        XCTAssertTrue(keys.waitForExistence(timeout: 40), "Keys is not in the bar")
+        XCTAssertTrue(shownGrid.waitForExistence(timeout: 20), "the terminal has no grid")
+        let before = keys.value as? String ?? ""
+        print("KEYS before the pinch: '\(before)'")
+        shownGrid.tap()
+        let typing = expectation(for: NSPredicate(format: "value == %@", "Typing goes here"), evaluatedWith: keys)
+        wait(for: [typing], timeout: 120)
+        print("KEYS after the pinch: '\(keys.value as? String ?? "")'")
+        attachTree("typing-goes-here")
+        // For the capture from outside.
+        sleep(12)
+    }
+
+    /// A key chosen from Keys while it is green leaves Keys in the bar, green again. The open menu's window is key
+    /// while it is open (UIKit's log: the terminal's window "resigned key"), so the button is plain then, and the
+    /// terminal's window is key again once it closes. When that redrew every Keys button as the menu closed, visionOS
+    /// took the button out of the bar (the visionOS 27.2 simulator, 2026-12-19). About four minutes: each look after
+    /// the terminal holds the keys waits the runner's 60 s.
+    func testKeysStaysInTheBarAfterAKeyWhileGreen() {
+        launch("terminal-tabs")
+        XCTAssertTrue(elements("terminal-keys").firstMatch.waitForExistence(timeout: 40), "Keys is not in the bar")
+        XCTAssertTrue(shownGrid.waitForExistence(timeout: 20), "the terminal has no grid")
+        shownGrid.tap()
+        let green = expectation(for: NSPredicate(format: "value == %@", "Typing goes here"),
+                                evaluatedWith: elements("terminal-keys").firstMatch)
+        wait(for: [green], timeout: 120)
+        elements("terminal-keys").firstMatch.tap()
+        XCTAssertTrue(app.buttons["Escape"].waitForExistence(timeout: 10), "Escape is not in Keys")
+        app.buttons["Escape"].tap()
+        let keys = elements("terminal-keys").firstMatch
+        XCTAssertTrue(keys.waitForExistence(timeout: 10), "the bar lost Keys after a key chosen while it was green")
+        let greenAgain = expectation(for: NSPredicate(format: "value == %@", "Typing goes here"), evaluatedWith: keys)
+        wait(for: [greenAgain], timeout: 120)
+    }
+
     /// Scale Text (D75): in the bar once, for the terminal in front, and it switches the window
     /// between Scale and Resize. Resizing the window is past the simulator's runner; the headset
     /// shows the text following it.

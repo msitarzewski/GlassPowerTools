@@ -131,4 +131,9 @@
     [2026-12-16_vision-dock-column.md](2026-12-16_vision-dock-column.md), "Depth only for needs you". Uncommitted.
   - **Evening, 0.4.712 (D122):** at Glass 0 a Vision Pro window keeps 2% of its glass so the pointer can get in (his
     test on 0.4.709: "Verified. 2% works."), replacing 0.4.710's paint:
-    [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md). Uncommitted.
+    [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md). Committed with 0.4.711 as `43c64ff5` (not pushed).
+- 2026-12-19 — [Vision Pro: the Keys button turns green where typing goes](2026-12-19_vision-keyboard-green.md)
+  (0.4.714, D123): his "show me when the keyboard is focused so I don't have to thrash", "filling the keyboard tools
+  icon green". UIKit's application key window ("LastOneWins") is the last to post didBecomeKey; watched from launch.
+  0.4.713 lost Keys after a key chosen from it (a bar menu's window turns key; every button redrew); 0.4.714 observes
+  only the holder. Simulator UI tests pass and bite. Uncommitted.

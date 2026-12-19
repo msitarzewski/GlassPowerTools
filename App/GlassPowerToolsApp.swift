@@ -57,6 +57,10 @@ struct GlassPowerToolsApp: App {
         // Appearance in the run's own suite while a UI test drives the app, as every other store
         // is, with nothing migrated into it from the person's legacy suites (W35, 2026-10-11).
         let layers = GlassUITestRun.defaults.map { GlassLayerStore(defaults: $0, legacyDefaults: []) } ?? GlassLayerStore()
+        #if os(visionOS)
+        // Which window typing goes to, from the first window on: the terminal's Keys button is green there (D123).
+        glassTerminalFollowKeyWindows()
+        #endif
         // Screen sharing's events also go to a small file in the app's storage, which can be copied
         // off a headset with devicectl when a session goes wrong (VNCDiagnostics). Not in UI tests, unless a run asks
         // to read it (`--ui-testing-keep-diagnostics`, Debug).

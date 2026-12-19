@@ -36,6 +36,15 @@ public func glassTerminalRecordSelection(to write: @escaping (String) -> Void) {
     MainThreadStalls.watch()
 }
 
+/// Follows which window visionOS makes key, from launch, for the Keys button that turns green where typing goes
+/// (`TerminalKeyboardHolder`, D123). From launch: every window is key in its own scene, and the keyboard follows the
+/// one that became key last ("LastOneWins" in UIKit's log), so a watch begun with the first terminal had missed the
+/// windows the app opened with (the visionOS 27.2 simulator, 2026-12-19).
+@MainActor
+public func glassTerminalFollowKeyWindows() {
+    TerminalKeyboardHolder.shared.watchKeyWindows()
+}
+
 /// How long the main thread kept a moment's work waiting, written every five seconds that it kept
 /// one waiting longer than a typed key should (2026-10-29: slow typing and a moving tools menu on
 /// a headset no profiler could reach over the network).

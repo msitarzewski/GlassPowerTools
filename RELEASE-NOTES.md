@@ -146,6 +146,16 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.714 (19 December 2026)
+- **Vision Pro: the terminal window your typing goes to has a green Keys button.** Its keyboard icon, in the bar
+  below the window, is filled in and green in that one window, the one whose terminal you last pinched or typed in,
+  and plain in every other. If you pinch a terminal and its Keys button stays plain, the pinch didn't give it the
+  keyboard: pinch again, without guessing. When you move to another app's window, the green may stay on the terminal
+  you left.
+- While a menu from the window's bar is open, its Keys button is plain: typing would go to the menu. It turns green
+  again when the menu closes. (0.4.713, built earlier the same day, could lose the Keys button after a key chosen
+  from it; it went to no device.)
+
 ### 0.4.712 (19 December 2026)
 - **Vision Pro: at Glass 0 a window keeps a trace of its glass, 2%, so a trackpad's or mouse's pointer can move into
   it.** With no glass at all, the pointer never entered a terminal window; at 2% it does. The **Glass** slider still

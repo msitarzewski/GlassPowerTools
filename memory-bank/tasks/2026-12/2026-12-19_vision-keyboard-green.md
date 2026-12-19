@@ -1,0 +1,80 @@
+# Vision Pro: the Keys button turns green where typing goes (2026-12-19, 0.4.713)
+
+**Owner:** the coordinating agent. **Ask (the owner, on the headset, away from home):** "Sometime the keyboard still
+doesn't focus and I end up thrash pinching to get it to work. That puts this ridiculous Paste/Select/Select all menu
+up that doesn't go away until I click pinch again. The simple solution is to show me when the keyboard is focused so I
+don't have to thrash."
+**His choices** (asked with three looks and the pinch menu): "Given that I'm usually typing in the bottom, the title
+isn't as useful as you'd think. I also think this is less about focus in Glass than it is a less than ideal keyboard
+focus UX pattern in visionOS. So dimming other GPT windows is fine, a better solution might just be filling the
+keyboard tools icon green?" The pinch menu: "Keep it". D123.
+
+## What was found
+- **The menu:** SwiftTerm's `singleTap` (`Packages/SwiftTerm/Sources/SwiftTerm/iOS/iOSTerminalView.swift:1009`): on a
+  terminal already holding the keys, a pinch within 4 columns and 2 rows of the cursor calls `showContextMenu`
+  (UIMenuController: Paste, Select, Select All); the next pinch hides it. Thrash-pinching at the prompt lands there.
+  Kept, at his word.
+- **The cursor already says it, where it shows:** SwiftTerm draws it hollow when the terminal isn't the first
+  responder (`iOSCaretView.swift:151`). Claude Code and other full-screen programs hide the terminal's cursor.
+- **Which window gets the keys is known after all.** 2026-11-03 (`2026-11/2026-11-03_vision-keyboard-bar.md`) said no
+  API names it, from `UIWindow.h` (key per scene). The headset's own file says visionOS moves the key window between
+  the app's windows: `<work>/vp-crash-694/screen-sharing.1.log` (2026-12-06) has "window became key" from a window of
+  2 terminals at 19:01:44, 19:04:52 and 19:09:08, and from one of 6 at 19:01:46, 19:02:27, 19:09:17 and 19:10:07,
+  as he moved between them. The visionOS 27.3 SDK has no newer API for it (UIKit headers searched).
+- What isn't known: whether visionOS resigns our key window when he moves to another app's. The terminal now notes
+  "window resigned key holding=" in the file, so the next copy says.
+
+## Built
+- `TerminalKeyboardFocus` (GlassTerminalEmulator, new `TerminalKeyboardFocus.swift`): the window made key last (until
+  it resigns) and each window's first-responder terminal; the holder is the key window's. A key arriving at a terminal
+  sets both. `TerminalKeyboardHolder.shared` (`@Observable`) keeps it; `watchKeyWindows()` follows
+  `UIWindow.didBecomeKey`/`didResignKey` for every window from the first terminal on (visionOS).
+- `ReviewingTerminalView` (`SwiftTermHostView.swift`, visionOS): taking the keys, giving them up, leaving a window and
+  `pressesBegan` tell the holder, by its host model and window.
+- `TerminalKeysMenu`: with `keyboardOwner` (the window's terminal in front, Vision Pro's bar only), the icon is
+  `keyboard.badge.ellipsis.fill` in green while that terminal holds the keys; VoiceOver hears "Typing goes here".
+- Help: `site/help/terminal-sessions.md`. Release notes 0.4.713.
+
+## Validation
+- `TerminalKeyboardFocusTests` (8): pass. Breaks, each restored: the holder ignoring the key window (7 issues), a
+  resign doing nothing (3), giving up clearing any terminal (2), a moved terminal left in its old window (1), a key
+  not naming its window (1), the holder changed in place so every Keys button redraws (1). A seventh, dropping the
+  "only if changed" check, passed: Observation already skips an equal value; the check was removed.
+- GlassTerminalTests whole: 1,700 pass (macOS).
+- visionOS 27.2 simulator: `GlassTerminalOrnamentUITests.testKeysSayWhereTypingGoes` (`<work>/kb-green/ui-keys.zsh`,
+  `terminal-tabs`): pinch the grid, wait for the Keys button's value "Typing goes here".
+  - **First run failed** (`green.log`): nothing after the pinch. UIKit's own log (category KeyWindow) said why: "Key
+    window API is scene-level: YES", "default evaluation strategy for UIUserInterfaceIdiomVision to LastOneWins".
+    Every window is key in its own scene (both demo windows became key at launch, 15:53:16.759 and 17.631), and one
+    is the *application* key window, the last to become key ("Window did become application key ... Window resigning
+    application key"). The keyboard follows that one. Nothing public reads it (`UIApplication.keyWindow` is
+    unavailable on visionOS), but each window's "requested to become key" posts `UIWindow.didBecomeKey`, so the last
+    of those is it. The watch had begun with the first terminal, after both, and its fallback (exactly one key window)
+    found two. Fixed: `glassTerminalFollowKeyWindows()` from the app's `init` (`App/GlassPowerToolsApp.swift`).
+  - **Then passes** (`green2.log`, 26 s): before the pinch the value was empty, after it "Typing goes here". Frames
+    from outside (`green2-shot-6`…`11`, `green2-bars.png`): the Keys icon plain in 6 and 7, filled and green from 8
+    on; nothing else in the bar changes. Sent to him: `keys-green-0.4.713.png`.
+  - **Bites:** the window not passing its terminal to Keys (`greenbite.log`): fails at 120 s, value empty; restored.
+    The first run's failure is the launch watch's.
+- **The whole ornament class then found a defect it made** (`ornament-all.log`): `testKeysAreInTheBar` failed, "the
+  bar is gone after a key". Choosing Escape from Keys made the bar's own window key (UIKit: "Window became key in
+  scene: _MRUIPlatterOrnamentBackingWindow"); every Keys button read all of `focus`, so each redrew as the menu
+  closed, and visionOS took Keys out of the bar. Alone, twice: fails as built (`keysbar-now`), passes with the button
+  reading nothing (`keysbar-unwired`). **Fixed:** only `holder` is observed (`focus` is `@ObservationIgnored`), and
+  the label is one `Label` whose symbol and colour change. Breaks: the buttons reading all of `focus` again (single
+  label kept) fails both menu tests (`keys-two-bite.log`); unit: the redraw check fails (1 issue), a holder never
+  updated (3).
+- **What the menu showed** (`keys-three`, UIKit's log): opening Keys makes the bar's window the application key
+  window and the terminal's window posts "resigned key" (so the button is plain while a bar menu is open; that
+  keys go to the menu then is read from UIKit's log, not typed and seen); choosing Escape gives key back to the
+  terminal's window ("became key holding=true") and the button is green again. New test
+  `testKeysStaysInTheBarAfterAKeyWhileGreen`: Keys stays and is green again; passes, fails with the old observation.
+- **0.4.713** was built before this and installed only on the Mac (where Keys has no owner, so nothing changed); its
+  device installer was stopped before any device was reachable. 0.4.714 carries the fix.
+
+## Status
+Uncommitted.
+- **0.4.714 checks** (2026-12-19): the whole `GlassTerminalOrnamentUITests` class on the visionOS 27.2 simulator,
+  15 of 15 pass (`ornament-all2.log`), the two Keys tests among them; `GlassTerminalTests` on macOS, 1,700 pass;
+  Release builds for visionOS, iOS and macOS succeeded (714 each). Device installer started; the Mac keeps 0.4.713
+  (no change there) while the owner works on it from the headset.
