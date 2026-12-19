@@ -146,6 +146,20 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.712 (19 December 2026)
+- **Vision Pro: at Glass 0 a window keeps a trace of its glass, 2%, so a trackpad's or mouse's pointer can move into
+  it.** With no glass at all, the pointer never entered a terminal window; at 2% it does. The **Glass** slider still
+  reads 0%. The orb dock, which the pointer doesn't need to cross, is still completely clear at 0%. This replaces
+  0.4.710's invisible paint, which never reached the headset: the glass is what was seen to work.
+
+### 0.4.711 (19 December 2026)
+- **Vision Pro's dock: only a window that needs you comes forward, and Connections is the size of the other orbs.**
+  The dock used depth in several small ways at once: each orb stood a little in front of the next, and each orb's
+  dots stood well in front of it, so the bar looked uneven with no pattern to it. Now every orb, Connections
+  included, stands on the dock's one plane, and a window that wants you is the only thing that comes forward. Open
+  names still lie over the dots and orbs they cross. **Connections**, drawn at three quarters of an orb since
+  0.4.705, is now as large as a window's orb.
+
 ### 0.4.710 (19 December 2026)
 - **Vision Pro: a window with its Glass off gives a trackpad's or mouse's pointer a way back from its bottom bar.**
   With **Glass** at 0 a window drew no glass at all, so between its content and its bars there was nothing for the

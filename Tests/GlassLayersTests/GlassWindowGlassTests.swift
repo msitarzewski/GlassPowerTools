@@ -5,7 +5,7 @@
 //  W28 (owner, 2026-10-10): "I'd also like to rebuild all window appearances to match the new
 //  terminal." Every plain window draws Apple's glass itself, as strong as its Glass setting, and
 //  resolves that strength one way: Appearance's frost, the window's own over it, Reduce
-//  Transparency keeping it whole. At 0 nothing is drawn, which is what makes a window clear.
+//  Transparency keeping it whole. At 0 nothing is drawn but, where a window takes the pointer, 2% (2026-12-19).
 //
 
 import Testing
@@ -75,5 +75,20 @@ struct GlassWindowGlassTests {
         #expect(GlassWindowGlass.strength(frost: .nan, reduceTransparency: false) == 0)
         #expect(GlassWindowGlass.strength(frost: .infinity, reduceTransparency: false) == 0)
         #expect(GlassWindowGlass.strength(frost: 0.5, reduceTransparency: false) == 0.5)
+    }
+
+    /// The owner, 2026-12-19, on the headset: at Glass 0 "the cursor never enters the terminal window", and "Verified.
+    /// 2% works." The setting still resolves to 0; what a window draws where it takes the pointer does not.
+    @Test("a Vision Pro window that takes the pointer draws at least 2% glass; the dock, its setting exactly")
+    func pointerGlass() {
+        #expect(GlassWindowGlass.pointerGlass == 0.02, "what he verified on the headset")
+        #expect(GlassWindowGlass.drawn(0, takesPointer: true) == 0.02, "Glass 0: the pointer still gets in")
+        #expect(GlassWindowGlass.drawn(0.01, takesPointer: true) == 0.02)
+        #expect(GlassWindowGlass.drawn(0.13, takesPointer: true) == 0.13, "above the floor the setting stands")
+        #expect(GlassWindowGlass.drawn(1, takesPointer: true) == 1)
+        #expect(GlassWindowGlass.drawn(.nan, takesPointer: true) == 0.02)
+        #expect(GlassWindowGlass.drawn(0, takesPointer: false) == 0, "the dock's clear room is the room's")
+        #expect(GlassWindowGlass.drawn(0.4, takesPointer: false) == 0.4)
+        #expect(GlassWindowGlass.drawn(-1, takesPointer: false) == 0)
     }
 }

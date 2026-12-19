@@ -125,3 +125,10 @@
     two rounds): a layout read dropped before its first pass, a limit counted from its timer, both fixed; nine breaks
     caught. The ten-terminal test counts dials; SwiftTerm S9 (a shell's exit status read too early; agy's review,
     3f9e647a). The pointer at Glass 0: [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md).
+  - **Committed** 0.4.706–0.4.710 as `cb4f7212` at his "Go ahead and commit" (not pushed).
+  - **Late afternoon, 0.4.711:** Vision Pro's dock, depth only for a window that wants you, and Connections an orb's
+    size (his words from the headset; D119 amended):
+    [2026-12-16_vision-dock-column.md](2026-12-16_vision-dock-column.md), "Depth only for needs you". Uncommitted.
+  - **Evening, 0.4.712 (D122):** at Glass 0 a Vision Pro window keeps 2% of its glass so the pointer can get in (his
+    test on 0.4.709: "Verified. 2% works."), replacing 0.4.710's paint:
+    [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md). Uncommitted.

@@ -10,9 +10,9 @@
 //  The system's own window keeps its glass whenever it has focus, so a window in it can never be
 //  clearer than that glass. A Glass window is `.windowStyle(.plain)` instead and draws the glass
 //  itself, once, behind everything in it: `glassBackgroundEffect` in Apple's own 46-point
-//  continuous corner, faded to the window's Glass, and not drawn at all at 0. At 0 the window is
-//  clear but for a 0.2% paint the pointer moves over (2026-12-19), which no one can see; at 1 it
-//  looks as Apple's window does. Opacity is separate: it paints a
+//  continuous corner, faded to the window's Glass, and never below 2% where the window takes the
+//  pointer (`GlassWindowGlass.pointerGlass`, 2026-12-19: below that the pointer can't get in), so
+//  Glass 0 is that faintest glass; at 1 it looks as Apple's window does. Opacity is separate: it paints a
 //  window's content area (its canvas), never the window.
 //
 //  **What a plain window cannot clear.** A `NavigationSplitView` or `NavigationStack` draws system
@@ -25,7 +25,7 @@
 //  (`GlassSpatialSplitView`, `GlassSpatialColumn` in GlassConnectionUI) and draw this glass, and a
 //  `TabView` alone draws none. Opacity paints the theme colour over it, edge to edge in the
 //  window's own shape (`GlassNavigationWindowOpacity`, W32: "Opacity is essential transparency is
-//  essential"), so Glass 0 and Opacity 0 leave only the text and controls.
+//  essential"), so Glass 0 and Opacity 0 leave the text and controls over 2% of the glass.
 //
 
 import SwiftUI
@@ -60,6 +60,20 @@ public enum GlassWindowGlass {
     public static func strength(_ state: GlassLayerState, window: GlassWindowOverrides,
                                 reduceTransparency: Bool) -> Double {
         strength(frost: state.overlaid(by: window).frost, reduceTransparency: reduceTransparency)
+    }
+
+    /// **The least glass a Vision Pro window draws** where it takes the pointer: 2%, at Glass 0 too (the owner,
+    /// 2026-12-19, on the headset with 0.4.709: at Glass 0 "the cursor never enters the terminal window. I set it to
+    /// 13% and it works perfectly"; then "2%. Users will have to deal", and "Verified. 2% works."). visionOS moves a
+    /// trackpad's or mouse's pointer only onto what it knows takes input, and a window's own clear surface is not
+    /// that; its glass is, however faint. The setting still reads 0.
+    public static let pointerGlass = 0.02
+
+    /// The glass a Vision Pro window draws for `strength`: at least `pointerGlass` where it takes the pointer, as
+    /// given where it doesn't (the orb dock, whose clear room is the room's).
+    public static func drawn(_ strength: Double, takesPointer: Bool) -> Double {
+        let setting = strength.isFinite ? min(1, max(0, strength)) : 0
+        return takesPointer ? max(setting, pointerGlass) : setting
     }
 
     /// How strongly Opacity paints a window's canvas: Appearance's opacity, the window's own over
@@ -111,9 +125,9 @@ public extension GlassWindowGlass {
 }
 
 #if os(visionOS)
-/// Apple's window glass, in Apple's corner, faded to `strength` and not drawn at all at 0, over a paint too
-/// faint to see that the pointer moves over at any strength (`pointerPaint`). Drawn
-/// once, behind the whole of a plain window (`glassSpatialWindowGlass(strength:)`).
+/// Apple's window glass, in Apple's corner, faded to `strength`, and never fainter than 2% where it takes the
+/// pointer (`GlassWindowGlass.drawn`). Drawn once, behind the whole of a plain window
+/// (`glassSpatialWindowGlass(strength:)`).
 ///
 /// **The pointer moves over it** (`takesPointer`), as over a system window's glass. It took no input from the start
 /// (2026-10-10), and a trackpad's or a mouse's pointer that went from a window into its title, its toolbar or its tab
@@ -133,30 +147,23 @@ public struct GlassSpatialWindowGlass: View {
     }
 
     public var body: some View {
+        // **At Glass 0 too** (the owner, 2026-12-19, on the headset: "the cursor is still trapped in the bottom
+        // ornaments", and at Glass 0 it "never enters the terminal window"). With no glass drawn, the pointer had
+        // nothing it would move onto between a window's content and its bars. A 0.2% white paint (0.4.710) took the
+        // simulator's taps but never reached the headset; 2% of the glass is what he saw work there
+        // (`GlassWindowGlass.pointerGlass`).
+        let drawn = GlassWindowGlass.drawn(strength, takesPointer: takesPointer)
         ZStack {
-            // **At Glass 0 too** (the owner, 2026-12-19, on the headset, in a Screen Sharing window with its glass off:
-            // "the cursor is still trapped in the bottom ornaments"). With no glass drawn the window's edges held
-            // only its clear surface, and the pointer, once in the toolbar, had nothing to move back onto. A paint
-            // this faint is one the system sends taps to (`GlassPointerSurfaceUITests`' probes, 2026-12-06: down to
-            // 0.2%, the faintest tried) and no one can see.
-            if takesPointer {
-                RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius, style: .continuous)
-                    .fill(.white.opacity(Self.pointerPaint))
-            }
-            if strength > 0 {
+            if drawn > 0 {
                 Color.clear
                     .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius,
                                                                 style: .continuous))
-                    .opacity(strength)
+                    .opacity(drawn)
                     .allowsHitTesting(takesPointer)
             }
         }
         .accessibilityHidden(true)
     }
-
-    /// How strongly the window paints the surface the pointer moves over: 0.2%, the faintest patch the visionOS
-    /// simulator sent a tap to (2026-12-06).
-    static let pointerPaint = 0.002
 }
 
 /// **The window's whole shape, to the app** (the owner, 2026-12-02, on the headset: "The mouse cursor gets stuck in

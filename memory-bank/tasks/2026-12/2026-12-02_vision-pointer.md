@@ -54,6 +54,18 @@ looked at). The runner can't move a pointer on visionOS, so whether the pointer 
   passes (`<work>/pointer-glass0/`, before.log, after27-run.txt). **Not shown:** the pointer itself crossing on
   the headset (the simulator taps; the system's pointer routing is the headset's to confirm), and that his
   window was at Glass 0 (the headset was unreachable all afternoon: its trace and preferences not read).
+  - **His test on the headset, 0.4.709 (2026-12-19, late afternoon, before 0.4.710 reached it):** "With no glass
+    (the slider) the cursor never enters the terminal window. I set it to 13% and it works perfectly." That is the
+    0.4.684 code: glass that takes the pointer, none drawn at 0. Asked for the lowest that works (the slider settles
+    1% on 0, so 2% is its lowest step): "2%. Users will have to deal. I'll verify", then "Verified. 2% works."
+  - **0.4.712 (D122):** the paint is gone; where a window takes the pointer it draws at least 2% of its glass
+    (`GlassWindowGlass.pointerGlass`, `drawn(_:takesPointer:)`), so at 0 it draws what he verified. The dock still
+    draws none at 0. `GlassWindowGlassTests.pointerGlass`: passes; two breaks caught (the floor at 0: 4 issues; no
+    floor in `drawn`: 3). `testAtGlassZeroTheBandsAroundADesktopTakeInput`, visionOS 27.2 simulator, paint gone:
+    surface 1 then 2, passes (`<work>/pointer-glass0/floor.log`); with `pointerGlass` 0 (restored after): 0 then 0,
+    fails (`floorbite.log`). So the taps land on the 2% glass. GlassShell 518 and GlassLayers 57 pass. 0.4.712
+    Release built for visionOS, iOS and macOS; the Mac read back 0.4.712, no crash report. **Not yet:** 0.4.712 on the
+    headset (`<work>/install-712-devices.zsh` waits six hours for it).
 - The bottom band's miss in the UI test; the probes then come out of the test harness, and the test must pass and be
   shown to fail with the glass taking no input.
   - **What was under the bottom mark (2026-12-06, the run's screen recording):** the system's resize handle. The

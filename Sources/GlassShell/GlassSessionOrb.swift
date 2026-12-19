@@ -264,7 +264,7 @@ struct GlassSessionOrbView: View {
             ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
                 if expandsDots {
                     openingDot(tab, opensLeading: leading[index], makingWayFor: ways[index])
-                        .offset(z: GlassOrbRingLayout.lift(of: index, count: tabs.count))
+                        .offset(z: GlassOrbRing.lift(of: index, count: tabs.count))
                 } else {
                     dot(tab)
                 }
@@ -389,7 +389,7 @@ struct GlassSessionOrbView: View {
     }
 
     /// For each dot, the tabs whose open names pass under it (`GlassOrbRing.makingWay`): names opening
-    /// toward the leading side, which cross the dots standing in front of them.
+    /// toward the leading side, which cross the dots drawn over them.
     private func makingWay(on tabs: [GlassSessionOrbTab], leading: [Bool]) -> [[GlassSessionOrbTab]] {
         var ways = Array(repeating: [GlassSessionOrbTab](), count: tabs.count)
         for (index, tab) in tabs.enumerated() {
@@ -583,21 +583,7 @@ struct GlassOrbRingLayout: Layout {
     /// Between the orb's rim and a dot's (the owner: "move the dots away from the orb a few more pixels").
     static let gap: CGFloat = 22
     static let nameWidth: CGFloat = 150
-    /// How far a dot that opens into its name stands in front of the orb.
-    static let openingLift: CGFloat = 12
     static var ringRadius: CGFloat { GlassConnectionsOrb.diameter / 2 + gap + dotDiameter / 2 }
-
-    /// How far an opening dot stands in front of the orb: `openingLift`, and up to `liftSpan` more
-    /// the further it lies to the leading side, so an open name lies over the dots it crosses on
-    /// its way to the trailing side instead of under them (the owner, 2026-10-26: "I was looking at
-    /// the one on the left and the one to the right opened"). Depth, not drawing order: dots stood
-    /// in front of the orb are each their own layer, and `zIndex` did not order them (the
-    /// simulator, 2026-10-26). The same in a right-to-left language: the layout is mirrored.
-    static func lift(of index: Int, count: Int) -> CGFloat {
-        openingLift + liftSpan * GlassOrbRing.standing(of: index, count: count)
-    }
-    /// From the trailing-most dot to the leading-most: about 3 mm, unseen except where they overlap.
-    static let liftSpan: CGFloat = 4
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions(by: GlassSessionOrbSize.window(ringed: count > 0))

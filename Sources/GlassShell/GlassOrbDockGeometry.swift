@@ -80,10 +80,11 @@ public enum GlassOrbBar {
     public static let ringedWidth: CGFloat = 280
     public static let plainWidth: CGFloat = 200
     public static let height: CGFloat = 320
-    /// Connections at the bar's start, a button of the app's icon: three quarters of the 184-point orb it was alone
-    /// (`GlassConnectionsWindowSize.orbSide`), and no longer a third larger than the rest.
-    public static let connectionsScale: CGFloat = 0.75
-    public static let connectionsWidth: CGFloat = 184 * connectionsScale
+    /// Connections at the bar's start, the app's icon in its orb: the room it has alone (`GlassConnectionsWindowSize`),
+    /// its circle a window orb's. It was drawn at three quarters from 0.4.705 (the owner, 2026-12-19: "The Connection
+    /// icon is significantly smaller than the orb for a machine?", then "Connections same size"); a third larger
+    /// before that.
+    public static let connectionsWidth: CGFloat = GlassConnectionsWindowSize.orbSide
     /// Between the bar's edge and its orbs, and between Connections and the first orb, at full size.
     public static let inset: CGFloat = 16
     public static let connectionsGap: CGFloat = 16
@@ -93,8 +94,17 @@ public enum GlassOrbBar {
     public static let narrowest: CGFloat = 320
     /// How far forward an orb whose window wants the person stands, at full size, toward the person and out of the
     /// line: the window's tabs glow already, and the orbs keep their places (a line that reordered itself would shuffle
-    /// as agents go between working and waiting).
+    /// as agents go between working and waiting). The bar's only depth to see (the owner, 2026-12-19: "I don't see a
+    /// pattern in the use of depth", then "depth only for needs you"): what keeps names over what they cross is a few
+    /// points (`step`, `GlassOrbRing.lift`), where it was 5 a step along the line and 12 to 16 for dots.
     public static let wantsLift: CGFloat = 48
+
+    /// How far in front of the line an orb `steps` from its end stands: each a little in front of the ones after it,
+    /// toward where names open, so a name lies over the next orb's dots (the owner, 2026-10-26: "I was looking at the
+    /// one on the left and the one to the right opened"). More than a ring's own span apart; drawing order does not do
+    /// it, as each dot is a layer of its own.
+    public static func standOff(steps: Int) -> CGFloat { CGFloat(max(steps, 0)) * step }
+    public static let step: CGFloat = GlassOrbRing.orderSpan + 0.5
 
     /// The bar's five sizes, half to whole, and the one it starts at.
     public static let sizeKey = "com.glasspowertools.orbs.dockSize.stop"
@@ -317,13 +327,30 @@ public enum GlassOrbRing {
         return CGPoint(x: radius * cos(angle), y: radius * sin(angle))
     }
 
-    /// How far dot `index` stands toward the front, from 0 (the trailing-most) to 1 (the leading-most),
-    /// so a name opening toward the trailing side lies over the dots it crosses (`GlassOrbRingLayout.lift`).
+    /// How far dot `index` is toward the leading side, from 0 (the trailing-most) to 1 (the leading-most): standing a
+    /// little further off its orb, so a name opening toward the trailing side lies over the dots it crosses (`lift`).
     public static func standing(of index: Int, count: Int) -> CGFloat {
         (1 - center(of: index, count: count, radius: 1).x) / 2
     }
 
-    /// The dots standing in front of dot `index`'s open name that lie across it, whose capsule is
+    /// How far dot `index` of `count` stands off its orb: `onOrb`, and up to `orderSpan` more the further it lies to the
+    /// leading side, so an open name lies over the dots it crosses on its way to the trailing side instead of under
+    /// them (the owner, 2026-10-26: "I was looking at the one on the left and the one to the right opened"). The same in
+    /// a right-to-left language: the layout is mirrored. Until 2026-12-19 it was 12 to 16 points, which the owner saw
+    /// as depth with no pattern ("depth only for needs you"); 2 to 3 is too little to read as depth.
+    public static func lift(of index: Int, count: Int) -> CGFloat {
+        onOrb + orderSpan * standing(of: index, count: count)
+    }
+    /// Glass laid on glass needs to stand off it. On the orb's own plane a dot's capsule went clear, the orb showed
+    /// through an open name, and a dot's mark dimmed behind its own glass (the visionOS 27.2 simulator, 2026-12-19);
+    /// open names must stay over the orb (the owner: "they need to remain on top!").
+    public static let onOrb: CGFloat = 2
+    /// Between the trailing-most dot and the leading-most. Drawing order does not do it: each dot standing off its orb
+    /// is a layer of its own, and with all of them at `onOrb` a later dot covered an earlier one's open name whatever
+    /// its `zIndex` (the simulator, 2026-10-26 and 2026-12-19).
+    public static let orderSpan: CGFloat = 1
+
+    /// The dots drawn over dot `index`'s open name that lie across it, whose capsule is
     /// `width` long from its dot's far edge. Only a name opening toward the leading side
     /// (`GlassOrbNameSide`) has any: they make way while it is open, rather than cover it (the owner,
     /// 2026-10-27: "left seems to overlap even when looking at the right").

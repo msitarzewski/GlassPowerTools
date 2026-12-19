@@ -306,8 +306,8 @@ public extension Scene {
 ///
 /// A bar of every window since 0.4.705 (D119, `GlassOrbBar`): a row that takes its orbs' size at one
 /// of five sizes, scrolls past its widest, and stays up while Shrink to Orb goes into it, so visionOS
-/// keeps it where the person put it. Connections is a small button at its start. A window that wants
-/// the person comes forward, at full strength; a quiet open one is fainter. Until then it was a row
+/// keeps it where the person put it. Connections is at its start, as large as a window's orb (2026-12-19). A
+/// window that wants the person comes forward, at full strength, the only depth to see; a quiet open one is fainter. Until then it was a row
 /// or a column (2026-11-05) that kept a length given by hand, opened when a window went in and closed
 /// when the last came out, and showed open windows only with Show Every Window on (2026-11-13). Its
 /// glass and Opacity are its own, following Appearance until set in Settings ▸ Appearance ▸ Orbs.
@@ -373,11 +373,11 @@ public struct GlassOrbDockView: View {
         let wanting = Set(cells.filter { wants($0) }.map(\.id))
         ScrollView(orientation.axis) {
             GlassOrbLineLayout(orientation: orientation, gapAfterFirst: GlassOrbBar.connectionsGap * scale) {
-                // A button at the bar's start, not an orb leading the rest (D119).
+                // At the bar's start, its circle a window orb's (D119; three quarters of one until 2026-12-19).
                 // Drawn at full size and scaled as a whole, its name with it, as the orbs are (`cell`). Given the
                 // bar's scale instead, its circle shrank and its name didn't, and was cut to "Connecti…" (the
                 // owner, 2026-12-18: "This is messy").
-                GlassConnectionsOrb(model: model, scale: GlassOrbBar.connectionsScale) {
+                GlassConnectionsOrb(model: model) {
                     comeBackToConnections()
                 } menu: {
                     connectionsMenu
@@ -389,16 +389,15 @@ public struct GlassOrbDockView: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.row)) } action: {
                     frames[Self.connectionsID] = $0
                 }
-                // Each orb a little in front of the ones after it, toward where names open: a later
-                // orb's dots covered an open name (the owner, 2026-10-26: "I was looking at the one on
-                // the left and the one to the right opened"). More than a ring's own depth apart. One whose
-                // window wants the person comes forward of the line, and stays in its place.
+                // One whose window wants the person comes forward of the line, and stays in its place: the
+                // bar's only depth to see (the owner, 2026-12-19: "depth only for needs you"). Each orb a step
+                // of 1.5 points in front of the ones after it, so its names lie over their dots (`standOff`).
                 ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
                     let forward = wanting.contains(cell.id) ? GlassOrbBar.wantsLift * scale : 0
                     movable(dockCell(cell).opacity(strength(of: cell, wants: wanting.contains(cell.id))),
                             id: cell.id, among: cells)
                         .environment(\.glassOrbKicks, jelly.kicks(for: cell.id))
-                        .offset(z: Self.depth(of: cells.count - 1 - index) + forward)
+                        .offset(z: GlassOrbBar.standOff(steps: cells.count - 1 - index) + forward)
                         .animation(reduceMotion ? nil : .smooth, value: forward)
                 }
             }
@@ -434,13 +433,17 @@ public struct GlassOrbDockView: View {
         // `.contentSize`), so the bar grows and shrinks with its orbs and nothing is kept.
         .frame(width: fit.width, height: fit.height)
         .animation(reduceMotion ? nil : .smooth, value: fit)
-        // More along the line: an arrow at that end, which a pinch scrolls an orb that way; in front
-        // of the orbs, which stand a little in front of the dock and of each other.
+        // More along the line: an arrow at that end, which a pinch scrolls an orb that way; in front of the
+        // orbs and their dots, by a step more than the first orb's dots stand (`standOff`, `GlassOrbRing.lift`).
         .overlay(alignment: orientation.arrowAlignment(back: true)) {
-            if room.more(back: true, inset: GlassOrbBar.inset * scale) { moreArrow(back: true).offset(z: Self.depth(of: cells.count)) }
+            if room.more(back: true, inset: GlassOrbBar.inset * scale) {
+                moreArrow(back: true).offset(z: GlassOrbBar.standOff(steps: cells.count + 2))
+            }
         }
         .overlay(alignment: orientation.arrowAlignment(back: false)) {
-            if room.more(back: false, inset: GlassOrbBar.inset * scale) { moreArrow(back: false).offset(z: Self.depth(of: cells.count)) }
+            if room.more(back: false, inset: GlassOrbBar.inset * scale) {
+                moreArrow(back: false).offset(z: GlassOrbBar.standOff(steps: cells.count + 2))
+            }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { shape = $0 }
         .onChange(of: fit, initial: true) { _, fit in
@@ -609,9 +612,6 @@ public struct GlassOrbDockView: View {
         return GlassOrbDockOrder.landing(at: point, frames: cells.map { frames[$0.id] ?? .null },
                                          before: frames[Self.connectionsID])
     }
-
-    /// How far in front of the dock `steps` orbs stand: more than a ring's own depth apart.
-    static func depth(of steps: Int) -> CGFloat { CGFloat(steps) * (GlassOrbRingLayout.liftSpan + 1) }
 
     /// An arrow at the dock's start (`back`) or end where there is more; a pinch scrolls an orb that way.
     private func moreArrow(back: Bool) -> some View {

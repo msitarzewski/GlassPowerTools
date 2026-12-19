@@ -31,7 +31,29 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-19 (afternoon) — RESUME HERE: a push waits for its syncs; the pointer at Glass 0; SwiftTerm S9 (0.4.710)
+## 2026-12-19 (evening) — RESUME HERE: a window keeps 2% glass at Glass 0 (0.4.712, D122)
+
+- **His test on the headset (0.4.709):** at Glass 0 "the cursor never enters the terminal window", at 13% "it works
+  perfectly"; asked for the lowest, "2%. Users will have to deal", then "Verified. 2% works." 0.4.710's 0.2% paint
+  never reached the headset; 0.4.712 replaces it with `GlassWindowGlass.pointerGlass` (2%) where a window takes the
+  pointer. Task note `tasks/2026-12/2026-12-02_vision-pointer.md`; help (`site/help/library-settings.md`) says what 0
+  draws.
+- **Next:** 0.4.712 Release (`<work>/build-712.sh`) and the band UI test (`<work>/pointer-glass0/ui-glass0.zsh`, name
+  `floor`), then its bite; the Mac install; `install-712-devices.zsh` (six hours; 0.4.711's installer was stopped).
+  Uncommitted: 0.4.711 and 0.4.712.
+
+## 2026-12-19 (late afternoon): Vision Pro's dock, depth only for needs you (0.4.711)
+
+- **His words, from the headset:** "I don't see a pattern in the use of depth. The Connection icon is siginificantly
+  smaller than the orb for a machine?"; then "yes, depth only for needs you, Connections same size". D119 amended;
+  task note `tasks/2026-12/2026-12-16_vision-dock-column.md`, "Depth only for needs you".
+- **Built:** Connections an orb's size; orbs 1.5 points apart and dots 2–3 points off their orb (glass on glass needs
+  some, and only depth orders a name over what it crosses); a window that wants you 48 points × scale. Five breaks
+  caught; GlassShell 518 pass; before/after pictures from the visionOS 27.2 simulator sent to him.
+- **Next:** 0.4.711 Release (`<work>/build-711.sh`); the Mac install; `install-711-devices.zsh` waits six hours for the
+  headset and the Duo (both away). Uncommitted (0.4.711 only; 0.4.706–0.4.710 are `cb4f7212`).
+
+## 2026-12-19 (afternoon): a push waits for its syncs; the pointer at Glass 0; SwiftTerm S9 (0.4.710)
 
 - **His words:** "yes, make it wait for the sync. Also the cursor is still trapped in the bottom ornaments … Like quit
   the app frustrating. Please solve this", "this is vision pro the cursor trap"; then "Do you need to enlist
@@ -51,7 +73,8 @@ use the disposable test VM only).
 - **Installed:** 0.4.710 Release (`<work>/build-710.sh`) on his Mac 13:33, read back 710, tmux's 24 sessions kept, no
   crash reports. The headset and the Duo unreachable; `install-710-devices.zsh` retries an hour from 13:32.
   **Next:** read that log and the devices' crash reports when they land; his try of the pointer on the headset.
-  Uncommitted (0.4.706–0.4.710); a commit needs his word.
+  Committed `cb4f7212` at his "Go ahead and commit" (from the headset, away; not pushed). Next, his: the dock's
+  depth has no pattern, and Connections is much smaller than a window's orb (asked him which way).
 
 ## 2026-12-19 (morning): the library's lock held across suspension, a crash on the Duo (0.4.709)
 

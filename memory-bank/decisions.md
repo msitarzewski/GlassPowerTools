@@ -2694,6 +2694,18 @@ a widget pinned in the room, deferred; a smaller fix), he chose the first: "Yep,
 A widget pinned to a wall (visionOS 26) stays a possible later step; it cannot be tested in the simulator.
 **Seen:** `tasks/2026-12/2026-12-16_vision-dock-column.md`.
 
+**Amended 2026-12-19 — Approved by the owner, implemented (0.4.711, not released).** From the headset: "It looks great,
+but I don't see a pattern in the use of depth. The Connection icon is significantly smaller than the orb for a
+machine?" Depth came from five rules (orbs a 5-point step each, dots 12 to 16 points off their orb, wanting 48 points,
+the end arrows, Connections flat), and Connections was three quarters of an orb, as proposed with option A. Asked, he
+chose "yes, depth only for needs you, Connections same size".
+- Connections' circle is a window orb's (`GlassOrbBar.connectionsWidth` = `GlassConnectionsWindowSize.orbSide`).
+- The only depth to see is a window that wants you (`wantsLift`). What keeps an open name over what it crosses is a
+  few points: dots 2 to 3 off their orb (`GlassOrbRing.lift`), orbs 1.5 apart (`GlassOrbBar.standOff`). Not none:
+  on one plane a dot's glass went clear over the orb and its mark dimmed, and drawing order (`zIndex`) did not order
+  dots that stand off their orbs, each a layer of its own (the visionOS 27.2 simulator). visionOS hover effects move
+  only in x and y, so a look cannot bring a name forward instead.
+
 ## D120 — Focus Mode environments that move: Aurora and Contours — Approved 2026-12-17 as an experiment, implemented (0.4.706, not released)
 **Why.** The owner, 2026-12-17, after studying a visualizer app's room effects on Vision Pro (rings and paint on the
 room's own mesh, and fully immersive scenes): "let's experiment with this type of system for GTP focus modes, to!",
@@ -2753,3 +2765,16 @@ Separate them in the sector... room effects vs environments, etc."
 objects beside the person (from a placement turned 90° for the picture); the menu's headings with Dimmed Room checked.
 **Not yet:** the headset.
 **Seen:** `tasks/2026-12/2026-12-18_focus-room-effects.md`.
+
+## D122 — Vision Pro: a window keeps 2% of its glass at Glass 0, so the pointer can get in — Approved 2026-12-19, implemented (0.4.712, not released)
+**Why.** The owner, 2026-12-19, on the headset (0.4.709): "With no glass (the slider) the cursor never enters the
+terminal window. I set it to 13% and it works perfectly." Asked for the lowest that works: "2%. Users will have to
+deal. I'll verify", then "Verified. 2% works." visionOS moves a trackpad's or mouse's pointer only onto what it knows
+takes input: a window's own clear surface (0.4.682) and a 0.2% paint (0.4.710, which took the simulator's taps and
+never reached the headset) are the app's, and Apple's glass, however faint, is the system's.
+**Decided.** Where a plain window takes the pointer, its glass is never fainter than 2%
+(`GlassWindowGlass.pointerGlass`, `drawn(_:takesPointer:)`); the setting still reads and resolves to 0, and the help
+says what 0 draws. The orb dock, which takes no pointer on its glass, stays completely clear at 0. The 0.2% paint is
+gone. This narrows W28's "not drawn at all at 0" and the help's "completely clear at 0% Glass and 0% Opacity" for
+Vision Pro windows; other platforms are unchanged.
+**Seen:** `tasks/2026-12/2026-12-02_vision-pointer.md`.

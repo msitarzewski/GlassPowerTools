@@ -24,7 +24,7 @@ Choose **Appearance**. The **Windows** section has:
 
 The sliders settle on 0%, 50% and 100% when you drag near them. Text and controls stay fully visible at every setting. For a completely clear window, set **Opacity** and **Glass** to 0%.
 
-**On Vision Pro:** there is no **Material** to choose. **Glass** is a window's own glass: at 100% it looks like any visionOS window, and at 0% there is none. In a terminal or remote desktop window, **Opacity** paints only the area its content sits in (the terminal's text, the desktop's screen). In Connections, Files, the editor and the database, **Opacity** paints the theme color across the whole window, and under the editor's text. Every window is completely clear at 0% **Glass** and 0% **Opacity**, apart from its text and controls.
+**On Vision Pro:** there is no **Material** to choose. **Glass** is a window's own glass: at 100% it looks like any visionOS window, and at 0% it keeps a trace of glass, 2%: with none at all, a trackpad's or mouse's pointer can't move into the window. In a terminal or remote desktop window, **Opacity** paints only the area its content sits in (the terminal's text, the desktop's screen). In Connections, Files, the editor and the database, **Opacity** paints the theme color across the whole window, and under the editor's text. At 0% **Glass** and 0% **Opacity** a window is that trace of glass, its text and its controls; the dock alone is completely clear.
 
 These settings also apply to terminal windows. They are kept on each device.
 

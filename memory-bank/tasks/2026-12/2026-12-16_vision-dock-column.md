@@ -162,6 +162,28 @@ Show Every Window; 11-05 (0.4.600): row or column; the late-fit-as-hand check da
   frame is now a background (`{ Color.clear }`), and the test's record says so (fixed in 0.4.708's tree).
 - **Not yet:** his look.
 
+## Depth only for needs you; Connections an orb's size (2026-12-19, 0.4.711)
+- **His words, from the headset:** "I want to look at the dock on visionOS. IT looks great, but I don't see a
+  patter in the use of depth. The Connection icon is siginificantly smaller than the orb for a machine?", with a
+  photo (one terminal window's orb, its ring of agent dots, Connections at its left). Then, to my proposal: "yes,
+  depth only for needs you, Connections same size". D119 amended.
+- **What depth was:** each orb `depth(of:)` = 5 points a step from the line's end; each opening dot 12 + 4 × its
+  standing off its orb; wanting 48 × the bar's scale; the end arrows in front of all; Connections flat. Connections at
+  `connectionsScale` 0.75 (84 points against a window orb's 112, then the bar's scale).
+- **Tried in the visionOS 27.2 simulator** (`<work>/dock-depth/dock-depth-sim.zsh`, the dock demo alone, with
+  `--demo-orb-names`): everything flat with `zIndex` for order: the capsules went clear (the orb showed through an open
+  name) and a later dot covered an earlier one's name. Dots 2 points off, ordered by `zIndex`: glass right, order
+  still wrong (each dot a layer of its own, as on 2026-10-26). Dots 2 to 3 points off by where they lie: right. Orbs
+  then step 1.5 points (more than a ring's 1-point span) so a name over the next orb's dots stays over them.
+  visionOS 27.3 SDK: `HoverEffectContent` offers `offset(x:y:)` only, so no look can lift a name.
+- **Built:** `GlassOrbRing.lift`/`onOrb`/`orderSpan`, `GlassOrbBar.standOff`/`step`, `connectionsWidth` = 184;
+  arrows `standOff(steps: count + 2)`. Help and release notes updated.
+- **Validation:** `GlassOrbBarTests` (new: depth only for needs you, Connections an orb, and the sizes worked out
+  again); five breaks each caught (Connections at three quarters, dots flat, no order in a ring, steps no more than
+  a ring's span, the old 5-point staircase), restored passes; GlassShell 518 pass. Pictures before and after
+  (`<work>/dock-depth/dock-0.4.711.png`, sent to him). A crab dimmer in one run measured as the agent's pulse: the
+  same build bright in the next run. Not seen: the headset (away from home).
+
 ## Status
 Committed and pushed 2026-12-17 at his "yes, commit plan limits, etc.!", with 0.4.702–0.4.704 and Mermaid 13.0.0. Not
 released. 0.4.707's changes (above) are uncommitted. He was told "moves forward" was built as standing forward in depth, not reordering, and about the Mac
