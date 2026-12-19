@@ -22,6 +22,26 @@ public enum HostCatalogError: Error, Equatable, Sendable {
     case hostNotFound(HostID)
     case hostDeleted(HostID)
     case fileLockFailed(Int32)
+    /// The system would not keep the app running while it held the library's lock, so the store
+    /// took no lock and left the library as it was (`HostCatalogSuspensionGuard`).
+    case suspending
+}
+
+/// Keeps the app running for as long as the store holds the library's lock.
+///
+/// iOS and visionOS suspend an app in the background, and they end one that is suspended while it
+/// holds a lock on a file in an App Group container: a 0xdead10cc crash to the person, and the
+/// library's lock file lives in that container. The Duo's reports of 12-14, 12-15 and 12-18 were
+/// all this: a sync on its way through `merge` or `snapshot` held the lock as the app was put away.
+/// Apple's remedy is background time held across the lock, which is what `begin` takes (UIKit's
+/// background task, in `GlassShell`; asynchronous, as it asks on the main thread). It returns what
+/// gives the time back, or nil when the app is in the background and the system will not give any;
+/// the store then takes no lock and throws `.suspending`. macOS suspends nothing, and passes none.
+public struct HostCatalogSuspensionGuard: Sendable {
+    public let begin: @Sendable (_ reason: String) async -> (@Sendable () -> Void)?
+    public init(begin: @escaping @Sendable (_ reason: String) async -> (@Sendable () -> Void)?) {
+        self.begin = begin
+    }
 }
 
 /// File-backed family metadata. The caller supplies an App Group or private URL.
@@ -30,16 +50,18 @@ public enum HostCatalogError: Error, Equatable, Sendable {
 public actor HostCatalogStore {
     public let fileURL: URL
     public let writerID: WriterID
+    private let suspensionGuard: HostCatalogSuspensionGuard?
     private static let maximumBytes = 8 * 1024 * 1024
     private static let maximumHosts = 10_000
 
-    public init(fileURL: URL, writerID: WriterID = WriterID()) {
+    public init(fileURL: URL, writerID: WriterID = WriterID(), suspensionGuard: HostCatalogSuspensionGuard? = nil) {
         self.fileURL = fileURL
         self.writerID = writerID
+        self.suspensionGuard = suspensionGuard
     }
 
-    public func snapshot(includeDeleted: Bool = false) throws -> [HostProfile] {
-        try transaction(write: false) { hosts in
+    public func snapshot(includeDeleted: Bool = false) async throws -> [HostProfile] {
+        try await transaction(write: false) { hosts in
             hosts.filter { includeDeleted || $0.deletedAt == nil }.sorted {
                 if $0.displayName != $1.displayName { return $0.displayName < $1.displayName }
                 return $0.id.rawValue.uuidString < $1.id.rawValue.uuidString
@@ -47,9 +69,9 @@ public actor HostCatalogStore {
         }
     }
 
-    public func upsert(_ profile: HostProfile) throws {
+    public func upsert(_ profile: HostProfile) async throws {
         try profile.validate()
-        try transaction { hosts in
+        try await transaction { hosts in
             var candidate = profile
             if let index = hosts.firstIndex(where: { $0.id == candidate.id }) {
                 guard hosts[index].deletedAt == nil else { throw HostCatalogError.hostDeleted(candidate.id) }
@@ -69,8 +91,8 @@ public actor HostCatalogStore {
     /// add aliases. A missing credential reference cannot erase an existing one.
     @discardableResult
     public func publish(service: HostServiceLink, hostName: String, aliases: [String] = [],
-                        at date: Date = Date()) throws -> HostProfile {
-        try transaction { hosts in
+                        at date: Date = Date()) async throws -> HostProfile {
+        try await transaction { hosts in
             try applyPublication(service: service, hostName: hostName, aliases: aliases, at: date, hosts: &hosts)
         }
     }
@@ -78,9 +100,9 @@ public actor HostCatalogStore {
     /// Publish a whole app-owned metadata snapshot under one transaction. A bad
     /// record aborts the batch; no prior publication or pairing is discarded.
     @discardableResult
-    public func publish(_ records: [HostPublication], at date: Date = Date()) throws -> [HostProfile] {
+    public func publish(_ records: [HostPublication], at date: Date = Date()) async throws -> [HostProfile] {
         guard records.count <= Self.maximumHosts else { throw HostCatalogError.tooLarge }
-        return try transaction { hosts in
+        return try await transaction { hosts in
             try records.map { record in
                 try applyPublication(service: record.service, hostName: record.hostName,
                                      aliases: record.aliases, at: date, hosts: &hosts)
@@ -126,8 +148,8 @@ public actor HostCatalogStore {
 
     /// Move an existing link atomically. Credentials and protocol identity remain
     /// unchanged. Only an emptied source grouping becomes a tombstone.
-    public func move(endpointID: EndpointID, to hostID: HostID, at date: Date = Date()) throws {
-        try transaction { hosts in
+    public func move(endpointID: EndpointID, to hostID: HostID, at date: Date = Date()) async throws {
+        try await transaction { hosts in
             guard let targetIndex = hosts.firstIndex(where: { $0.id == hostID }) else {
                 throw HostCatalogError.hostNotFound(hostID)
             }
@@ -152,8 +174,8 @@ public actor HostCatalogStore {
     /// A new metadata-only host owns the unchanged endpoint/credential reference;
     /// subsequent publication follows that membership instead of restoring the pair.
     @discardableResult
-    public func detach(endpointID: EndpointID, at date: Date = Date()) throws -> HostProfile {
-        try transaction { hosts in
+    public func detach(endpointID: EndpointID, at date: Date = Date()) async throws -> HostProfile {
+        try await transaction { hosts in
             guard let sourceIndex = hosts.firstIndex(where: {
                 $0.deletedAt == nil && $0.services.contains { $0.endpointID == endpointID }
             }), let linkIndex = hosts[sourceIndex].services.firstIndex(where: { $0.endpointID == endpointID }) else {
@@ -177,8 +199,8 @@ public actor HostCatalogStore {
     /// A publisher calls this only after its endpoint deletion commits. Missing
     /// endpoints are an idempotent success, allowing durable deletion retries.
     /// Removing the last reference tombstones the grouping; secrets are untouched.
-    public func remove(endpointID: EndpointID, at date: Date = Date()) throws {
-        try transaction { hosts in
+    public func remove(endpointID: EndpointID, at date: Date = Date()) async throws {
+        try await transaction { hosts in
             guard let index = hosts.firstIndex(where: {
                 $0.deletedAt == nil && $0.services.contains { $0.endpointID == endpointID }
             }) else { return }
@@ -189,8 +211,8 @@ public actor HostCatalogStore {
         }
     }
 
-    public func pair(_ service: HostServiceLink, with hostID: HostID, at date: Date = Date()) throws {
-        try mutate(hostID: hostID, at: date) { host in
+    public func pair(_ service: HostServiceLink, with hostID: HostID, at date: Date = Date()) async throws {
+        try await mutate(hostID: hostID, at: date) { host in
             if let index = host.services.firstIndex(where: { $0.endpointID == service.endpointID }) {
                 // Replacing a display label must not silently switch protocol identity.
                 guard host.services[index].kind == service.kind else {
@@ -201,24 +223,24 @@ public actor HostCatalogStore {
         }
     }
 
-    public func unpair(endpointID: EndpointID, from hostID: HostID, at date: Date = Date()) throws {
-        try mutate(hostID: hostID, at: date) { host in
+    public func unpair(endpointID: EndpointID, from hostID: HostID, at date: Date = Date()) async throws {
+        try await mutate(hostID: hostID, at: date) { host in
             host.services.removeAll { $0.endpointID == endpointID }
         }
     }
 
     /// A tombstone removes the grouping only; endpoint/credential stores are untouched.
-    public func delete(hostID: HostID, at date: Date = Date()) throws {
-        try mutate(hostID: hostID, at: date) { host in host.deletedAt = host.updatedAt }
+    public func delete(hostID: HostID, at date: Date = Date()) async throws {
+        try await mutate(hostID: hostID, at: date) { host in host.deletedAt = host.updatedAt }
     }
 
     /// Merge a non-secret snapshot using deletion precedence, revision time and
     /// writer ID. Tombstones cannot be resurrected by an offline writer; creating
     /// a new grouping requires a new HostID. Equal-revision payloads have a canonical final tie-break.
     /// Invalid or multiply-paired input fails atomically, preserving the file.
-    public func merge(_ incoming: [HostProfile]) throws {
+    public func merge(_ incoming: [HostProfile]) async throws {
         try Self.validate(incoming)
-        try transaction { hosts in
+        try await transaction { hosts in
             var byID = Dictionary(uniqueKeysWithValues: hosts.map { ($0.id, $0) })
             for candidate in incoming {
                 if let current = byID[candidate.id] {
@@ -230,8 +252,8 @@ public actor HostCatalogStore {
     }
 
     private func mutate(hostID: HostID, at date: Date,
-                        _ body: (inout HostProfile) throws -> Void) throws {
-        try transaction { hosts in
+                        _ body: (inout HostProfile) throws -> Void) async throws {
+        try await transaction { hosts in
             guard let index = hosts.firstIndex(where: { $0.id == hostID }) else {
                 throw HostCatalogError.hostNotFound(hostID)
             }
@@ -248,7 +270,17 @@ public actor HostCatalogStore {
     }
 
     private func transaction<T>(write: Bool = true,
-                                _ body: (inout [HostProfile]) throws -> T) throws -> T {
+                                _ body: (inout [HostProfile]) throws -> T) async throws -> T {
+        // Before the lock is taken, and given back last, after the unlock and the close below:
+        // not a moment of holding it without the time to let it go (`HostCatalogSuspensionGuard`).
+        var givesBack: (@Sendable () -> Void)?
+        if let suspensionGuard {
+            guard let release = await suspensionGuard.begin("Glass Power Tools host library") else {
+                throw HostCatalogError.suspending
+            }
+            givesBack = release
+        }
+        defer { givesBack?() }
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
         let descriptor = open(fileURL.appendingPathExtension("lock").path,

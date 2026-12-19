@@ -6,7 +6,7 @@ import Foundation
 import NIOCore
 import NIOPosix
 import NIOSSH
-import GlassTerminalEmulator
+@testable import GlassTerminalEmulator
 import GlassShell
 import SwiftUI
 import Testing
@@ -2311,6 +2311,26 @@ struct MacWorkspaceTests {
         #expect(!MacLocalTerminalExitPolicy.shouldClose(exitCode: nil))
     }
 
+    /// A process that ended with no status known (nothing to collect, or a tmux client gone without one) is said to
+    /// have exited, and a tmux pane offers to attach again: it said "Starting", and hid Reattach (a second model's
+    /// review, 2026-12-19).
+    @Test @MainActor func aLocalPaneWhoseProcessEndedWithNoStatusSaysSo() {
+        let state = SwiftTermLocalProcessState()
+        #expect(MacLocalTerminalStatus.text(of: state, tmuxSession: nil) == "Starting", "not started yet")
+        state.beganRunning(currentDirectory: nil)
+        #expect(MacLocalTerminalStatus.text(of: state, tmuxSession: nil) == nil)
+        state.processTerminated(exitCode: nil)
+        #expect(MacLocalTerminalStatus.text(of: state, tmuxSession: nil) == "Exited")
+        #expect(MacLocalTerminalStatus.text(of: state, tmuxSession: "work") == "Detached")
+        #expect(MacLocalTerminalStatus.isDetached(state, tmuxSession: "work"))
+        #expect(!MacLocalTerminalStatus.isDetached(state, tmuxSession: nil))
+        state.beganRunning(currentDirectory: nil)
+        state.processTerminated(exitCode: 1)
+        #expect(MacLocalTerminalStatus.text(of: state, tmuxSession: nil) == "Exited 1")
+        state.beganRunning(currentDirectory: nil)
+        #expect(!MacLocalTerminalStatus.isDetached(state, tmuxSession: "work"), "running again")
+    }
+
     @Test @MainActor func localPTYTeardownKillsAndReapsSignalIgnoringShell() async throws {
         let pidFile = FileManager.default.temporaryDirectory
             .appending(path: "glas-local-pty-\(UUID().uuidString).pid")
@@ -2657,12 +2677,12 @@ struct MacWorkspaceTests {
 
         #expect(await waitForCondition(seconds: 10) {
             terminationCount == 1 && processState.exitCode == 7
-        }, "started \(readyCount) times, terminated \(terminationCount), running \(processState.isRunning)")
+        }, "started \(readyCount) times, terminated \(terminationCount), running \(processState.isRunning), exit code \(processState.exitCode.map(String.init) ?? "none")")
         #expect(readyCount == 1)
         #expect(processState.restart(configuration))
         #expect(await waitForCondition(seconds: 10) {
             terminationCount == 2 && processState.exitCode == 7
-        })
+        }, "restarted: started \(readyCount) times, terminated \(terminationCount), running \(processState.isRunning), exit code \(processState.exitCode.map(String.init) ?? "none")")
         #expect(readyCount == 2)
 
         window.contentView = nil

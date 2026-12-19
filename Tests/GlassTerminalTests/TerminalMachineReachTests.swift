@@ -155,7 +155,12 @@ struct TerminalMachineReachTests {
         let started = ContinuousClock.now
         let failures = await TerminalWorkgroupOpening.connect(terminals, sessionManager: manager, settingsManager: settings)
         let took = ContinuousClock.now - started
-        #expect(took < .seconds(25), "one connect timeout (15 s), not ten: took \(took)")
+        // One terminal dialled and waited out the timeout; the other nine took its failure without dialling (a
+        // terminal that dials records what it attempted; `takeFailure(from:)` doesn't). Counted, not timed: in a full
+        // parallel run the main actor was busy with other tests' views for ten seconds before the first dial, and a
+        // 25-second bound on the whole pass failed with one timeout in it (2026-12-19: 26.4 s; alone, 15.2 s).
+        let dialled = terminals.filter { $0.lastConnectionDiagnostics != nil }.count
+        #expect(dialled == 1, "one connect timeout, not ten: \(dialled) of the ten dialled, in \(took)")
         #expect(terminals.allSatisfy { $0.lastConnectFailure == TerminalConnectFailure.notAnswering },
                 "\(terminals.first.map { "\($0.state) — \($0.lastConnectionDiagnostics ?? "no diagnostics")" } ?? "")")
         #expect(failures == ["studio: studio at 192.0.2.10:22 didn't answer. It may be asleep, or off the network."])

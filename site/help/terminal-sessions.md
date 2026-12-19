@@ -110,7 +110,13 @@ Beside the tools menu:
 
 The moon in a terminal window's bar opens Focus Mode around you, and closes it. Focus Mode is one for the app: it stays open as windows go into the dock and come back, the moon of every terminal window is filled while it is open and closes it, and it closes by itself when you close your last terminal. Pinch and hold the moon to choose what surrounds you; choosing one opens Focus Mode if it isn't open. While Focus Mode is open, the same menu has **Fine Position…**.
 
-**Settings** ▸ **Terminal** ▸ **Focus Mode** (**All Terminals** in a terminal window's settings) chooses for every window: **Dimmed Room**, the room you're in, dimmed (the starting setting); the built-ins **Night Sky**, **Dusk**, **Grid** and **Studio**; and your own 3D rooms and 360° photos. The moon's menu chooses the same setting. With **Sync terminal settings** on, the choice for every window, **Open Immersed** and **Room Sound** are the same on each of your Vision Pros; your other devices never change them.
+**Settings** ▸ **Terminal** ▸ **Focus Mode** (**All Terminals** in a terminal window's settings) chooses for every window. It lists them in three groups, as the moon's menu does:
+
+- **In Your Room** keeps the room you're in around you, dimmed: **Dimmed Room** alone (the starting setting), or with something drawn on it or standing in it: **Contours**, **Paint**, **Stained Glass**, **Wireframe**, **Lava**, **Quicksilver**, **Anemone** and **Bubbles**.
+- **Environments** put a world in its place: **Night Sky**, **Dusk**, **Grid** and **Studio**, and three that move, **Aurora**, **Tunnel** and **Dunes**.
+- **Yours** are your own 3D rooms and 360° photos.
+
+The ones that move are described in [Ones that move](#ones-that-move). The moon's menu chooses the same setting. With **Sync terminal settings** on, the choice for every window, **Open Immersed** and **Room Sound** are the same on each of your Vision Pros; your other devices never change them.
 
 - **Add Environment…** adds a 3D room (USDZ or Reality) or a 360° photo, a picture twice as wide as it is tall, from Files; you can also drop one on the list. Each is checked first, and one that can't be added says why: a picture that isn't twice as wide as it is tall, say, or a file named like a 3D file that isn't one inside.
 - Yours are kept in **iCloud Drive ▸ Glass Power Tools ▸ Environments**, so a file put there from your Mac or iPhone appears on your Vision Pro too. Without iCloud Drive, the ones you add stay on this Vision Pro. One still in iCloud downloads when you choose it.
@@ -120,9 +126,34 @@ The moon in a terminal window's bar opens Focus Mode around you, and closes it. 
 - **Room Sound** is how loud a room's own sounds are (see [A room's own life](#a-rooms-own-life)).
 - **Try Out and Fit…**, below the list for a chosen 3D room, or in a room's pinch-and-hold menu, opens it around you with a window to fit it: **Its numbers are in** (a room that's far too big or small usually has the wrong units), its **Size**, from ¼× to 4×, its **Floor**, raised or lowered, and **Start Here** for where you begin. Until you choose **Start Here**, you start at the file's own camera, or in the middle of the room. **Done** keeps the fit beside the file, for every Vision Pro.
 
+### Ones that move
+
+These move slowly by themselves. With **Reduce Motion** on, they hold still.
+
+**In your room**, dimmed behind them:
+
+- **Contours**: rings of light, centred where your head is as it opens, lie across your walls, floor and furniture and move slowly outward.
+- **Paint**: slow swirls of colour washed over your walls, floor and furniture, two coats flowing different ways.
+- **Stained Glass**: the coloured light of two arched windows, as from a high window behind you, falls on the wall ahead and the floor. It sways a little as the sun moves, and brightens and dims as clouds pass.
+- **Wireframe**: your room drawn in green lines, with characters falling down every wall around you.
+- **Lava**: glowing blobs rising and sinking slowly either side of you, stretching as they go.
+- **Quicksilver**: a ball of liquid metal floating to your right, its surface always moving, mirroring the room, with droplets circling it.
+- **Anemone**: a neon sea anemone standing on the floor ahead, its tentacles swaying in a current.
+- **Bubbles**: soap bubbles rising round you, catching colours, gone at the top.
+
+These open with your room showing, not partway, and the Digital Crown doesn't dial them. They are placed by where you are and which way you face as Focus Mode opens, and nothing comes between you and your windows: what floats keeps to your sides, and the anemone stays below your windows, smaller when you sit.
+
+**Contours**, **Paint**, **Stained Glass** and **Wireframe** draw on your room, so Vision Pro has to sense its shape: the first time you choose one, it asks to access your surroundings. What it senses stays on your Vision Pro. If you said no, turn on **Glass Power Tools** in **Settings** ▸ **Privacy & Security** ▸ **Surroundings**, then choose it again. What they draw fills in as Vision Pro senses more of the room, so look around.
+
+**In a world of their own:**
+
+- **Aurora** is **Night Sky** with northern lights: two curtains of green and violet light that drift slowly around the sky and brighten and fade.
+- **Tunnel**: rings of light arch over you, one after another into the distance, toward a glow at the far end. Pulses of light run along them toward you, and beams turn slowly along the walls.
+- **Dunes**: a desert under a low sun. The sand is flat where you stand and rises into dunes that cast long shadows; ripples drift across the sand at your feet, and a haze of dust goes slowly round the horizon.
+
 ### Move about inside
 
-In a 3D room, and in every built-in but **Dimmed Room**, you can move about. A 360° photo stays where it is.
+In a 3D room, and in **Night Sky**, **Dusk**, **Grid**, **Studio** and **Aurora**, you can move about. A 360° photo, **Tunnel** and **Dunes** stay where they are.
 
 - **Go somewhere:** look down at the floor where you want to go and pinch. A green target shows; move your hand the way you want to face, then let go. Raise your hand to cancel. Only the floor can be landed on: pinching a desk's top, a shelf or a step shows the target grey, and nothing happens.
 - **Turn:** pinch the sky or a wall and swing your hand left or right to turn 45°.

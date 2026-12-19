@@ -60,6 +60,7 @@ public enum GlassShellError: LocalizedError, Equatable {
             case .hostNotFound: return "That host is no longer in the library."
             case .hostDeleted: return "That host was deleted; restore it before editing."
             case .fileLockFailed(let code): return "The host library is busy in another app (lock error \(code)). Try again in a moment."
+            case .suspending: return "The host library was left as it was because the app was going to the background. Open the app and try again."
             }
         default:
             return error.localizedDescription
@@ -204,17 +205,17 @@ public final class GlassShellModel: GlassServiceStore {
         self.writerID = writerID
         // Always the app's own directory, never `shared`: that is the whole point (D8).
         localCatalogFileURL = directory.appendingPathComponent(GlassLocalHost.storeRelativePath)
-        localCatalog = HostCatalogStore(fileURL: localCatalogFileURL, writerID: writerID)
+        localCatalog = Self.catalogStore(at: localCatalogFileURL, writerID: writerID)
         if let shared {
             let fileURL = shared.appendingPathComponent(Self.catalogRelativePath)
             catalogFileURL = fileURL
-            catalog = HostCatalogStore(fileURL: fileURL, writerID: writerID)
+            catalog = Self.catalogStore(at: fileURL, writerID: writerID)
             hasSharedContainer = true
             hostLibraryStatus = "The host library is kept in the app group container on this device."
         } else {
             let fileURL = directory.appendingPathComponent(Self.catalogRelativePath)
             catalogFileURL = fileURL
-            catalog = HostCatalogStore(fileURL: fileURL, writerID: writerID)
+            catalog = Self.catalogStore(at: fileURL, writerID: writerID)
             hasSharedContainer = false
             hostLibraryStatus = "The shared App Group is unavailable, so hosts are kept in this app only. Check the group.sh.glas.shared entitlement and signing."
         }
@@ -530,13 +531,17 @@ public final class GlassShellModel: GlassServiceStore {
     private func listenForRemoteChanges() async {
         guard remoteChangeTask == nil else { return }
         remoteChangeTask = Task { [weak self] in
-            for await notice in NotificationCenter.default.notifications(named: Self.remoteChangeNotification) {
-                guard let self, !Task.isCancelled else { return }
+            guard let notices = self.map({ GlassRemoteChangeReceiver.notices(for: $0) }) else { return }
+            for await notice in notices {
+                // A push waits until this is done with its notice.
+                defer { notice.delivery?.release() }
+                // Gone: what is queued is let go, and the stream ends at the next notice.
+                guard let self, !Task.isCancelled else { continue }
                 remoteChangesTaken += 1
                 // The push is for every library (no object); one addressed to another model isn't
                 // this one's. A test's notice for its own model made another test's sync run, and
                 // that test read "Syncing" in place of the failure it was checking (2026-10-30).
-                guard notice.object == nil || (notice.object as AnyObject?) === self else { continue }
+                guard notice.isAddressed(to: self) else { continue }
                 await synchronizeCatalog()
                 // A pull that changed nothing still leaves the view correct; one that did needs the
                 // projection rebuilt, and `synchronizeCatalog` has already done that.
@@ -2095,9 +2100,20 @@ public final class GlassShellModel: GlassServiceStore {
     }
     #endif
 
+    /// Every library store the shell makes. On iOS and visionOS it keeps the app running while it
+    /// holds the library's lock, which the system would otherwise end the app for being suspended
+    /// with (0xdead10cc, the Duo, 2026-12-18; `HostCatalogSuspensionGuard`).
+    private static func catalogStore(at fileURL: URL, writerID: WriterID) -> HostCatalogStore {
+        #if canImport(UIKit)
+        HostCatalogStore(fileURL: fileURL, writerID: writerID, suspensionGuard: .application)
+        #else
+        HostCatalogStore(fileURL: fileURL, writerID: writerID)
+        #endif
+    }
+
     private func switchToLocalCatalog(reason: String) {
         catalogFileURL = storageDirectory.appendingPathComponent(Self.catalogRelativePath)
-        catalog = HostCatalogStore(fileURL: catalogFileURL, writerID: writerID)
+        catalog = Self.catalogStore(at: catalogFileURL, writerID: writerID)
         hasSharedContainer = false
         hostLibraryStatus = reason
         errorMessage = nil

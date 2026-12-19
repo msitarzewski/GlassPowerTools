@@ -2693,3 +2693,63 @@ a widget pinned in the room, deferred; a smaller fix), he chose the first: "Yep,
   had taken them first and shown a failed connection over its orbs.
 A widget pinned to a wall (visionOS 26) stays a possible later step; it cannot be tested in the simulator.
 **Seen:** `tasks/2026-12/2026-12-16_vision-dock-column.md`.
+
+## D120 — Focus Mode environments that move: Aurora and Contours — Approved 2026-12-17 as an experiment, implemented (0.4.706, not released)
+**Why.** The owner, 2026-12-17, after studying a visualizer app's room effects on Vision Pro (rings and paint on the
+room's own mesh, and fully immersive scenes): "let's experiment with this type of system for GTP focus modes, to!",
+"Not the video, but the live environment featured the video". Asked what to build first and what moves it, he chose
+"One of each" (one effect on the room, one world that replaces it) and "Time only".
+**Found.** visionOS 27.3's SDK still marks `CustomMaterial` (Metal surface shaders) unavailable on visionOS; a new
+`ComputeGraph` module (visionOS 27.0) runs node-graph simulations, made for Reality Composer Pro, not used here. The
+room's shape comes from ARKit's `SceneReconstructionProvider`, which needs the world-sensing permission (visionOS
+asks "access your surroundings"; Settings ▸ Privacy & Security ▸ Surroundings) and a Full Space; the simulator senses
+no room.
+**Decided.**
+- Two built-ins (`FocusBuiltInEnvironment.aurora`, `.contours`), listed after the others.
+- Aurora: Night Sky's sky and floor, and two curtains, each a picture on its own sphere inside the sky, turned and
+  brightened every frame (drift, sway, breath; `FocusAurora`). Walkable, as Night Sky is.
+- Contours: the room shown through (`.mixed`, `FocusImmersion`), dimmed as Focus Mode always dims it; each sensed piece
+  of the room drawn unlit with rings at equal distances from the head as it opened, the texture moved outward every
+  frame (`FocusContours`, `FocusRoomSensing`). Triangles are cut to 12 cm so rings stay round. Not walkable. Its
+  permission is asked only when Contours is shown; refused, it says where to turn it on.
+- Motion is by time only, through what materials and entities offer (a texture transform, an orientation, an
+  opacity), and Reduce Motion holds both still.
+- In the simulator, `--demo-stand-in-room` gives Contours a made-up room to draw on; never on a device.
+- Focus Mode opens through `FocusEnvironmentStage.open`: the environment set, a moment for the scene to choose its
+  immersion from it, then the space. Opened in the same moment, Contours opened partway (the simulator, 2026-12-17).
+**Observed, the visionOS 27.2 simulator:** rings outward, Aurora changing, both still under Reduce Motion, the
+immersion changing as the environment does while open. The simulator draws no `.systemDark` under a mixed space, so
+the dimmed room behind Contours, and rings on a sensed room, are for the headset.
+**Observed, his headset (2026-12-18, 0.4.706):** both: the room dimmed, the rings across his real room ("holy
+smokes"); ragged parts of the mesh break the rings into jagged lines.
+**Not decided:** whether either stays, and more effects (wireframe with `triangleFillMode = .lines`, light that
+follows sound): his judgement on the headset first.
+**Settled 2026-12-18:** he keeps them and the jagged rings as they are ("I don't mind the effect btw on the focus. It
+wasn't lit well, and it is a mess in here"), and asked for the rest of the list: D121. Light that follows sound was
+not on that list and is not built.
+**Seen:** `tasks/2026-12/2026-12-17_focus-live-environments.md`.
+
+## D121 — Focus Mode: the rest of the visualizer's list, grouped by where it is — Approved 2026-12-18, implemented (0.4.708, not released)
+**Why.** The owner, 2026-12-18, after Contours on his headset: "Let's add the rest of the list from that feature.
+Separate them in the sector... room effects vs environments, etc."
+**Decided.**
+- Nine more built-ins, original in look and name where the studied app's were its own: in the room, **Paint**,
+  **Stained Glass** and **Wireframe** drawn on the sensed room (with Contours, `drawsOnTheRoom`, the Surroundings
+  permission), and **Lava**, **Quicksilver**, **Anemone** and **Bubbles** standing in it (nothing sensed); as worlds,
+  **Tunnel** and **Dunes**. Moved by time only, as D120; Reduce Motion holds each still.
+- `FocusBuiltInEnvironment.Place` (`room`, `world`) and `FocusEnvironment.Group`: Settings ▸ Terminal ▸ Focus Mode
+  and the moon's menu list **In Your Room** (Dimmed Room first), **Environments**, then **Yours**; a group with none is
+  left out. Everything in the room but Dimmed Room opens with the room shown through (`showsTheRoom`).
+- **Nothing comes between the person and their windows** (`FocusWindowsAhead`: ahead of where they stood and faced,
+  40° either side, 24° below to 24° above the eyes, nearer than 3 m). Lava, Quicksilver and Bubbles keep to the
+  sides; the anemone stands below the windows, sized to the person's eye height. Found when the first simulator
+  pictures had Lava's blobs and the Quicksilver ball over the terminal's text.
+- Tunnel and Dunes are stood in, not walked; each picture in the library is drawn from the effect's own functions.
+- Wireframe's falling characters are a terminal's (hex digits and signs) in green: the closest to a well-known film's
+  look in the set. His call if it should take the terminal's own colours instead.
+- The moon's menu is a titled Section of toggles per group: one inline Picker's nested Sections drew as bare
+  dividers on visionOS, with no titles.
+**Observed, the visionOS 27.2 simulator (2026-12-18):** all nine render; the room effects on the stand-in room; the
+objects beside the person (from a placement turned 90° for the picture); the menu's headings with Dimmed Room checked.
+**Not yet:** the headset.
+**Seen:** `tasks/2026-12/2026-12-18_focus-room-effects.md`.

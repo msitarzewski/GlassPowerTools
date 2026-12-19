@@ -14,6 +14,7 @@
 
 import Foundation
 import CoreGraphics
+import simd
 
 nonisolated enum FocusEnvironmentArt {
     /// An sRGB colour, each part 0…1.
@@ -73,24 +74,29 @@ nonisolated enum FocusEnvironmentArt {
     // MARK: - Each environment's colours
 
     /// The sky's ground just below the horizon, which is also the floor's edge.
+    /// By whose sky it is (`skyArt`): what stands in the person's room is Dimmed Room's, Aurora Night Sky's.
     static func groundColor(_ environment: FocusBuiltInEnvironment) -> Color {
-        switch environment {
-        case .dimmed: Color(0.12, 0.12, 0.13)
+        switch environment.skyArt {
         case .nightSky: Color(0.030, 0.034, 0.048)
         case .dusk: Color(0.085, 0.070, 0.110)
         case .grid: Color(0.012, 0.025, 0.040)
         case .studio: Color(0.165, 0.170, 0.185)
+        case .tunnel: Color(0.010, 0.008, 0.022)
+        case .dunes: FocusDunes.haze
+        default: Color(0.12, 0.12, 0.13)
         }
     }
 
     /// The floor where the person stands, lighter than its edge, as if lit from above.
     static func floorCenterColor(_ environment: FocusBuiltInEnvironment) -> Color {
-        switch environment {
-        case .dimmed: Color(0.14, 0.14, 0.15)
+        switch environment.skyArt {
         case .nightSky: Color(0.060, 0.066, 0.086)
         case .dusk: Color(0.135, 0.110, 0.160)
         case .grid: Color(0.020, 0.040, 0.060)
         case .studio: Color(0.235, 0.240, 0.258)
+        case .tunnel: Color(0.030, 0.024, 0.055)
+        case .dunes: FocusDunes.sand
+        default: Color(0.14, 0.14, 0.15)
         }
     }
 
@@ -98,9 +104,20 @@ nonisolated enum FocusEnvironmentArt {
 
     private static func skyGradient(_ environment: FocusBuiltInEnvironment) -> Gradient {
         let ground = groundColor(environment)
-        switch environment {
-        case .dimmed:
-            return Gradient(stops: [(-90, ground), (90, ground)])
+        switch environment.skyArt {
+        case .tunnel:
+            return Gradient(stops: [
+                (-90, Color(0.005, 0.004, 0.012)), (-0.5, ground),
+                (0, Color(0.050, 0.030, 0.090)), (6, Color(0.026, 0.016, 0.052)),
+                (30, Color(0.012, 0.008, 0.028)), (90, Color(0.006, 0.004, 0.015)),
+            ])
+        case .dunes:
+            return Gradient(stops: [
+                (-90, ground), (-0.5, ground),
+                (0, Color(0.930, 0.740, 0.560)), (4, Color(0.860, 0.700, 0.600)),
+                (14, Color(0.640, 0.640, 0.700)), (40, Color(0.380, 0.470, 0.640)),
+                (90, Color(0.230, 0.330, 0.540)),
+            ])
         case .nightSky:
             return Gradient(stops: [
                 (-90, Color(0.018, 0.020, 0.028)), (-12, ground), (-0.4, ground),
@@ -128,8 +145,22 @@ nonisolated enum FocusEnvironmentArt {
                 (8, Color(0.160, 0.165, 0.180)), (40, Color(0.110, 0.115, 0.130)),
                 (90, Color(0.070, 0.075, 0.085)),
             ])
+        default:
+            // Dimmed Room, whose sky everything in the person's room has (`skyArt`): none, so a plain grey.
+            return Gradient(stops: [(-90, ground), (90, ground)])
         }
     }
+
+    /// Dunes' sky toward its low sun (`FocusDunes.sunBearing`, `sunAltitude`), and the sun.
+    private static let dunesWarm = Gradient(stops: [
+        (-90, FocusDunes.haze), (-0.5, FocusDunes.haze),
+        (0, Color(1.000, 0.780, 0.520)), (5, Color(0.990, 0.740, 0.520)),
+        (15, Color(0.860, 0.700, 0.620)), (40, Color(0.450, 0.500, 0.620)),
+        (90, Color(0.230, 0.330, 0.540)),
+    ])
+    static let dunesSunColor = Color(1.0, 0.95, 0.84)
+    /// The sun's radius as drawn, degrees: a little larger than the real one's quarter degree, so it reads.
+    static let dunesSunRadius = 0.6
 
     /// Dusk's sky toward the sun, which has just set in front of the person.
     private static let duskWarm = Gradient(stops: [
@@ -144,7 +175,7 @@ nonisolated enum FocusEnvironmentArt {
 
     /// A built-in's sky, `width` pixels wide and half as tall; nil for Dimmed Room, which has none.
     static func sky(_ environment: FocusBuiltInEnvironment, width: Int) -> CGImage? {
-        guard environment != .dimmed else { return nil }
+        guard environment.skyArt != .dimmed else { return nil }
         let pixels = skyPixels(environment, width: max(64, width))
         return image(pixels, width: max(64, width), height: max(64, width) / 2)
     }
@@ -155,12 +186,14 @@ nonisolated enum FocusEnvironmentArt {
         var pixels = [UInt8](repeating: 255, count: width * height * 4)
         let gradient = skyGradient(environment)
         let mountains = environment == .dusk ? duskMountains(width: width) : nil
-        let galaxy = environment == .nightSky ? Galaxy() : nil
+        let galaxy = environment.skyArt == .nightSky ? Galaxy() : nil
         // Each column's longitude and each row's altitude, worked out once.
         let longitudes = (0..<width).map { (Double($0) + 0.5) / Double(width) * 360 - 180 }
         let cosLongitude = longitudes.map { cos($0 * .pi / 180) }
         let sinLongitude = longitudes.map { sin($0 * .pi / 180) }
         let sunSin = sin(duskSunAltitude * .pi / 180), sunCos = cos(duskSunAltitude * .pi / 180)
+        let toDunesSun = FocusDunes.toSun
+        let art = environment.skyArt
 
         pixels.withUnsafeMutableBufferPointer { buffer in
             for y in 0..<height {
@@ -168,10 +201,10 @@ nonisolated enum FocusEnvironmentArt {
                 let radians = altitude * .pi / 180
                 let sinAltitude = sin(radians), cosAltitude = cos(radians)
                 let base = gradient.at(altitude)
-                let warm = environment == .dusk ? duskWarm.at(altitude) : base
+                let warm = art == .dusk ? duskWarm.at(altitude) : art == .dunes ? dunesWarm.at(altitude) : base
                 for x in 0..<width {
                     var color = base
-                    switch environment {
+                    switch art {
                     case .dusk:
                         // Toward the sun the sky warms, and glows where it set.
                         let toSun = min(1, max(-1, sinAltitude * sunSin + cosAltitude * sunCos * cosLongitude[x]))
@@ -184,6 +217,15 @@ nonisolated enum FocusEnvironmentArt {
                             color = mountains.color(column: x, altitude: altitude, sky: color,
                                                     sunward: exp(-pow(distance / 45, 2)))
                         }
+                    case .dunes:
+                        // Toward the low sun the haze warms and glows; the sun itself, its edge soft.
+                        let direction = SIMD3<Double>(cosAltitude * sinLongitude[x], sinAltitude,
+                                                      -cosAltitude * cosLongitude[x])
+                        let distance = acos(min(1, max(-1, simd_dot(direction, toDunesSun)))) * 180 / .pi
+                        color = Color.mix(base, warm, exp(-pow(distance / 50, 2)))
+                        color = color + Color(1.0, 0.86, 0.62) * (0.45 * exp(-pow(distance / 5, 2))
+                                                                   + 0.12 * exp(-pow(distance / 18, 2)))
+                        color = Color.mix(color, dunesSunColor, smooth((dunesSunRadius - distance) / 0.12 + 0.5))
                     case .nightSky:
                         if let galaxy, altitude > -1 {
                             let direction = (cosAltitude * sinLongitude[x], sinAltitude, -cosAltitude * cosLongitude[x])
@@ -202,7 +244,7 @@ nonisolated enum FocusEnvironmentArt {
             }
         }
 
-        switch environment {
+        switch art {
         case .nightSky:
             var random = SplitMix64(seed: 0x6E69_6768_74)
             scatterStars(into: &pixels, width: width, count: 9000, random: &random, minimumAltitude: 0)
@@ -218,7 +260,12 @@ nonisolated enum FocusEnvironmentArt {
             var random = SplitMix64(seed: 0x6772_6964)
             scatterStars(into: &pixels, width: width, count: 1800, random: &random, minimumAltitude: 16,
                          faintest: 0.12, brightest: 0.4)
-        case .dimmed, .studio:
+        case .tunnel:
+            // Faint and few: the dark beyond the rings, which stand in front of it.
+            var random = SplitMix64(seed: 0x7475_6E6E_656C)
+            scatterStars(into: &pixels, width: width, count: 2600, random: &random, minimumAltitude: 2,
+                         faintest: 0.08, brightest: 0.32)
+        default:
             break
         }
         return pixels
@@ -278,8 +325,11 @@ nonisolated enum FocusEnvironmentArt {
     /// a standing person's eyes, looking ahead and a little up.
     static func preview(_ environment: FocusBuiltInEnvironment, width: Int = 480) -> CGImage? {
         let height = width / 2
+        if let drawn = FocusEffectPreviews.pixels(environment, width: width) {
+            return image(drawn, width: width, height: height)
+        }
         let skyWidth = 2048, skyHeight = 1024
-        let sky = environment == .dimmed ? [] : skyPixels(environment, width: skyWidth)
+        let sky = environment.skyArt == .dimmed ? [] : skyPixels(environment, width: skyWidth)
         var pixels = [UInt8](repeating: 255, count: width * height * 4)
         let fieldOfView = 100.0 * .pi / 180, pitch = 8.0 * .pi / 180
         let focal = Double(width) / 2 / tan(fieldOfView / 2)
@@ -291,14 +341,27 @@ nonisolated enum FocusEnvironmentArt {
                 let length = (ray.0 * ray.0 + ray.1 * ray.1 + ray.2 * ray.2).squareRoot()
                 let direction = (ray.0 / length, ray.1 / length, ray.2 / length)
                 var color: Color
-                if environment == .dimmed {
+                if environment.skyArt == .dimmed {
                     color = Color.mix(Color(0.10, 0.10, 0.11), Color(0.20, 0.20, 0.22), Double(y) / Double(height))
+                    if environment == .contours {
+                        // The rings on the stand-in room's walls, floor and ceiling: as they're centred on
+                        // the eyes, a ring's distance is how far the ray went.
+                        let distance = standInRoomDistance(direction) / Double(FocusContours.spacing)
+                        let ring = Int(distance.rounded(.down)), glow = FocusContours.glow(distance - Double(ring))
+                        color = Color.mix(color, FocusContours.colors[ring % FocusContours.colors.count], glow)
+                    }
                 } else if direction.1 < 0, let hit = floorHit(environment, direction) {
                     color = hit
                 } else {
                     let altitude = asin(direction.1) * 180 / .pi
                     let longitude = atan2(direction.0, -direction.2) * 180 / .pi
                     color = sample(sky, width: skyWidth, height: skyHeight, longitude: longitude, altitude: altitude)
+                    if environment == .aurora {
+                        for curtain in FocusAurora.curtains {
+                            let (light, amount) = FocusAurora.light(curtain, longitude: longitude, altitude: altitude)
+                            color = Color.mix(color, light, amount)
+                        }
+                    }
                 }
                 let index = (y * width + x) * 4
                 pixels[index] = byte(color.r)
@@ -307,6 +370,18 @@ nonisolated enum FocusEnvironmentArt {
             }
         }
         return image(pixels, width: width, height: height)
+    }
+
+    /// How far a ray from the person's eyes goes before it meets the walls, floor or ceiling of
+    /// `FocusContours.standInRoom()`'s room, metres.
+    private static func standInRoomDistance(_ direction: (Double, Double, Double)) -> Double {
+        let eye = (0.0, eyeHeight, 0.0)
+        let low = (-2.4, 0.0, -3.2), high = (2.6, 2.7, 2.2)
+        func exit(_ origin: Double, _ step: Double, _ low: Double, _ high: Double) -> Double {
+            step > 0 ? (high - origin) / step : step < 0 ? (low - origin) / step : .infinity
+        }
+        return min(exit(eye.0, direction.0, low.0, high.0), exit(eye.1, direction.1, low.1, high.1),
+                   exit(eye.2, direction.2, low.2, high.2))
     }
 
     /// Where a ray from the person's eyes meets the floor, and its colour there.
@@ -327,7 +402,7 @@ nonisolated enum FocusEnvironmentArt {
         return Color.mix(groundColor(.grid), gridLineColor, coverage)
     }
 
-    private static func sample(_ sky: [UInt8], width: Int, height: Int, longitude: Double, altitude: Double) -> Color {
+    static func sample(_ sky: [UInt8], width: Int, height: Int, longitude: Double, altitude: Double) -> Color {
         guard !sky.isEmpty else { return Color(0, 0, 0) }
         let x = min(width - 1, max(0, Int((longitude + 180) / 360 * Double(width))))
         let y = min(height - 1, max(0, Int((90 - altitude) / 180 * Double(height))))

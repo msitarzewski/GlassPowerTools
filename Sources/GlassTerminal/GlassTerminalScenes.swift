@@ -224,7 +224,7 @@ public struct GlassTerminalScenes: Scene {
         }
         // Partway, the Digital Crown dialling it in, as Focus Mode always opened; or all the way
         // round with Open Immersed (Settings ▸ Terminal ▸ Focus Mode), the Crown still bringing the
-        // room back.
+        // room back; or, for Contours, the room shown through (`FocusImmersion`).
         .immersionStyle(selection: .constant(focusImmersion), in: focusImmersion)
         .restorationBehavior(.disabled)
         // Try Out: one of the person's 3D environments, fitted from a window beside it.
@@ -248,8 +248,14 @@ public struct GlassTerminalScenes: Scene {
 
     #if os(visionOS)
     private var focusImmersion: any ImmersionStyle {
-        FocusEnvironmentStage.immersion(opensImmersed: settingsManager.focusOpensImmersed
-                                        || FocusEnvironmentStage.shared.tryingOut != nil)
+        let stage = FocusEnvironmentStage.shared
+        switch FocusImmersion.choice(environmentID: stage.environmentID, opensImmersed: settingsManager.focusOpensImmersed,
+                                     tryingOut: stage.tryingOut != nil) {
+        // Contours is drawn on the room, so the room shows through.
+        case .roomShownThrough: return .mixed
+        case .allTheWay: return FocusEnvironmentStage.immersion(opensImmersed: true)
+        case .partway: return FocusEnvironmentStage.immersion(opensImmersed: false)
+        }
     }
     #endif
 }

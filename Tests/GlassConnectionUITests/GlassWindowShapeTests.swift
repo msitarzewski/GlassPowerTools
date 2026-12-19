@@ -90,9 +90,9 @@ struct GlassWindowShapeTests {
         // W39: the orb ("minimized") is no longer a window of its own; Connections becomes it.
         // D88: the orb dock, where windows shrunk into their orbs gather.
         "GlassOrbDock.windowID": (("GlassOrbDock.swift",
-                                   ["GlassLayeredWindow(paintsTheme: true) { content }",
+                                   ["GlassLayeredWindow(paintsTheme: true) { Color.clear }",
                                     ".glassSpatialWindowGlass(pointerSurface: false)"]),
-                                  "the dock draws Apple's glass itself, with Opacity's paint over it in the window's shape (GlassOrbDockLook); clear at 0% of both; no pointer surface, as it has no ornaments to reach"),
+                                  "the dock draws Apple's glass itself behind its orbs, with Opacity's paint over it in the window's shape (GlassOrbDockLook), and lets it go while Connections is all it holds (2026-12-18); clear at 0% of both; no pointer surface, as it has no ornaments to reach"),
     ]
 
     @Test func everyPlainWindowIsRecordedWithWhatShapesIt() throws {

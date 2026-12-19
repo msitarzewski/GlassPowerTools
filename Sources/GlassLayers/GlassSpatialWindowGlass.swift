@@ -11,7 +11,8 @@
 //  clearer than that glass. A Glass window is `.windowStyle(.plain)` instead and draws the glass
 //  itself, once, behind everything in it: `glassBackgroundEffect` in Apple's own 46-point
 //  continuous corner, faded to the window's Glass, and not drawn at all at 0. At 0 the window is
-//  completely clear; at 1 it looks as Apple's window does. Opacity is separate: it paints a
+//  clear but for a 0.2% paint the pointer moves over (2026-12-19), which no one can see; at 1 it
+//  looks as Apple's window does. Opacity is separate: it paints a
 //  window's content area (its canvas), never the window.
 //
 //  **What a plain window cannot clear.** A `NavigationSplitView` or `NavigationStack` draws system
@@ -110,7 +111,8 @@ public extension GlassWindowGlass {
 }
 
 #if os(visionOS)
-/// Apple's window glass, in Apple's corner, faded to `strength` and not drawn at all at 0. Drawn
+/// Apple's window glass, in Apple's corner, faded to `strength` and not drawn at all at 0, over a paint too
+/// faint to see that the pointer moves over at any strength (`pointerPaint`). Drawn
 /// once, behind the whole of a plain window (`glassSpatialWindowGlass(strength:)`).
 ///
 /// **The pointer moves over it** (`takesPointer`), as over a system window's glass. It took no input from the start
@@ -131,15 +133,30 @@ public struct GlassSpatialWindowGlass: View {
     }
 
     public var body: some View {
-        if strength > 0 {
-            Color.clear
-                .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius,
-                                                            style: .continuous))
-                .opacity(strength)
-                .allowsHitTesting(takesPointer)
-                .accessibilityHidden(true)
+        ZStack {
+            // **At Glass 0 too** (the owner, 2026-12-19, on the headset, in a Screen Sharing window with its glass off:
+            // "the cursor is still trapped in the bottom ornaments"). With no glass drawn the window's edges held
+            // only its clear surface, and the pointer, once in the toolbar, had nothing to move back onto. A paint
+            // this faint is one the system sends taps to (`GlassPointerSurfaceUITests`' probes, 2026-12-06: down to
+            // 0.2%, the faintest tried) and no one can see.
+            if takesPointer {
+                RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius, style: .continuous)
+                    .fill(.white.opacity(Self.pointerPaint))
+            }
+            if strength > 0 {
+                Color.clear
+                    .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: GlassWindowShape.spatialWindowCornerRadius,
+                                                                style: .continuous))
+                    .opacity(strength)
+                    .allowsHitTesting(takesPointer)
+            }
         }
+        .accessibilityHidden(true)
     }
+
+    /// How strongly the window paints the surface the pointer moves over: 0.2%, the faintest patch the visionOS
+    /// simulator sent a tap to (2026-12-06).
+    static let pointerPaint = 0.002
 }
 
 /// **The window's whole shape, to the app** (the owner, 2026-12-02, on the headset: "The mouse cursor gets stuck in

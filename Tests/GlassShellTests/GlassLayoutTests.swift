@@ -249,8 +249,12 @@ struct GlassLayoutSyncTests {
         var records: [String: GlassLayoutItem] = [:]
         var saves = 0
         var attempts = 0
+        var fetches = 0
         var failing = false
-        func fetchAll() async throws -> [GlassLayoutItem] { Array(records.values) }
+        func fetchAll() async throws -> [GlassLayoutItem] {
+            fetches += 1
+            return Array(records.values)
+        }
         func save(_ items: [GlassLayoutItem]) async throws {
             attempts += 1
             if failing { throw CancellationError() }
@@ -274,6 +278,28 @@ struct GlassLayoutSyncTests {
         GlassLayoutSync(backend: store, snapshot: { device.snapshot }, loadPublished: { device.published },
                         savePublished: { device.published = $0 }, device: { (key, key.capitalized) },
                         now: { device.clock })
+    }
+
+    /// A push asks for a read just as a publish's pass is about to start: the read is made in that pass. The request was
+    /// cleared as the pass began, and the push was let go with nothing read (a second model's review, 2026-12-19).
+    @Test("a read asked for as a pass is about to start is made in that pass")
+    func aReadAskedForAsAPassStartsIsMade() async {
+        let store = Store()
+        let device = Device()
+        // Ready, so every pass sends what is open: its saves count the passes.
+        device.snapshot = GlassLayoutSnapshot(windows: [])
+        let layout = sync(store, device)
+        await layout.synchronize()
+        let fetches = await store.fetches
+        let passes = await store.attempts
+        // In this order on the main actor, with nothing between: the publish queues its pass, then the read finds it
+        // running and asks for its read, before the pass has begun.
+        let publish = Task { @MainActor in await layout.synchronize(fetching: false) }
+        let read = Task { @MainActor in await layout.synchronize(fetching: true) }
+        await publish.value
+        await read.value
+        #expect(await store.fetches == fetches + 1, "the read asked for was never made")
+        #expect(await store.attempts == passes + 1, "made in a pass of its own, not the one it joined")
     }
 
     @Test("nothing is sent or closed until this device can say what it has open")

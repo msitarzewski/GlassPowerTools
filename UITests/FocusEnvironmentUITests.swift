@@ -43,7 +43,9 @@ final class FocusEnvironmentUITests: XCTestCase {
         // The settings' list; the app itself can't be swiped on visionOS ("invalid scene ID").
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         for _ in 0..<8 where !(target.exists && target.isHittable) {
-            if back { list.swipeDown() } else { list.swipeUp() }
+            // Back too when it is above: Paint, in the first group, after Night Sky in the second.
+            let above = target.exists && target.frame.maxY < list.frame.minY
+            if back || above { list.swipeDown() } else { list.swipeUp() }
         }
     }
 
@@ -57,6 +59,22 @@ final class FocusEnvironmentUITests: XCTestCase {
         for name in ["dimmed", "nightSky", "dusk", "grid", "studio"] {
             XCTAssertTrue(element("focus-environment-builtin.\(name)").exists, "\(name) isn't in the library")
         }
+        // In groups (the owner, 2026-12-18: "Separate them in the sector... room effects vs environments"): In Your
+        // Room, Dimmed Room first, then Environments; no Yours while there are none of his own.
+        XCTAssertTrue(app.staticTexts["In Your Room"].exists, "no In Your Room heading")
+        XCTAssertTrue(app.staticTexts["Environments"].exists, "no Environments heading")
+        XCTAssertFalse(app.staticTexts["Yours"].exists, "an empty Yours heading")
+        XCTAssertLessThan(app.staticTexts["In Your Room"].frame.minY, dimmed.frame.minY, "In Your Room isn't above Dimmed Room")
+        XCTAssertLessThan(dimmed.frame.maxY, app.staticTexts["Environments"].frame.minY, "Dimmed Room isn't in In Your Room")
+        XCTAssertLessThan(app.staticTexts["Environments"].frame.minY, night.frame.minY, "Night Sky isn't under Environments")
+        reveal(dimmed, back: true)
+        for name in ["paint", "stainedGlass", "wireframe", "lava", "anemone", "quicksilver", "bubbles", "tunnel", "dunes"] {
+            let card = element("focus-environment-builtin.\(name)")
+            reveal(card)
+            XCTAssertTrue(card.exists, "\(name) isn't in the library")
+        }
+        reveal(night, back: true)
+        reveal(dimmed, back: true)
         XCTAssertTrue(dimmed.isSelected, "the room, dimmed, should be chosen to begin with")
         let add = element("focus-environment-add")
         reveal(add)
@@ -84,6 +102,37 @@ final class FocusEnvironmentUITests: XCTestCase {
         app.buttons["This Window"].tap()
         sleep(2)
         XCTAssertFalse(element("terminal-window-focus-environment").exists, "This Window still chooses its own environment")
+    }
+
+    /// The moon's pinch-and-hold menu lists them as Settings does: In Your Room, then Environments (2026-12-18).
+    func testTheMoonsMenuGroupsThem() {
+        launch("terminal", ["-blinkingCursor", "NO"])
+        let moon = element("terminal-focus-mode")
+        XCTAssertTrue(moon.waitForExistence(timeout: 30), "no moon in the terminal's bar")
+        moon.press(forDuration: 1.5)
+        func labelled(_ label: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        }
+        let dimmed = labelled("Dimmed Room")
+        XCTAssertTrue(dimmed.waitForExistence(timeout: 10), "the moon's menu didn't open")
+        let room = labelled("In Your Room"), worlds = labelled("Environments")
+        XCTAssertTrue(room.exists, "the moon's menu has no In Your Room heading")
+        XCTAssertTrue(worlds.exists, "the moon's menu has no Environments heading")
+        XCTAssertTrue(dimmed.isSelected, "the menu doesn't mark Dimmed Room, the choice")
+        let paint = labelled("Paint"), tunnel = labelled("Tunnel")
+        XCTAssertTrue(paint.exists && tunnel.exists, "Paint or Tunnel missing from the moon's menu")
+        XCTAssertFalse(paint.isSelected, "two marked in the moon's menu")
+        XCTAssertLessThan(room.frame.minY, paint.frame.minY)
+        XCTAssertLessThan(paint.frame.minY, worlds.frame.minY, "Paint isn't under In Your Room")
+        XCTAssertLessThan(worlds.frame.minY, tunnel.frame.minY, "Tunnel isn't under Environments")
+
+        // Choosing one there opens Focus Mode in it, and the menu marks it next time.
+        tunnel.tap()
+        XCTAssertTrue(said(by: moon, "Exit Focus Mode", within: 30), "choosing Tunnel didn't open Focus Mode: \(words(moon))")
+        moon.press(forDuration: 1.5)
+        XCTAssertTrue(labelled("Fine Position…").waitForExistence(timeout: 10), "the moon's menu didn't open again")
+        XCTAssertTrue(labelled("Tunnel").isSelected, "the menu doesn't mark Tunnel once chosen")
+        XCTAssertFalse(labelled("Dimmed Room").isSelected, "the menu still marks Dimmed Room")
     }
 
     /// Focus Mode is the app's (the owner, 2026-11-05: "I want that environment to persist between moving windows to

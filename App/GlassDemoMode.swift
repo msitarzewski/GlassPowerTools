@@ -361,6 +361,8 @@ enum GlassDemoMode {
             #if os(visionOS)
             GlassUITestRun.settingsDefaults.set(true, forKey: GlassOrbDock.settingKey)
             GlassUITestRun.settingsDefaults.set(true, forKey: GlassOrbDock.connectionsKey)
+            // `--demo-connections-looked-at`, as in `dock`.
+            GlassConnectionsOrb.demoShowsLookedAt = arguments.contains("--demo-connections-looked-at")
             #endif
         case "dock":
             // The orb dock (D88; 2026-10-30, the owner: "we don't have screen shots of the amazing
@@ -370,6 +372,8 @@ enum GlassDemoMode {
             #if os(visionOS)
             GlassUITestRun.settingsDefaults.set(true, forKey: GlassOrbDock.settingKey)
             GlassOrbDockModel.demoOpensBelowConnections = arguments.contains("--demo-dock-below")
+            // `--demo-connections-looked-at`: Connections as a look shows it, its name out.
+            GlassConnectionsOrb.demoShowsLookedAt = arguments.contains("--demo-connections-looked-at")
             GlassSessionOrbDemo.shrinksNext = true
             let ticks = (1...6).map { Data("\r\n\u{1B}[2m  ⎿  reading line \($0)\u{1B}[0m".utf8) }
             terminal.requestDemoTabs(names: ["✳ Storefront checkout redesign", "✳ Fix the flaky login tests",

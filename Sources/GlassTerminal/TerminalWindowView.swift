@@ -712,11 +712,24 @@ struct TerminalWindowView: View {
             if ProcessInfo.processInfo.arguments.contains("--demo-focus-immersed") {
                 settingsManager.focusOpensImmersed = true
             }
+            // `--demo-focus-then <environment>`: eight seconds after it opens, the environment changed with
+            // Focus Mode open, as the moon's menu changes it: to see a change between kinds of immersion.
+            let then = ProcessInfo.processInfo.arguments.firstIndex(of: "--demo-focus-then").flatMap { index in
+                ProcessInfo.processInfo.arguments.indices.contains(index + 1)
+                    ? ProcessInfo.processInfo.arguments[index + 1] : nil
+            }.map { asked in
+                FocusBuiltInEnvironment.allCases.first {
+                    $0.rawValue.lowercased() == asked.replacingOccurrences(of: "-", with: "").lowercased()
+                }?.id ?? asked
+            }
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1))
                 FocusEnvironmentLibrary.shared.start()
-                FocusEnvironmentStage.shared.environmentID = id
-                isImmersiveFocusActive = await openImmersiveSpace(id: "focus-environment") == .opened
+                isImmersiveFocusActive = await FocusEnvironmentStage.shared.open(id, with: openImmersiveSpace)
+                if let then, isImmersiveFocusActive {
+                    try? await Task.sleep(for: .seconds(8))
+                    FocusEnvironmentStage.shared.environmentID = then
+                }
             }
         }
         // `--demo-try-out <identifier>`: Try Out's window for one of the person's 3D environments.
@@ -803,21 +816,25 @@ struct TerminalWindowView: View {
     }
 
     private func enterImmersiveFocus() async {
-        FocusEnvironmentStage.shared.environmentID = focusEnvironmentID
-        let result = await openImmersiveSpace(id: "focus-environment")
-        isImmersiveFocusActive = (result == .opened)
+        isImmersiveFocusActive = await FocusEnvironmentStage.shared.open(focusEnvironmentID, with: openImmersiveSpace)
     }
 
     /// The moon's pinch-and-hold menu: the library, the app's environment checked. Choosing one makes it the app's and
     /// shows it. While Focus Mode is open, Fine Position too.
     @ViewBuilder
     private var focusEnvironmentMenu: some View {
-        Picker("Focus Environment", selection: Binding(get: { focusEnvironmentID }, set: chooseFocusEnvironment)) {
-            ForEach(FocusEnvironmentLibrary.shared.environments) { environment in
-                Text(environment.name).tag(environment.id)
+        // As Settings lists them, under the same headings: in the room, the worlds in its place, the person's own. One
+        // inline Picker drew its Sections as bare dividers on visionOS (2026-12-18), so each is a titled Section of
+        // toggles, which a menu marks as a Picker marks its choice.
+        ForEach(FocusEnvironment.grouped(FocusEnvironmentLibrary.shared.environments), id: \.group) { group in
+            Section(group.group.title) {
+                ForEach(group.environments) { environment in
+                    Toggle(environment.name, isOn: Binding(get: { focusEnvironmentID == environment.id }, set: { on in
+                        if on { chooseFocusEnvironment(environment.id) }
+                    }))
+                }
             }
         }
-        .pickerStyle(.inline)
         if focusModeOpen {
             Divider()
             Button("Fine Position…", systemImage: "dpad") {

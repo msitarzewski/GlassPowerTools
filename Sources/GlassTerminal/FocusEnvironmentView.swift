@@ -14,6 +14,7 @@ import SwiftUI
 import OSLog
 
 #if os(visionOS)
+import GlassShell
 import RealityKit
 import ImageIO
 import Metal
@@ -56,6 +57,17 @@ final class FocusEnvironmentStage {
     static func immersion(opensImmersed: Bool) -> ProgressiveImmersionStyle {
         opensImmersed ? .progressive(...1.0, initialAmount: 1.0) : .progressive
     }
+
+    /// Shows `id` and opens Focus Mode. The scene chooses the space's immersion from what is shown
+    /// (`FocusImmersion`) and sees a change only at its next update, so the space opens after that:
+    /// opened in the same moment, Contours opened partway, a dark portal over the room it draws on
+    /// (the visionOS 27.2 simulator, 2026-12-17). Changed while open, it takes the new immersion.
+    @MainActor
+    func open(_ id: String, with openImmersiveSpace: OpenImmersiveSpaceAction) async -> Bool {
+        environmentID = id
+        try? await Task.sleep(for: .milliseconds(100))
+        return await openImmersiveSpace(id: "focus-environment") == .opened
+    }
 }
 
 struct FocusEnvironmentView: View {
@@ -65,11 +77,20 @@ struct FocusEnvironmentView: View {
     @State private var root = Entity()
     /// The world the environment is in, which moves as the person does, and what moves it.
     @State private var walking = FocusWalking()
+    /// The room, sensed and drawn on while Contours, Paint, Stained Glass or Wireframe is shown.
+    @State private var roomSensing = FocusRoomSensing()
+    /// Lava, Quicksilver, Anemone or Bubbles, in the room while it is shown.
+    @State private var roomObjects = FocusRoomObjects()
     @Environment(SettingsManager.self) private var settings
     @Environment(SessionManager.self) private var sessionManager
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
     private static let log = Logger(subsystem: "com.glasspowertools", category: "FocusEnvironments")
+
+    init() {
+        // Before the space's scene is made, so the live environments' motion runs in it.
+        FocusLiveScenes.register()
+    }
 
     var body: some View {
         RealityView { content, attachments in
@@ -108,11 +129,62 @@ struct FocusEnvironmentView: View {
             stage.walking = nil
             walking.stopTrackingHead()
             walking.endLife()
+            roomSensing.stop()
+            roomObjects.stop()
         }
+    }
+
+    /// Where the head is and which way it faces, level: what an effect in the room is placed by. Head
+    /// tracking starts with the space; a moment for its first answer, then a standing person at the
+    /// space's origin facing ahead.
+    private func headPlace() async throws -> FocusHeadPlace {
+        var pose = GlassHeadTracker.current?.pose()
+        for _ in 0..<15 where pose == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            pose = GlassHeadTracker.current?.pose()
+        }
+        let place = pose.map { FocusHeadPlace(position: $0.position, forward: $0.forward) } ?? .standing
+        #if DEBUG
+        // `--demo-focus-turned`: placed as if the person faced their left, so what stands at their right (clear of
+        // their windows) is ahead of the simulator's fixed view, for its pictures, as the library's are drawn.
+        if ProcessInfo.processInfo.arguments.contains("--demo-focus-turned") {
+            return FocusHeadPlace(position: place.position, forward: [place.ahead.z, 0, -place.ahead.x])
+        }
+        #endif
+        return place
+    }
+
+    /// Contours, Paint, Stained Glass, Wireframe: no world of its own, nowhere to walk, the room shown
+    /// through (`FocusImmersion`) and drawn on, placed by where the head is.
+    private func showOnTheRoom(_ effect: FocusBuiltInEnvironment) async throws {
+        stage.room = nil
+        stage.fit = FocusRoomFit()
+        walking.show(nil, room: nil, fit: FocusRoomFit(), walks: false)
+        stage.note = "Sensing your room…"
+        let head = try await headPlace()
+        let problem = await roomSensing.start(in: root, effect: effect, head: head)
+        try Task.checkCancellation()
+        stage.note = problem
+    }
+
+    /// Lava, Quicksilver, Anemone, Bubbles: in the room, shown through, placed by where the head is;
+    /// nothing sensed.
+    private func showInTheRoom(_ effect: FocusBuiltInEnvironment) async throws {
+        stage.room = nil
+        stage.fit = FocusRoomFit()
+        walking.show(nil, room: nil, fit: FocusRoomFit(), walks: false)
+        stage.note = "Making \(effect.title)…"
+        let head = try await headPlace()
+        try await roomObjects.start(in: root, effect: effect, head: head)
+        try Task.checkCancellation()
+        stage.note = nil
     }
 
     private func show(_ id: String) async {
         stage.note = nil
+        // What is in the room isn't drawn under anything else.
+        roomSensing.stop()
+        roomObjects.stop()
         let environment: FocusEnvironment
         /// What stays said once it is shown.
         var lasting: String?
@@ -133,6 +205,14 @@ struct FocusEnvironmentView: View {
                 stage.note = "Downloading “\(environment.name)” from iCloud…"
                 library.download(environment)
                 try await waitForDownload(environment)
+            }
+            if case .builtIn(let builtIn) = environment.kind, builtIn.drawsOnTheRoom {
+                try await showOnTheRoom(builtIn)
+                return
+            }
+            if case .builtIn(let builtIn) = environment.kind, builtIn.showsTheRoom {
+                try await showInTheRoom(builtIn)
+                return
             }
             if case .builtIn(let builtIn) = environment.kind, builtIn != .dimmed {
                 stage.note = "Making \(builtIn.title)…"
@@ -162,6 +242,8 @@ struct FocusEnvironmentView: View {
                 stage.fit = FocusRoomFit()
                 var walks = scene != nil
                 if case .photo = environment.kind { walks = false }
+                // A tunnel to walk out of, sand that isn't flat: stood in, not walked about.
+                if case .builtIn(let builtIn) = environment.kind, builtIn == .tunnel || builtIn == .dunes { walks = false }
                 walking.show(scene, room: nil, fit: FocusRoomFit(), walks: walks)
                 stage.note = lasting
             }
@@ -169,6 +251,8 @@ struct FocusEnvironmentView: View {
             return
         } catch {
             Self.log.error("Focus environment \(id, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            roomSensing.stop()
+            roomObjects.stop()
             stage.room = nil
             walking.show(nil, room: nil, fit: FocusRoomFit(), walks: false)
             stage.note = FocusEnvironmentScenes.message(for: error, name: environment.name)
@@ -238,14 +322,23 @@ enum FocusEnvironmentScenes {
     // MARK: - Built-ins
 
     private static func builtInScene(_ builtIn: FocusBuiltInEnvironment) async throws -> Entity? {
-        guard builtIn != .dimmed else { return nil }
+        // Aurora is drawn on Night Sky's sky and floor; what is in the room, on the room (`FocusRoomSensing`,
+        // `FocusRoomObjects`). Dunes has its sand in place of a floor.
+        let art = builtIn.skyArt
+        guard art != .dimmed else { return nil }
         let images = try await Task.detached(priority: .userInitiated) { () throws -> (CGImage, CGImage?, CGImage?) in
-            guard let sky = cachedSky(builtIn) else { throw Problem.unreadablePicture }
-            return (sky, builtIn == .grid ? nil : FocusEnvironmentArt.floor(builtIn),
-                    builtIn == .grid ? FocusEnvironmentArt.gridTile() : nil)
+            guard let sky = cachedSky(art) else { throw Problem.unreadablePicture }
+            return (sky, art == .grid || art == .dunes ? nil : FocusEnvironmentArt.floor(art),
+                    art == .grid ? FocusEnvironmentArt.gridTile() : nil)
         }.value
         let scene = Entity()
         scene.addChild(try await sky(images.0))
+        if builtIn == .aurora {
+            scene.addChild(try await FocusLiveScenes.auroraCurtains())
+        }
+        if let world = try await FocusWorldScenes.make(builtIn) {
+            scene.addChild(world)
+        }
         if let floor = images.1 {
             scene.addChild(try await plane(floor, halfWidth: FocusEnvironmentArt.floorHalfWidth, repeats: 1))
         }
@@ -259,15 +352,21 @@ enum FocusEnvironmentScenes {
     /// A built-in's sky, drawn once per device and kept in Caches after.
     nonisolated private static func cachedSky(_ builtIn: FocusBuiltInEnvironment) -> CGImage? {
         let width = FocusEnvironmentArt.skyWidth
+        // The version changes when a sky's drawing does, so an old picture isn't kept.
+        return cachedPicture(named: "\(builtIn.rawValue)-2-\(width)") { FocusEnvironmentArt.sky(builtIn, width: width) }
+    }
+
+    /// A picture drawn once per device and kept in Caches after, under a name that changes when its
+    /// drawing does.
+    nonisolated static func cachedPicture(named name: String, draw: () -> CGImage?) -> CGImage? {
         let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
             .appendingPathComponent("com.glasspowertools/Focus Environments", isDirectory: true)
-        // The version changes when a sky's drawing does, so an old picture isn't kept.
-        let file = folder?.appendingPathComponent("\(builtIn.rawValue)-2-\(width).png")
+        let file = folder?.appendingPathComponent("\(name).png")
         if let file, let source = CGImageSourceCreateWithURL(file as CFURL, nil),
            let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
             return image
         }
-        guard let image = FocusEnvironmentArt.sky(builtIn, width: width) else { return nil }
+        guard let image = draw() else { return nil }
         if let folder, let file {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil) {

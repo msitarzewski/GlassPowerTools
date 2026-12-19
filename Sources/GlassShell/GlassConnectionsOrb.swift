@@ -62,7 +62,9 @@ public struct GlassConnectionsOrb: View {
             .accessibilityActivationPoint(.center)
             .frame(width: Self.windowSide * scale, height: Self.windowSide * scale)
             .animation(.smooth, value: count)
-            .help("Open Connections")
+            // No `.help`: on the headset it is a tooltip of its own, "Open Connections" under the orb's
+            // name, two labels for one look (the owner, 2026-12-18, a picture of the dock: "This is
+            // messy"). The name says it, as the dock's other orbs' names do; VoiceOver hears the label.
             .accessibilityLabel(count > 0 ? "Open Connections, \(count) active" : "Open Connections")
             // What runs on the machines, asked the way the library asks as it appears: at most once
             // in `runningSessionsMaxAge`, and not before the library has loaded. Nothing more polls.

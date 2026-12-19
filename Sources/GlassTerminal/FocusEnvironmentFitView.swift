@@ -120,9 +120,11 @@ struct FocusEnvironmentFitView: View {
         library.start()
         previousID = stage.isOpen ? stage.environmentID : nil
         stage.tryingOut = environmentID
-        stage.environmentID = environmentID
-        if !stage.isOpen {
-            openedSpace = await openImmersiveSpace(id: "focus-environment") == .opened
+        if stage.isOpen {
+            stage.environmentID = environmentID
+        } else {
+            // All the way round, once the scene has seen it's being tried out (`FocusEnvironmentStage.open`).
+            openedSpace = await stage.open(environmentID, with: openImmersiveSpace)
         }
     }
 

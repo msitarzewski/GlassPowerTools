@@ -6162,6 +6162,8 @@ public final class SwiftTermLocalProcessState: ObservableObject {
     @Published public private(set) var currentDirectory: String?
     @Published public private(set) var exitCode: Int32?
     @Published public private(set) var launchError: String?
+    /// The process ran and has ended, its status known (`exitCode`) or not.
+    @Published public private(set) var hasExited = false
 
     private weak var controller: (any SwiftTermLocalProcessControlling)?
 
@@ -6207,9 +6209,10 @@ public final class SwiftTermLocalProcessState: ObservableObject {
         self.controller = controller
     }
 
-    fileprivate func beganRunning(currentDirectory: String?) {
+    func beganRunning(currentDirectory: String?) {
         isRunning = true
         exitCode = nil
+        hasExited = false
         launchError = nil
         terminalTitle = nil
         self.currentDirectory = currentDirectory
@@ -6218,12 +6221,14 @@ public final class SwiftTermLocalProcessState: ObservableObject {
     fileprivate func failedToLaunch(_ message: String) {
         isRunning = false
         exitCode = nil
+        hasExited = false
         launchError = message
     }
 
-    fileprivate func processTerminated(exitCode: Int32?) {
+    func processTerminated(exitCode: Int32?) {
         isRunning = false
         self.exitCode = exitCode
+        hasExited = true
     }
 
     fileprivate func updateTitle(_ title: String) {

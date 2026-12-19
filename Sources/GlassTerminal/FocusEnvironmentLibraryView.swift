@@ -32,15 +32,23 @@ struct FocusEnvironmentLibrarySection: View {
 
     var body: some View {
         Section {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 16)], spacing: 16) {
-                ForEach(library.environments) { environment in
-                    card(environment)
+            // In the person's room, the worlds in its place, then their own (`FocusEnvironment.Group`).
+            ForEach(FocusEnvironment.grouped(library.environments), id: \.group) { group in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(group.group.title)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 16)], spacing: 16) {
+                        ForEach(group.environments) { environment in
+                            card(environment)
+                        }
+                    }
                 }
-            }
-            .padding(.vertical, 6)
-            .onDrop(of: Self.addableTypes, isTargeted: nil) { providers in
-                Task { await add(dropped: providers) }
-                return true
+                .padding(.vertical, 6)
+                .onDrop(of: Self.addableTypes, isTargeted: nil) { providers in
+                    Task { await add(dropped: providers) }
+                    return true
+                }
             }
             Button {
                 importing = true
@@ -104,7 +112,7 @@ struct FocusEnvironmentLibrarySection: View {
     }
 
     private var footer: String {
-        let what = "What surrounds you in Focus Mode, the moon in a terminal's bar. Add a 3D room (USDZ or Reality) or a 360° photo, a picture twice as wide as it is tall."
+        let what = "What surrounds you in Focus Mode, the moon in a terminal's bar. In Your Room keeps your room around you, dimmed, and draws on it or puts something in it; Contours, Paint, Stained Glass and Wireframe need to sense your walls and furniture. Environments put a world in its place. Under Yours, add a 3D room (USDZ or Reality) or a 360° photo, a picture twice as wide as it is tall."
         let window = "A window can have its own in This Window, or from the moon's pinch-and-hold menu. Open Immersed starts Focus Mode all the way around you instead of partway; the Digital Crown still brings your room back. Room Sound is how loud a room's own sounds are, from a folder named like the room beside it (Loft.sounds beside Loft.usdz)."
         switch library.storage {
         case .iCloud:
@@ -192,6 +200,9 @@ struct FocusEnvironmentLibrarySection: View {
     private func kindTitle(_ environment: FocusEnvironment) -> String {
         switch environment.kind {
         case .builtIn(.dimmed): "The room, dimmed"
+        case .builtIn(let builtIn) where builtIn.drawsOnTheRoom: "Drawn on your room, moving"
+        case .builtIn(let builtIn) where builtIn.showsTheRoom: "In your room, moving"
+        case .builtIn(let builtIn) where builtIn.moves: "Built in, moving"
         case .builtIn: "Built in"
         case .photo: environment.isDownloaded ? "360° photo" : "360° photo, in iCloud"
         case .room: environment.isDownloaded ? "3D room" : "3D room, in iCloud"

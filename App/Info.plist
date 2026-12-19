@@ -75,6 +75,8 @@
 	<string>Authenticate to use a hardware-protected SSH key.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Glass Power Tools uses your local network to connect to servers you choose.</string>
+	<key>NSWorldSensingUsageDescription</key>
+	<string>Focus Mode's Contours, Paint, Stained Glass and Wireframe draw on your walls and furniture, so they need their shape. It stays on this Vision Pro.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.glasspowertools.open-terminal</string>

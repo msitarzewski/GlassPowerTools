@@ -224,6 +224,8 @@ private struct GlassConnectionsIdleShrinkModifier: ViewModifier {
             let state = probe.state(connectingSince: nil)
             if !orbs.lastRunIsBack {
                 Logger.idle.info("Connections was in the orb dock, and stays open: the last run's windows are not back")
+            } else if orbs.lastRunSaysSomething {
+                Logger.idle.info("Connections was in the orb dock, and stays open: it says what failed")
             } else if state.isPresenting || state.isEditingText || state.isTouching || state.isDragging {
                 Logger.idle.info("Connections was in the orb dock, and stays open: it is showing something or in use")
             } else if GlassConnectionsRequests.shared.untrackedCount != askedAtLaunch {

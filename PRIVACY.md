@@ -72,6 +72,10 @@ Last changed 6 December 2026. Every change to this page is recorded in the publi
 
 - **Local Network** (iPhone, iPad and Vision Pro), to reach machines on your network.
 - **Face ID, Optic ID or Touch ID**, only to use an SSH key kept in the Secure Enclave.
+- **Surroundings** (Vision Pro), only when you choose one of Focus Mode's environments that draw on your room:
+  **Contours**, **Paint**, **Stained Glass** or **Wireframe**. visionOS gives the app the shape of your walls and
+  furniture to draw on. That shape is held while one of them is shown, then let go; it is never saved and never
+  leaves the Vision Pro.
 - **Automation** (Mac). A program you run in a terminal tab, such as a script or a coding agent, counts
   as Glass Power Tools to macOS. When it asks to control another app with AppleScript, macOS asks you,
   naming Glass Power Tools. The app itself never asks to control another app.

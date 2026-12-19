@@ -83,5 +83,45 @@
     fit was also kept as a hand's. Reproduced in the visionOS simulator; a shorter column still rose out of view.
   - **Then:** he asked for a better design and chose the bar ("Yep, let's see a first"): always a row of every window,
     five sizes, sized by its content, up while Into the Dock is on, a window wanting him forward.
-  - **Status:** all 20 dock UI tests pass; 4,108 package tests pass. 0.4.705 on his Mac, the Duo and the headset
+  - **Status:** all 19 dock UI tests pass; 4,108 package tests pass. 0.4.705 on his Mac, the Duo and the headset
     (00:58 on 12-17). Committed and pushed 2026-12-17 with 0.4.702–0.4.704 and Mermaid 13.0.0, not released.
+- 2026-12-17 — [Focus Mode environments that move: Aurora and Contours](2026-12-17_focus-live-environments.md) (D120,
+  0.4.706): his "let's experiment with this type of system for GTP focus modes", after a visualizer app's room
+  effects; his choices "One of each" and "Time only".
+  - **Built:** Aurora (Night Sky with two drifting, breathing curtains) and Contours (rings of light on his own room,
+    sensed by ARKit, moving outward; the room shown through). Reduce Motion holds both.
+  - **Found in the simulator and fixed:** the rings moved inward; opening straight into Contours opened partway.
+    The simulator draws no dimming under a mixed space, so the dimmed room is for the headset.
+  - **Status:** 30 tests, 19 breaks each caught; 4,121 package tests pass. 0.4.706 on his Mac and the Duo (21:02, read
+    back); the headset on 12-18 at 17:16, read back. Uncommitted, not released.
+  - **Settled 2026-12-18:** "holy smokes", and "I don't mind the effect": the jagged rings stay.
+- 2026-12-18 — the dock's Connections alone (0.4.707), in the
+  [orb dock's note](2026-12-16_vision-dock-column.md): "This is messy", then "Orb, no panel". Connections whole, no
+  glass while the bar is empty, no second label; Connections stays open when a reopened terminal has something to say;
+  the carry test's flaky order read fixed in the test (20 of 20). All 19 dock UI tests pass; 0.4.707 on his Mac and
+  the headset (22:27, read back); the Duo out of reach.
+- 2026-12-18 — [Focus Mode: the rest of the visualizer's list, grouped](2026-12-18_focus-room-effects.md) (D121,
+  0.4.708): "Let's add the rest of the list from that feature. Separate them in the sector... room effects vs
+  environments".
+  - **Built:** Paint, Stained Glass, Wireframe on the room; Lava, Quicksilver, Anemone, Bubbles in it, clear of the
+    windows; Tunnel and Dunes; In Your Room / Environments / Yours in Settings and the moon's menu.
+  - **Found and fixed:** the moon's menu drew its groups without headings (one Picker's nested Sections); the full
+    suite's two real-network timeout tests ran 10 s over while these suites held the main actor (now `nonisolated`).
+  - **Status:** 30 unit tests, 28 breaks each caught; Focus UI tests pass; 4,138 package tests pass. 0.4.708 on his Mac
+    and the headset (22:53–22:54, read back); the Duo out of reach for the hour its install tried (to 23:54), then
+    installed at his "try now" (12-19 08:44, read back).
+    Uncommitted.
+- 2026-12-19 — [The host library's lock held across suspension](2026-12-19_library-lock-suspension.md) (0.4.709): found
+  in the Duo's crash reports at his "try now", three 0xdead10cc kills (0.4.700, 0.4.701, 0.4.706), each a library sync
+  inside `HostCatalogStore.transaction` with its App Group `flock` held.
+  - **Built:** background time held across the lock (`HostCatalogSuspensionGuard`, UIKit's task in `GlassShell`); none
+    in the background → no lock, `.suspending`.
+  - **Found and fixed:** the first guard captured a nil `UIApplication` (made in the app's `init`) and refused every
+    read; the iPhone simulator showed it before any build left the Mac.
+  - **Status:** 2 tests, 5 breaks each caught; 4,140 package tests pass; iPhone simulator 7 named tasks begun and ended.
+    0.4.709 on his Mac, the headset and the Duo (09:11, read back). Uncommitted.
+  - **Afternoon, 0.4.710** (same note): a silent push waits for the syncs it starts (his "make it wait for the
+    sync"); the full suite found gone libraries' listeners holding every later push, fixed; codex's review (c7cb532c,
+    two rounds): a layout read dropped before its first pass, a limit counted from its timer, both fixed; nine breaks
+    caught. The ten-terminal test counts dials; SwiftTerm S9 (a shell's exit status read too early; agy's review,
+    3f9e647a). The pointer at Glass 0: [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md).

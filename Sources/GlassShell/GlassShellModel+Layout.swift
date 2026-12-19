@@ -118,9 +118,13 @@ extension GlassShellModel {
     func listenForLayoutChanges() {
         guard layoutChangesTask == nil else { return }
         layoutChangesTask = Task { [weak self] in
-            for await notice in NotificationCenter.default.notifications(named: Self.remoteChangeNotification) {
-                guard let self, !Task.isCancelled else { return }
-                guard notice.object == nil || (notice.object as AnyObject?) === self else { continue }
+            guard let notices = self.map({ GlassRemoteChangeReceiver.notices(for: $0) }) else { return }
+            for await notice in notices {
+                // A push waits until this is done with its notice, as for the library's sync.
+                defer { notice.delivery?.release() }
+                // Gone: what is queued is let go, and the stream ends at the next notice.
+                guard let self, !Task.isCancelled else { continue }
+                guard notice.isAddressed(to: self) else { continue }
                 await layoutSync?.synchronize()
             }
         }

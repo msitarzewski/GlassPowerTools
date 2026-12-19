@@ -65,11 +65,56 @@ nonisolated struct FocusEnvironment: Identifiable, Hashable, Sendable {
 
     /// The person's own, which they can delete; the built-ins stay.
     var isOwn: Bool { file != nil }
+
+    /// Where the library and the moon's menu list it (the owner, 2026-12-18: "Separate them in the sector... room
+    /// effects vs environments, etc.").
+    enum Group: CaseIterable, Sendable {
+        /// In the person's own room, which shows through: Dimmed Room, what is drawn on it, what stands in it.
+        case inYourRoom
+        /// A built-in world in the room's place.
+        case environments
+        /// The person's own files.
+        case yours
+
+        var title: String {
+            switch self {
+            case .inYourRoom: "In Your Room"
+            case .environments: "Environments"
+            case .yours: "Yours"
+            }
+        }
+    }
+
+    var group: Group {
+        switch kind {
+        case .builtIn(let builtIn): builtIn.place == .room ? .inYourRoom : .environments
+        case .photo, .room: .yours
+        }
+    }
+
+    /// `environments` by group, in the groups' order, each keeping the order it had; a group with
+    /// none is left out.
+    static func grouped(_ environments: [FocusEnvironment]) -> [(group: Group, environments: [FocusEnvironment])] {
+        Group.allCases.compactMap { group in
+            let members = environments.filter { $0.group == group }
+            return members.isEmpty ? nil : (group, members)
+        }
+    }
 }
 
 /// The environments that come with the app.
 nonisolated enum FocusBuiltInEnvironment: String, CaseIterable, Sendable {
-    case dimmed, nightSky, dusk, grid, studio
+    /// Aurora and the rest from Contours on move (`FocusLiveEnvironments.swift`, `FocusRoomEffects.swift`,
+    /// `FocusRoomObjects.swift`, `FocusWorlds.swift`); Night Sky, Dusk, Grid and Studio are still. Listed in
+    /// this order within each place (`Place`).
+    case dimmed, nightSky, dusk, grid, studio, aurora, contours
+    case paint, stainedGlass, wireframe, lava, anemone, quicksilver, bubbles, tunnel, dunes
+
+    /// Where it is (the owner, 2026-12-18: "Separate them in the sector... room effects vs environments"): in the
+    /// person's own room, which shows through, or a world around them in its place.
+    enum Place: Sendable {
+        case room, world
+    }
 
     var id: String { "builtin.\(rawValue)" }
 
@@ -80,8 +125,55 @@ nonisolated enum FocusBuiltInEnvironment: String, CaseIterable, Sendable {
         case .dusk: "Dusk"
         case .grid: "Grid"
         case .studio: "Studio"
+        case .aurora: "Aurora"
+        case .contours: "Contours"
+        case .paint: "Paint"
+        case .stainedGlass: "Stained Glass"
+        case .wireframe: "Wireframe"
+        case .lava: "Lava"
+        case .anemone: "Anemone"
+        case .quicksilver: "Quicksilver"
+        case .bubbles: "Bubbles"
+        case .tunnel: "Tunnel"
+        case .dunes: "Dunes"
         }
     }
+
+    var place: Place {
+        switch self {
+        case .dimmed, .contours, .paint, .stainedGlass, .wireframe, .lava, .anemone, .quicksilver, .bubbles: .room
+        case .nightSky, .dusk, .grid, .studio, .aurora, .tunnel, .dunes: .world
+        }
+    }
+
+    /// Whether it moves; Reduce Motion holds every one that does still.
+    var moves: Bool {
+        switch self {
+        case .dimmed, .nightSky, .dusk, .grid, .studio: false
+        default: true
+        }
+    }
+
+    /// Whose sky and floor it is drawn with: Aurora is Night Sky with its lights; what is in the
+    /// person's room has none, as Dimmed Room has none.
+    var skyArt: FocusBuiltInEnvironment {
+        switch self {
+        case .aurora: .nightSky
+        default: place == .room ? .dimmed : self
+        }
+    }
+
+    /// Drawn on the person's own room's walls, floor and furniture, which visionOS must sense first.
+    var drawsOnTheRoom: Bool {
+        switch self {
+        case .contours, .paint, .stainedGlass, .wireframe: true
+        default: false
+        }
+    }
+
+    /// In the person's room with it shown through, dimmed: everything in the room but Dimmed Room, which is the
+    /// room alone and opens as it always did.
+    var showsTheRoom: Bool { place == .room && self != .dimmed }
 
     init?(id: String) {
         guard id.hasPrefix("builtin.") else { return nil }

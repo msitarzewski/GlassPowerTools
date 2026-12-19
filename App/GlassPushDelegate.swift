@@ -39,12 +39,17 @@ final class GlassPushDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// Answered once the syncs the push started have finished, or at `pushWaitLimit`: the system
+    /// suspends the app as soon as this returns, and answering at once left each sync to finish at
+    /// the next launch (2026-12-19).
+    ///
     /// `.newData` unconditionally: the push means the library changed somewhere, the sync it
     /// triggers is what finds out what, and claiming `.noData` would teach the system to deliver
     /// these less often.
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        GlassRemoteChangeReceiver.handleRemoteNotification(userInfo)
+        await GlassRemoteChangeReceiver.handleRemoteNotification(
+            userInfo, waitingUpTo: GlassRemoteChangeReceiver.pushWaitLimit)
         return .newData
     }
 

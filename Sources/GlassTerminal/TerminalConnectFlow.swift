@@ -802,7 +802,7 @@ struct TerminalConnectFlow: ViewModifier {
         // Connections, left in the dock, goes back once this is said: what failed is said on it.
         guard !reopened.isEmpty else {
             if !failures.isEmpty { connectionFailureMessage = failures.joined(separator: "\n") }
-            orbs.lastRunCameBack()
+            orbs.lastRunCameBack(saying: !failures.isEmpty)
             return
         }
         let notReopened = failures
@@ -810,7 +810,7 @@ struct TerminalConnectFlow: ViewModifier {
             let all = notReopened + (await TerminalWorkgroupOpening.connectReopened(
                 reopened, sessionManager: sessionManager, settingsManager: settingsManager))
             if !all.isEmpty { connectionFailureMessage = all.joined(separator: "\n") }
-            orbs.lastRunCameBack()
+            orbs.lastRunCameBack(saying: !all.isEmpty)
         }
         #else
         if let shown = records.first(where: \.isShown)?.id, reopened.contains(shown) {

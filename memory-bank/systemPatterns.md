@@ -136,6 +136,16 @@ actor, so an item whose coding is main-actor-isolated in its module travels as J
 and validated when applied. Tests drive two "devices" over a shared in-memory store and check the
 test fails without the push.
 
+**A silent push waits for the syncs it starts** (iOS, iPadOS, visionOS; 2026-12-19, 0.4.710). The app delegate awaits
+`GlassRemoteChangeReceiver.handleRemoteNotification(_:waitingUpTo: pushWaitLimit)`: 25 s from the push's arrival,
+inside the 30 s the system gives. The notice carries a `GlassRemoteChangeDelivery` (holds, waiters, a deadline). Each
+listener takes its notices from `notices(for: owner)`, whose observer holds the delivery **inside `post`**, only for
+a notice the owner acts on (its own or every library's), and ends when the owner is gone; the listener releases each
+in a `defer` after its sync, and keeps releasing what is queued until its stream ends. Both the library's and the
+layout's listener follow it. A coalescing sync must carry a request made before its first pass into that pass
+(`GlassLayoutSync`: a push's read was dropped). The Mac's handler posts and returns. Task note
+`tasks/2026-12/2026-12-19_library-lock-suspension.md`.
+
 ## Background processes, widgets and choices that travel (2026-10-12)
 
 - **A process that must outlive the app runs under launchd as the app itself.** Local tmux (D66): a job in Application
@@ -187,6 +197,11 @@ test fails without the push.
   `continueActivity`), never a scene's `onOpenURL`: SwiftUI opens a scene's window to deliver one.
 - **Extensions in other processes hand off through the App Group** (`GlassExternalRequests`): they leave a request
   and open the app, which takes it as it comes forward. A request expires after a minute.
+- **A lock on a file in the App Group is held only inside background time** (2026-12-19, 0.4.709): iOS and visionOS end
+  an app suspended while holding one (0xdead10cc; three on the Duo from the library's `flock`). The host catalog asks
+  `HostCatalogSuspensionGuard` before it locks and gives the time back after it unlocks; with no time in the
+  background it takes no lock. Any new lock, file coordination or SQLite file in the App Group needs the same. Look
+  `UIApplication.shared` up when it is needed: one taken in the SwiftUI app's `init` is nil, and nil answers `.invalid`.
 - **A dragged `NSUserActivity` makes a window where it is dropped** (`GlassServiceDrag`; `Transferable` cannot). The
   window group claims the activity with `handlesExternalEvents`.
 - **What the system can name lives in the widget snapshot, as names only:** machines, services, workgroups and the
@@ -347,6 +362,23 @@ test fails without the push.
   file's fit lives beside it in the container, outside Documents ("Environment Fits"). What a fit means is pure and
   tested (`FocusRoomFit`, `FocusRoomPose`, `FocusWorldPose`, `FocusLocomotion` in `FocusRoomFit.swift`); moving about
   moves the world, never the person (`FocusWalking`), with the numbers of the owner's Mirador gallery.
+- **Focus Mode's moving environments (D120).** visionOS offers RealityKit no custom shaders (`CustomMaterial` is
+  unavailable there), so motion is what materials and entities already have, set every frame by a RealityKit `System`
+  registered before the space's scene exists (`FocusLiveScenes.register`, `FocusLiveMotionSystem`): a texture's
+  `textureCoordinateTransform`, an entity's orientation, an `OpacityComponent`. What moves and how is pure and tested
+  (`FocusContours`, `FocusAurora` in `FocusLiveEnvironments.swift`). The space's immersion is chosen from what it shows
+  (`FocusImmersion`: Contours `.mixed`, the rest progressive), and the scene sees a change only at its next update, so
+  every opening goes through `FocusEnvironmentStage.open` (set, wait, open). The room's shape comes from ARKit's
+  `SceneReconstructionProvider` in `FocusRoomSensing`, a session and provider per run, its pieces made ready off the
+  main thread; drawn under the space's root, not the walking world. Pictures drawn once per device are kept in Caches
+  (`FocusEnvironmentScenes.cachedPicture`). `--demo-focus <name>`, `--demo-focus-then <name>` and
+  `--demo-stand-in-room` (the simulator senses no room) show them in the simulator. `--demo-focus-turned` places what stands in the room as if the person faced left, into the simulator's fixed view.
+  D121 extends it: how a texture lies on the sensed room is a `FocusRoomMapping` (rings, planar, around the head,
+  projected, as sensed; `FocusRoomProjection.map`, the seam behind the person unwrapped), and `FocusRoomSensing` lays
+  each of an effect's layers over every piece. Objects in the room are placed from `FocusHeadPlace` and kept out of
+  `FocusWindowsAhead`; deforming meshes are `LowLevelMesh` buffers rewritten each frame (`FocusDeformingMesh`). Every
+  pure part (`FocusRoomEffects`, `FocusRoomObjects`, `FocusWorlds`, `FocusEffectPreviews`) is tested on the Mac; the
+  library's pictures come from the same functions.
 - **Test switches stand in for what the simulator's runner cannot do**, DEBUG and `--ui-testing` only: `--demo-reopen`
   (a last run's window), `--demo-dock-resize` (a hand on the dock's corner), `--demo-dock-carry` (a hold carrying the
   last orb onto the first), the `orb-dock-last-side` marker (the side a window was sent to, since the runner reads each

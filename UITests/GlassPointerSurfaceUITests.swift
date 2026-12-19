@@ -88,5 +88,33 @@ final class GlassPointerSurfaceUITests: XCTestCase {
             XCTAssertEqual(tapCount, expected, "the window's \(band) band took no input")
         }
     }
+
+    /// **Glass 0** (the owner, 2026-12-19, on the headset, in a Screen Sharing window whose glass was off: "the cursor
+    /// is still trapped in the bottom ornaments"). With no glass drawn, the bands between the remote screen and the
+    /// window's edge held only the window's own clear surface, which the system never moves a pointer onto, so the
+    /// pointer could go from the screen down into the toolbar and not back. `--demo-glass 0.9,0` puts Appearance's
+    /// Glass and the desktop's own at 0, so every window here is at 0 and a band's tap is judged the same whichever
+    /// window's mark the runner finds first.
+    func testAtGlassZeroTheBandsAroundADesktopTakeInput() {
+        app = XCUIApplication()
+        app.launchArguments += ["--ui-testing", UUID().uuidString, "--demo-open", "desktop", "--demo-glass", "0.9,0"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        let display = app.descendants(matching: .any).matching(identifier: "session.display").firstMatch
+        XCTAssertTrue(display.waitForExistence(timeout: 40), "no desktop window")
+        XCTAssertTrue(taps.waitForExistence(timeout: 10), "no count of the surface's taps")
+        sleep(2)
+        XCTAssertEqual(tapCount, 0)
+        let marks = app.descendants(matching: .any).matching(identifier: "window-pointer-band-bottom")
+        print("POINTER windows with a bottom mark: \(marks.count)")
+
+        var expected = 0
+        for band in ["bottom", "top"] {
+            tapBand(band)
+            expected += 1
+            print("POINTER Glass 0, after \(band): surface \(tapCount)")
+            XCTAssertEqual(tapCount, expected, "at Glass 0 the window's \(band) band took no input")
+        }
+    }
 }
 #endif

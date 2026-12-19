@@ -411,17 +411,11 @@ struct MacLocalTerminalPaneView: View {
     }
 
     private var localProcessStatusText: String? {
-        if processState.isRunning { return nil }
-        if processState.launchError != nil { return "Failed" }
-        if isDetachedFromTmux { return "Detached" }
-        if let exitCode = processState.exitCode { return "Exited \(exitCode)" }
-        return "Starting"
+        MacLocalTerminalStatus.text(of: processState, tmuxSession: tmuxSession)
     }
 
-    /// The pane's tmux client has gone and the pane stayed: its session runs on (the exit policy
-    /// closes a pane whose session ended), so the pane offers to attach to it again.
     private var isDetachedFromTmux: Bool {
-        tmuxSession != nil && !processState.isRunning && processState.launchError == nil && processState.exitCode != nil
+        MacLocalTerminalStatus.isDetached(processState, tmuxSession: tmuxSession)
     }
 
     private var detachedBanner: some View {
@@ -1017,6 +1011,25 @@ enum MacLocalTerminalConfiguration {
         guard !trimmed.isEmpty else { return nil }
         if trimmed != value, value.hasPrefix("/"), isFolder(value) { return value }
         return trimmed.hasPrefix("~") ? (trimmed as NSString).expandingTildeInPath : trimmed
+    }
+}
+
+/// What a local pane's process is doing, in the window's subtitle.
+enum MacLocalTerminalStatus {
+    static func text(of state: SwiftTermLocalProcessState, tmuxSession: String?) -> String? {
+        if state.isRunning { return nil }
+        if state.launchError != nil { return "Failed" }
+        if isDetached(state, tmuxSession: tmuxSession) { return "Detached" }
+        if let exitCode = state.exitCode { return "Exited \(exitCode)" }
+        // Ended with no status known: said so, not "Starting" (a second model's review, 2026-12-19).
+        return state.hasExited ? "Exited" : "Starting"
+    }
+
+    /// The pane's tmux client has gone and the pane stayed: its session runs on (the exit policy
+    /// closes a pane whose session ended), so the pane offers to attach to it again. Whether or not
+    /// its client's status is known: unknown keeps the pane, so it offers the same.
+    static func isDetached(_ state: SwiftTermLocalProcessState, tmuxSession: String?) -> Bool {
+        tmuxSession != nil && !state.isRunning && state.launchError == nil && state.hasExited
     }
 }
 

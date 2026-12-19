@@ -68,6 +68,11 @@ public final class GlassOrbDockModel {
     /// (`TerminalWorkgroupsToReopen`). Connections waits for it before going back into the dock: an
     /// answer they need — a password, a host key — is asked there.
     @ObservationIgnored public private(set) var lastRunIsBack = false
+    /// And what failed is to be said on Connections, so it stays open for it. Told, rather than read from what
+    /// Connections shows a moment later: the alert can take longer than that moment to appear (the visionOS
+    /// simulator, under load, 2026-12-18: 0.84 seconds, after Connections had gone back into the dock and taken the
+    /// alert out of sight with it; `GlassOrbRelaunchUITests`).
+    @ObservationIgnored public private(set) var lastRunSaysSomething = false
     @ObservationIgnored private var sizes: [String: CGSize] = [:]
     /// Windows standing as their own orb where they are (D74), and the size each grows back to.
     public private(set) var standing: [String: CGSize] = [:]
@@ -98,7 +103,11 @@ public final class GlassOrbDockModel {
         return connectionsWereDocked
     }
 
-    public func lastRunCameBack() { lastRunIsBack = true }
+    /// - Parameter saying: what failed is to be said on Connections.
+    public func lastRunCameBack(saying: Bool = false) {
+        lastRunSaysSomething = saying
+        lastRunIsBack = true
+    }
 
     /// Opens the dock's window, or brings it forward. Asked for once until it is on screen: two
     /// windows docking together each asked, visionOS gave the app two scenes for the one window,
@@ -365,12 +374,17 @@ public struct GlassOrbDockView: View {
         ScrollView(orientation.axis) {
             GlassOrbLineLayout(orientation: orientation, gapAfterFirst: GlassOrbBar.connectionsGap * scale) {
                 // A button at the bar's start, not an orb leading the rest (D119).
-                GlassConnectionsOrb(model: model, scale: GlassOrbBar.connectionsScale * scale) {
+                // Drawn at full size and scaled as a whole, its name with it, as the orbs are (`cell`). Given the
+                // bar's scale instead, its circle shrank and its name didn't, and was cut to "Connecti…" (the
+                // owner, 2026-12-18: "This is messy").
+                GlassConnectionsOrb(model: model, scale: GlassOrbBar.connectionsScale) {
                     comeBackToConnections()
                 } menu: {
                     connectionsMenu
                 }
-                .frame(height: GlassOrbBar.height * scale)
+                .frame(width: GlassOrbBar.connectionsWidth, height: GlassOrbBar.height)
+                .scaleEffect(scale)
+                .frame(width: GlassOrbBar.connectionsWidth * scale, height: GlassOrbBar.height * scale)
                 .environment(\.glassOrbKicks, jelly.kicks(for: Self.connectionsID))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.row)) } action: {
                     frames[Self.connectionsID] = $0
@@ -436,6 +450,9 @@ public struct GlassOrbDockView: View {
         // Each orb keeps the place it came to as its window goes in and out of the bar.
         .onChange(of: cells.map(\.id), initial: true) { _, ids in dock.note(ids) }
         .onChange(of: cells.map(\.id)) { old, new in
+            // What the bar draws, in order: a carry the UI test saw change nothing had changed the order kept
+            // (2026-12-18), so whether the bar drew it is logged too.
+            Self.logger.info("bar draws \(new.joined(separator: ","), privacy: .public)")
             jelly.changed(from: [Self.connectionsID] + old, to: [Self.connectionsID] + new, along: orientation)
             guard let id = new.last(where: { !old.contains($0) }) else { return }
             arrived = id
@@ -482,8 +499,8 @@ public struct GlassOrbDockView: View {
             carry(from, .dropped(CGSize(width: end.midX - start.midX, height: end.midY - start.midY)), among: cells)
         }
         #endif
-        // Its own glass and Opacity, over Appearance.
-        .modifier(GlassOrbDockLook(look: GlassOrbDock.look(from: lookData)))
+        // Its own glass and Opacity, over Appearance; none while Connections is all it holds.
+        .modifier(GlassOrbDockLook(look: GlassOrbDock.look(from: lookData), bare: cells.isEmpty, reduceMotion: reduceMotion))
         // And the window that size too: the window's frame inside the look fills whatever it is given
         // (`GlassNativeWindowFrame`), so with the size only on the orbs visionOS opened the window at its default
         // 1280 by 720, the glass out to its edges around a small bar (the simulator, 2026-12-16).
@@ -649,8 +666,18 @@ public struct GlassOrbDockView: View {
 
     private func put(_ orb: HeldOrb, among cells: [DockCell]) {
         let shown = cells.map(\.id)
+        let landed = landing(of: orb, among: cells)
+        defer {
+            // Where it landed, among what, and the order then: a carry the UI test saw change nothing (2026-12-18)
+            // was logged only as moved.
+            Self.logger.info("""
+                carried \(orb.id, privacy: .public) to \(String(describing: landed), privacy: .public) among \
+                \(shown.joined(separator: ","), privacy: .public): now \
+                \(dock.order.arranged(shown, id: { $0 }).joined(separator: ","), privacy: .public)
+                """)
+        }
         withAnimation(.snappy) {
-            switch landing(of: orb, among: cells) {
+            switch landed {
             case .on(let index) where cells[index].id != orb.id:
                 dock.move(orb.id, to: cells[index].id, among: shown)
             case .first:
@@ -989,13 +1016,27 @@ struct GlassOrbCarryProbe: UIViewRepresentable {
 
 /// The dock's own glass and Opacity over Appearance, painted as every window's are: the theme colour
 /// at Opacity in the window's shape, over the window's glass. Clear at 0% of both.
+///
+/// Painted behind the orbs rather than around them, so it can go while Connections is all the bar holds (`bare`),
+/// leaving Connections its own round glass, as the Connections window's panel goes while it is its orb
+/// (`GlassConnectionsIdleWatcher`). A panel 320 points wide, the narrowest window visionOS makes, around one small
+/// button (the owner, 2026-12-18, a picture of it: "This is messy"; asked, he chose the orb with no panel). Gone under
+/// Reduce Transparency too, as the Connections window's is: nothing stands on it to need it.
 private struct GlassOrbDockLook: ViewModifier {
     let look: GlassWindowOverrides
+    let bare: Bool
+    let reduceMotion: Bool
 
     func body(content: Content) -> some View {
-        GlassLayeredWindow(paintsTheme: true) { content }
-            // No pointer surface: the dock has no ornaments to reach, and its clear room around the orbs is the room's.
-            .glassSpatialWindowGlass(pointerSurface: false)
+        content
+            .background {
+                GlassLayeredWindow(paintsTheme: true) { Color.clear }
+                    // No pointer surface: the dock has no ornaments to reach, and its clear room around the orbs is
+                    // the room's.
+                    .glassSpatialWindowGlass(pointerSurface: false)
+                    .opacity(bare ? 0 : 1)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: bare)
+            }
             .glassWindowOverrides(look)
     }
 }

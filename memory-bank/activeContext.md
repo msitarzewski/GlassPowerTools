@@ -31,7 +31,85 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-16 (evening) — RESUME HERE: Vision Pro's orb dock rebuilt as a bar of every window (0.4.705, D119)
+## 2026-12-19 (afternoon) — RESUME HERE: a push waits for its syncs; the pointer at Glass 0; SwiftTerm S9 (0.4.710)
+
+- **His words:** "yes, make it wait for the sync. Also the cursor is still trapped in the bottom ornaments … Like quit
+  the app frustrating. Please solve this", "this is vision pro the cursor trap"; then "Do you need to enlist
+  reviewers? agy, codex? Use what you need!"
+- **Push wait:** built and reviewed twice by codex (Agent Room c7cb532c); the full suite found listeners of gone
+  libraries holding every later push (fixed: `notices(for:)`); codex found a layout read dropped before its first
+  pass (fixed) and a limit counted from its timer (now a deadline). Nine breaks caught. Patterns: `systemPatterns.md`,
+  "A silent push waits".
+- **Pointer at Glass 0:** a 0.2% paint under every window that takes the pointer. UI test before/after on the visionOS
+  27.2 simulator: 0/0 fails, 1/2 passes. Headset unreachable all afternoon: his window's Glass and the pointer on the
+  device not seen (`tasks/2026-12/2026-12-02_vision-pointer.md`).
+- **Settled in the full suite:** the ten-terminal test now counts dials (it timed a busy main actor); a shell's exit
+  status read too early (SwiftTerm **S9**, reviewed by agy, 3f9e647a: the exit handler carries its own process ID,
+  the wait is off the main queue; "Exited" for an unknown status). Full suite 4,150 pass before round two.
+- **Second rounds (both):** nothing high or medium; every low taken (task note). GlassShell 516, nine breaks again;
+  SwiftTerm 91 + 792.
+- **Installed:** 0.4.710 Release (`<work>/build-710.sh`) on his Mac 13:33, read back 710, tmux's 24 sessions kept, no
+  crash reports. The headset and the Duo unreachable; `install-710-devices.zsh` retries an hour from 13:32.
+  **Next:** read that log and the devices' crash reports when they land; his try of the pointer on the headset.
+  Uncommitted (0.4.706–0.4.710); a commit needs his word.
+
+## 2026-12-19 (morning): the library's lock held across suspension, a crash on the Duo (0.4.709)
+
+- **Task:** `tasks/2026-12/2026-12-19_library-lock-suspension.md`. At his "try now" 0.4.708 went on the Duo (08:44, read
+  back). Its crash reports: three 0xdead10cc kills (12-14 on 0.4.700, 12-15 on 0.4.701, 12-18 on 0.4.706), each with a
+  library sync inside `HostCatalogStore.transaction`, whose `flock` is in the App Group container; nothing held
+  background time, and the silent push handler returns before the sync runs.
+- **Built:** `HostCatalogSuspensionGuard` (store asks before the lock, gives back after the unlock; no time in the
+  background → no lock, `.suspending`), UIKit's named background task in `GlassShell`, every shell store through
+  `catalogStore(at:writerID:)`. The first version captured a nil `UIApplication` (made in the SwiftUI app's `init`) and
+  refused every read; the iPhone simulator showed it, fixed before any build left the Mac.
+- **Validation:** 2 new tests, 5 breaks each caught (before and after the async change); full suite 4,140 pass; iPhone
+  simulator: library loads, 7 named tasks created and 7 ended; visionOS simulator builds. The background path itself is
+  shown only by the Duo staying free of these reports.
+- **Installed:** 0.4.709 on his Mac (09:11:45), the headset (09:11:47) and the Duo (09:11:52), read back; no new crash
+  reports. **Next:** watch for 0xdead10cc on the devices; from 12-18, his look on the headset. Not done, for
+  his say: the push handler waiting for its sync. Uncommitted (0.4.706–0.4.709); a commit needs his word.
+
+## 2026-12-18 (night): the dock's Connections alone (0.4.707) and the rest of Focus Mode's list (0.4.708, D121)
+
+- **Dock (`tasks/2026-12/2026-12-16_vision-dock-column.md`, "Connections alone, and staying open"):** his "This is
+  messy" picture, his choice "Orb, no panel". Built and in the snapshot `<work>/snap-707`: Connections whole and scaled
+  with the bar, no glass while the bar is empty, no second label; Connections stays open when a reopened terminal has
+  something to say. The carry test's one-in-five failure was its own (sorting by minY first); it now reads along the
+  line: 20 of 20. All 19 dock UI tests pass from the snapshot; 0.4.707 on his Mac and the headset at 22:27, read back.
+- **Focus Mode (`tasks/2026-12/2026-12-18_focus-room-effects.md`, D121):** his "Let's add the rest of the list from that
+  feature. Separate them in the sector... room effects vs environments"; the jagged rings stay. Built: Paint, Stained
+  Glass, Wireframe (drawn on the room), Lava, Quicksilver, Anemone, Bubbles (in it, clear of the windows by
+  `FocusWindowsAhead`), Tunnel, Dunes; groups In Your Room / Environments / Yours in Settings and the moon's menu.
+  30 unit tests pass, 28 breaks each caught; Focus UI tests pass (the moon's menu lacked headings: fixed); full suite
+  4,138 pass after both Focus suites went `nonisolated` (on the main actor they made two network timeout tests run
+  over). 0.4.708 on his Mac (22:53) and the headset (22:54), read back; the Duo out of reach for the hour its install
+  tried (`<work>/install-708-devices.zsh`, 178 tries to 23:54); on the Duo at his "try now" (12-19 08:44, read back). Docs: release notes 0.4.707–0.4.708, help, PRIVACY, Info.plist's
+  Surroundings reason, D120 settled, D121.
+- **Next:** his look on the headset (Paint's strength, Wireframe's green, objects beside him rather than ahead); the
+  Duo (done 12-19). Uncommitted; a commit needs his word.
+
+## 2026-12-17 (evening): Focus Mode environments that move, Aurora and Contours (0.4.706, D120)
+
+- **Task:** `tasks/2026-12/2026-12-17_focus-live-environments.md`. His "let's experiment with this type of system for
+  GTP focus modes", then "One of each" and "Time only". Authorized: the experiment through builds and installs. Not a
+  commit.
+- **Built:** Aurora (Night Sky with two curtains on their own spheres, turned and brightened every frame) and Contours
+  (the room shown through, ARKit's sensed mesh drawn with rings from the head moving outward; world-sensing reason in
+  Info.plist). Reduce Motion holds both. Help, release notes 0.4.706, D120.
+- **Found in the simulator and fixed:** the rings moved inward (RealityKit's texture offset moves the texture); opening
+  straight into Contours opened partway (the scene chose its immersion before it saw the environment; now
+  `FocusEnvironmentStage.open`). The simulator draws no `.systemDark` under a mixed space; the dimmed room is for
+  the headset.
+- **State:** 30 tests, 19 breaks each caught; full suite 4,121 pass. 0.4.706 built for all three; on his Mac and the
+  Duo (21:02, read back); the headset on 12-18 at 17:16 (out of reach the night before), read back, no crash report. Documents brought up to date at his ask:
+  PRIVACY (Surroundings), README, the site's home and terminal pages, product and system notes, toc. He said no
+  pictures yet.
+- **Next:** his judgement on the headset (D120's "Not decided"). Commit only at his word.
+- **Found, not investigated:** the headset's jetsam report: 0.4.705 at 2.4 GB while suspended (`<work>/headset-crashes/`).
+- **Before this, same day:** 0.4.702–0.4.705 and Mermaid 13 committed `da7f342e` and pushed at his word.
+
+## 2026-12-16 (evening): Vision Pro's orb dock rebuilt as a bar of every window (0.4.705, D119)
 
 - **Task:** `tasks/2026-12/2026-12-16_vision-dock-column.md`. Began with his report of a vertical dock whose top stood
   out of sight; the cause was found (visionOS grows a window up from its bar; the dock's own late fit kept as a hand's).

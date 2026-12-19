@@ -48,7 +48,7 @@ much the room is frosted behind it; the pictures here use 78% and 50%.
   </tr>
   <tr>
     <td><sub><strong>Focus Mode in a room of your own.</strong> Its animation plays, a clock on the wall keeps your time, its sounds play around you, and now and then something passes the window.</sub></td>
-    <td><sub><strong>Walk about in it.</strong> Pinch the floor to go there. Built in, too: a night sky, dusk, a grid and a studio. These two rooms are the author's own files.</sub></td>
+    <td><sub><strong>Walk about in it.</strong> Pinch the floor to go there. Built in, too: a night sky, northern lights, dusk, a grid and a studio, or rings of light drawn on your own room. These two rooms are the author's own files.</sub></td>
   </tr>
 </table>
 
@@ -247,7 +247,8 @@ whole argument is on [the Why page](https://glasspowertools.com/why.html).
   terminals on a Mac open from your other devices over SSH to that Mac. On Vision Pro, orbs gather in
   a dock, and Focus Mode surrounds you with an environment, built in or your own 3D room or 360°
   photo, to walk about in: a room of your own can move, keep the time on its clocks, play its sounds
-  around you and, now and then, show something passing by.
+  around you and, now and then, show something passing by. Two built-ins move by themselves: northern
+  lights over the night sky, and rings of light drawn on your own room.
 - **Databases:** MySQL, PostgreSQL and SQLite — browse, filter and edit rows, follow foreign keys,
   see a live diagram of every table and key (in three dimensions on Vision Pro), write and explain
   queries (or ask the on-device assistant for one), reach a database directly with TLS, through its

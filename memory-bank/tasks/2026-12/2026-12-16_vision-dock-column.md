@@ -62,7 +62,7 @@ Show Every Window; 11-05 (0.4.600): row or column; the late-fit-as-hand check da
   window bar stays where it is; only a change of size, which changes its height, moves the window bar (down by half
   the growth). Not the column's "grows up from its bar", which was seen with `requestGeometryUpdate`.
 
-- **The first UI test run (`<work>/uitest-vision-dock.zsh bar1`, 20 tests, 13 passed) found three defects in the bar:**
+- **The first UI test run (`<work>/uitest-vision-dock.zsh bar1`, 19 tests, 13 passed) found three defects in the bar:**
   - *An orb lost its place when its window came back.* The bar lists the windows put away first, then the open ones
     (`GlassOrbDockEveryWindow.windows`), so a window brought back moved to the end of the row, and went back into the
     bar there ("bravo, alpha" from "alpha, bravo"). Fix: `GlassOrbDockOrder.note` gives each orb a place as it
@@ -100,8 +100,8 @@ Show Every Window; 11-05 (0.4.600): row or column; the late-fit-as-hand check da
 - A window wanting the person: the dock demo with `--demo-bell 1@25`, its first window's orb shot at 22 s and 30 s
   (`<work>/dock-column/belldock-*.png`): the ringing tab's dot lit, and the orb stands forward (larger, higher).
 - UI tests (`GlassSessionOrbUITests`, `GlassOrbRelaunchUITests`, visionOS 27.2 simulator made per run,
-  `<work>/uitest-vision-dock.zsh`, the app's log streamed beside): `bar1` 13 of 20; after the order, arrow and test
-  fixes, `bar2` 4 of the 6 rerun; after the request gate, `bar3` 19 of 20, the carry test failing on a race of its
+  `<work>/uitest-vision-dock.zsh`, the app's log streamed beside): `bar1` 13 of 19; after the order, arrow and test
+  fixes, `bar2` 4 of the 6 rerun; after the request gate, `bar3` 18 of 19, the carry test failing on a race of its
   demo (it carried 6 s after two orbs showed, which the bar of every window now does as windows open, before the test
   read the order: "moved" at 23:31:40.27, read at 41.2). The demo now carries 6 s after two windows are put away and
   the test waits for that too: `carry3` passed 3 of 3 (`-test-iterations 3`). Natural bites: the two relaunch tests
@@ -120,12 +120,49 @@ Show Every Window; 11-05 (0.4.600): row or column; the late-fit-as-hand check da
   until the next build.
 
 - The headset: the detached `<work>/headset-crash-and-install.zsh 705 12` installed 0.4.705 at 00:58 on 2026-12-17
-  (devicectl: "App installed"); the headset was out of reach again by morning, so the version is not read back. Its
+  (devicectl: "App installed"); the headset was out of reach when checked on the evening of 2026-12-17, so the
+  version is not read back. Its
   crash list, copied at the same time, has no Glass Power Tools crash since October. A JetsamEvent at 23:55 on
   2026-12-16, before the install, names Glass Power Tools the largest process: 2.4 GB resident while suspended
   (lifetime peak 2.85 GB, 1,333 memory regions); the system killed only `assetsd` then. Not investigated.
 
+## Connections alone, and staying open (2026-12-18, 0.4.707)
+- **Asked:** his picture of the bar holding only Connections, "This is messy": a dark glass square round a small
+  Connections button whose name was cut to "Connecti…", and a second label, "Open Connections", under it. Asked how it
+  should look, he chose "Orb, no panel (Recommended)".
+- **Built:** `GlassOrbDock.swift`: Connections drawn at full size and scaled as a whole with the bar, its name with it
+  (given the bar's scale, its circle shrank and its name didn't); `GlassOrbDockLook(bare:)` paints the bar's glass in a
+  background and fades it out while no window is in the bar. `GlassConnectionsOrb.swift`: the `.help("Open
+  Connections")` that drew the second label is gone. `--demo-connections-looked-at` (`App/GlassDemoMode.swift`) for the
+  picture of its name shown.
+- **Found by the UI tests and fixed:** with the dock on, a terminal from the last run that couldn't reconnect said so
+  on Connections 0.3–0.8 s after Connections had gone into the dock, which took the message with it ("the terminal's
+  failure was not said"). `GlassOrbDockModel.lastRunCameBack(saying:)` records that the reopening has
+  something to say (`TerminalConnectFlow.reopenWorkgroupsFromLastRun`), and the idle watcher
+  (`GlassConnectionsIdleWatcher.comeBackAsLeft`) then leaves Connections open.
+- **The carry test's one failure in five was the test's.** `testAnOrbCarriedOntoAnotherTakesItsPlace` sorted orbs by
+  (minY, minX); an orb still settling from its wobble stood a hundredth of a point higher (59.2399 against 59.25) and
+  came first, so the order read before or after the carry could be wrong (its message: names `[bravo, alpha]` with
+  bravo's frame at x 287 and alpha's at 137). The app's log showed every carry landing and the bar drawing the new order
+  (`carried … to .on(0) … now …`, `bar draws …`, logging added for this), and the screen recording showed the orbs
+  swap. Two app-side theories (a layout-changed accessibility notification; VoiceOver's order set after the slide) were
+  tried and taken out: the first still failed, and the frames showed the second's premise wrong. The test now reads
+  the order along the bar's line (by midX).
+- **Validation:** `bare1` (all 19 dock UI tests, before the fixes): 17 passed, the Connections and carry tests failed.
+  `twofix1` (both, three iterations each): 3 of 3 each, the app logging "stays open: it says what failed". The carry
+  test by (minY, minX): `carry10` failed on its 5th run, `carry12` on its 5th, `carry20ax` (the notification) on its
+  2nd, `carry20sort` on its 5th. Reading along the line, `carry20line`: 20 of 20.
+- All 19 dock UI tests from the snapshot (`dock707all`, 22:07–22:22): 19 passed.
+- Release builds 0.4.707 for visionOS, iOS and macOS from that snapshot succeeded (`<work>/build-707.sh`, changed not to
+  re-take it: the tree has 0.4.708's Focus effects since). The Mac's install read back 0.4.707 at 22:27 with the app
+  running; no crash report; 54 build copies taken out of Launch Services (the 108 "failures" are extensions inside
+  them, gone with their app). The headset installed and read back 0.4.707 at 22:27. The Duo was not reachable for 20
+  minutes; that install was stopped for 0.4.708, which carries the same.
+- The full package suite then found `GlassWindowShapeTests` holding the dock's old frame line (`{ content }`); the
+  frame is now a background (`{ Color.clear }`), and the test's record says so (fixed in 0.4.708's tree).
+- **Not yet:** his look.
+
 ## Status
 Committed and pushed 2026-12-17 at his "yes, commit plan limits, etc.!", with 0.4.702–0.4.704 and Mermaid 13.0.0. Not
-released. He was told "moves forward" was built as standing forward in depth, not reordering, and about the Mac
+released. 0.4.707's changes (above) are uncommitted. He was told "moves forward" was built as standing forward in depth, not reordering, and about the Mac
 dock's order loss with Show Every Window on (not changed).

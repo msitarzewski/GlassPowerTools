@@ -138,14 +138,18 @@ final class GlassSessionOrbUITests: XCTestCase {
         // Both put away: the carry comes 6 s after (D119: the bar shows open windows too, so two orbs came first).
         XCTAssertTrue(element("session-orb-shrink").waitForNonExistence(timeout: 20), "a window stayed open")
         sleep(1)
+        // Along the bar's line, left to right: by height first, an orb still settling from its wobble a hundredth
+        // of a point higher came first, and one carry in five read the wrong order before or after it
+        // (2026-12-18: "[bravo, alpha]" with bravo's frame at x 287 and alpha's at 137).
         func names() -> [String] {
-            orbs.allElementsBoundByIndex.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }.map(\.label)
+            orbs.allElementsBoundByIndex.map { ($0.frame.midX, $0.label) }.sorted { $0.0 < $1.0 }.map(\.1)
         }
         let before = names()
         XCTAssertEqual(Set(before).count, 2, "each orb named for its window: \(before)")
         let moved = expectation(for: NSPredicate { _, _ in names() == before.reversed() }, evaluatedWith: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 20), .completed,
-                       "the orb carried onto the first did not take its place: \(names()) from \(before)")
+                       "the orb carried onto the first did not take its place: \(names()) from \(before); frames "
+                       + orbs.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" }.joined(separator: ", "))
     }
 
     /// D88: a database goes into the dock as its machine's orb, and comes back with its session:

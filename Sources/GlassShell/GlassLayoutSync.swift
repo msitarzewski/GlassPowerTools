@@ -75,7 +75,10 @@ public final class GlassLayoutSync {
             return
         }
         let task = Task { @MainActor in
-            var fetch = fetching
+            // A caller that came before this first pass began asked for it: its read goes into it. Clearing the request
+            // as the pass began dropped it, and a push's read was let go with nothing read (a second model's review,
+            // 2026-12-19: a publish's pass queued, then a push).
+            var fetch = fetching || (againFetching ?? false)
             repeat {
                 againFetching = nil
                 await once(fetching: fetch)

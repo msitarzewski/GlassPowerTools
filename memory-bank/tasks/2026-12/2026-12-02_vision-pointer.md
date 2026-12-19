@@ -43,8 +43,17 @@ looked at). The runner can't move a pointer on visionOS, so whether the pointer 
 ## Open
 
 - ~~His word on 0.4.684~~ given on 0.4.687 (above). The trace can come out once the audit below is done.
-- Glass 0: no glass, so nothing for the pointer to cross. Plan: paint the surface at 0.2%, which the probes show the
-  system takes.
+- ~~Glass 0: no glass, so nothing for the pointer to cross.~~ **Done 2026-12-19 (0.4.710)**, his words that day: "the
+  cursor is still trapped in the bottom ornaments. So incredibly frustrating. Like quit the app frustrating", "this
+  is vision pro". His photo: a Screen Sharing window, the room crisp between the remote screen and its toolbar
+  ornament, so no glass. `GlassSpatialWindowGlass` now paints its window's shape at 0.2% white
+  (`pointerPaint = 0.002`) under the glass whenever it takes the pointer, at every strength; the dock still passes
+  `pointerSurface: false`. **Test** `GlassPointerSurfaceUITests.testAtGlassZeroTheBandsAroundADesktopTakeInput`
+  (`--demo-open desktop --demo-glass 0.9,0`, every window at Glass 0; taps the bottom then top band beside the
+  desktop): without the paint, visionOS 27.2 simulator, surface 0 then 0, fails; with it, same simulator, 1 then 2,
+  passes (`<work>/pointer-glass0/`, before.log, after27-run.txt). **Not shown:** the pointer itself crossing on
+  the headset (the simulator taps; the system's pointer routing is the headset's to confirm), and that his
+  window was at Glass 0 (the headset was unreachable all afternoon: its trace and preferences not read).
 - The bottom band's miss in the UI test; the probes then come out of the test harness, and the test must pass and be
   shown to fail with the glass taking no input.
   - **What was under the bottom mark (2026-12-06, the run's screen recording):** the system's resize handle. The

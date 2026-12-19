@@ -362,12 +362,60 @@ public class LocalProcess {
         io = nil
     }
 
-    func processTerminated ()
+    /// `pid`'s exit event (Glass Power Tools, PATCHES.md S9). Reported only for the process this one runs now: a
+    /// terminal's end of file can come before its process's exit event, a restart can start another process in
+    /// between, and this read the new process's status for the old one's exit (a second model's review, 2026-12-19).
+    func processTerminated (pid: pid_t)
     {
-        var n: Int32 = 0
-        waitpid (shellPid, &n, WNOHANG)
-        delegate?.processTerminated(self, exitCode: n)
+        switch Self.collect(pid) {
+        case .collected(let status):
+            processEnded(pid: pid, status: status)
+        case .notYet:
+            // Exited, not collectable yet: waited for off this queue, which is the main one by default.
+            let queue = dispatchQueue
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let status = Self.exitStatus(of: pid)
+                queue.async { self?.processEnded(pid: pid, status: status) }
+            }
+        }
+    }
+
+    private func processEnded(pid: pid_t, status: Int32?) {
+        guard pid == shellPid else { return }
+        delegate?.processTerminated(self, exitCode: status)
         childStopped()
+    }
+
+    enum Collection: Equatable {
+        /// Collected: its wait status, or nil when there was nothing to collect (already collected elsewhere).
+        case collected(Int32?)
+        /// Exited (its exit event came) but not collectable yet.
+        case notYet
+    }
+
+    /// `pid`'s wait status if it can be collected now (S9). The exit event can come a moment before the child can be
+    /// collected: `waitpid(WNOHANG)` then finds nothing, and its status was read as 0 — a shell that exited 7, or was
+    /// killed by a signal, reported as a clean exit — with the child left unreaped.
+    static func collect(_ pid: pid_t,
+                        wait: (pid_t, UnsafeMutablePointer<Int32>, Int32) -> pid_t = { waitpid($0, $1, $2) }) -> Collection {
+        guard pid > 0 else { return .collected(nil) }
+        var status: Int32 = 0
+        var result: pid_t
+        repeat { result = wait(pid, &status, WNOHANG) } while result == -1 && errno == EINTR
+        if result == 0 { return .notYet }
+        return .collected(result == pid ? status : nil)
+    }
+
+    /// `pid`'s wait status, waiting for it to be collectable; for a child whose exit event has come, which is then
+    /// a moment away. Nil when there is nothing to collect. Blocks: never on the main queue.
+    static func exitStatus(of pid: pid_t,
+                           wait: (pid_t, UnsafeMutablePointer<Int32>, Int32) -> pid_t = { waitpid($0, $1, $2) }) -> Int32? {
+        guard pid > 0 else { return nil }
+        if case .collected(let status) = collect(pid, wait: wait) { return status }
+        var status: Int32 = 0
+        var result: pid_t
+        repeat { result = wait(pid, &status, 0) } while result == -1 && errno == EINTR
+        return result == pid ? status : nil
     }
 
     /// Indicates if the child process is currently running
@@ -514,10 +562,10 @@ public class LocalProcess {
             // Publish process state before arming the exit source below. The
             // source's event handler (installed just below) can be invoked
             // synchronously by activate() when the child has already exited,
-            // and processTerminated() reads self.shellPid (a 0 here makes
-            // waitpid(0, ...) target the caller's process group, which never
-            // matches the setsid child). Setting the process state first
-            // keeps that early callback correct.
+            // and processTerminated(pid:) reports only for self.shellPid
+            // (S9: the handler is given this child's PID, and a 0 there is
+            // nothing to collect). Setting the process state first keeps
+            // that early callback correct.
             running = true
             self.childfd = childfd
             self.shellPid = shellPid
@@ -532,7 +580,13 @@ public class LocalProcess {
                 // callers waiting on exit hang. Also resume() on the pre-10.12
                 // path, which previously did nothing (the source is created
                 // suspended, so without resume it never starts).
-                cm.setEventHandler(handler: { [weak self] in self?.processTerminated () })
+                // This process's own: the exit event comes once, so the source is done with it, whatever this
+                // runs by the time it comes (S9). Cancelling releases the handler, and with it this capture.
+                let monitored = shellPid
+                cm.setEventHandler(handler: { [weak self] in
+                    cm.cancel()
+                    self?.processTerminated(pid: monitored)
+                })
                 if #available(macOS 10.12, *) {
                     cm.activate()
                 } else {

@@ -121,7 +121,12 @@ Each is built; where only a simulator or a test has seen it, the owner's devices
 - **Vision Pro: Focus Mode environments** (D89, 2026-10-26): Dimmed Room, Night Sky, Dusk, Grid and Studio, and the
   person's own 3D rooms and 360° photos from iCloud Drive ▸ Glass Power Tools ▸ Environments; Open Immersed; Try Out
   fits a room (its units, size, floor, where to start) and keeps the fit for every Vision Pro; inside, look down and
-  pinch to move, as in Mirador.
+  pinch to move, as in Mirador. Two that move by time, an experiment (D120, 2026-12-17): **Aurora**, Night Sky with
+  northern lights that drift and breathe; **Contours**, the person's own room shown through with rings of light from
+  their head moving outward across it, which asks once for Surroundings. Reduce Motion holds both. The rest of that
+  list (D121, 2026-12-18), grouped as Settings and the moon's menu list them: **In Your Room** (Dimmed Room; drawn on
+  it: Contours, Paint, Stained Glass, Wireframe; standing in it, never between the person and their windows: Lava,
+  Quicksilver, Anemone, Bubbles), **Environments** (Night Sky, Dusk, Grid, Studio, Aurora, Tunnel, Dunes), **Yours**.
 - **Vision Pro terminal text, as Apple's text works** (2026-10-15/16): double pinch selects a word, pinch and hold
   selects the word held, drag either end to change it, and a trackpad click-drag selects as on a Mac; a pinch-drag
   scrolls even when tmux has the mouse. A held link or path offers its actions.

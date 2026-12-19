@@ -146,6 +146,64 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.710 (19 December 2026)
+- **Vision Pro: a window with its Glass off gives a trackpad's or mouse's pointer a way back from its bottom bar.**
+  With **Glass** at 0 a window drew no glass at all, so between its content and its bars there was nothing for the
+  pointer to move onto, and once it went down into the bar it stayed there (seen in a Screen Sharing window set
+  fully clear). Every window now has a surface under its content that the pointer moves over at any Glass, too faint
+  to see.
+- **iPhone, iPad and Vision Pro: a change from another device is synced while the app is in the background.** When
+  iCloud wakes the app to say your library or your open windows changed, the app now finishes fetching and saving
+  the change before it goes back to sleep (it has up to 30 seconds), instead of finishing it the next time you open
+  the app.
+- **Mac: a local terminal's shell is said to have ended as it did.** Now and then a shell's exit was read before the
+  system had finished with it, and taken as a normal exit: a shell that was killed could close its terminal as
+  though you had typed `exit`. A terminal that ends with no status known now says **Exited**, not **Starting**, and a
+  tmux one offers **Reattach**.
+
+### 0.4.709 (19 December 2026)
+- **iPhone, iPad and Vision Pro: the app is no longer ended in the background while it syncs your library.** When
+  your library changed on another device, the app could be woken to fetch the change and put away again while it was
+  still reading or saving the library on this one; the system then ended it, and the next time you opened the app it
+  started from scratch. The app now keeps itself awake for the moment it has the library open, and if the system
+  won't allow that, it leaves the library until you next open the app.
+
+### 0.4.708 (18 December 2026)
+- **Vision Pro: nine more Focus Mode environments that move, listed in groups.** **Settings** ▸ **Terminal** ▸
+  **Focus Mode** and the moon's menu now group them: **In Your Room** keeps your room around you, dimmed, and draws on
+  it or puts something in it; **Environments** put a world in its place; your own files are under **Yours**.
+- In your room: **Paint**, slow swirls of colour washed over your walls, floor and furniture. **Stained Glass**, the
+  coloured light of two arched windows falling on the wall ahead and the floor, swaying a little as the sun moves.
+  **Wireframe**, your room drawn in green lines, with characters falling down every wall. **Lava**, glowing blobs rising
+  and sinking either side of you. **Quicksilver**, a ball of liquid metal floating to your right, mirroring the room,
+  with droplets circling it. **Anemone**, a neon sea anemone on the floor ahead, swaying in a current. **Bubbles**, soap
+  bubbles rising round you. Paint, Stained Glass and Wireframe draw on your room, so, like Contours, they ask once to
+  access your surroundings. Nothing comes between you and your windows: what floats keeps to your sides, and the
+  anemone stays below them, smaller when you sit.
+- Environments: **Tunnel**, rings of light arching over you into the distance, pulses running along them toward you.
+  **Dunes**, a desert under a low sun, the dunes casting long shadows, ripples drifting across the sand at your feet
+  and a haze of dust going round the horizon.
+- All of them move by time alone and hold still with **Reduce Motion**.
+
+### 0.4.707 (18 December 2026)
+- **Vision Pro: Connections alone in the orb dock is its orb, with no panel around it.** With nothing put away, the
+  dock was a dark glass square around a small button whose name was cut short, with a second label, "Open
+  Connections", beneath it. Now the dock draws no glass until a window goes in, so Connections stands alone as its
+  own orb where you put the dock. Its name shows whole, once, when you look at it, at every **Dock Size**.
+- **Vision Pro: Connections stays open when a terminal from your last session can't come back.** As the app opens,
+  Connections goes into the orb dock once your last session's windows are back. A terminal that couldn't reconnect
+  said why on Connections a moment after it had gone, so the message went into the dock with it. Now Connections
+  stays open when there is something to say.
+
+### 0.4.706 (17 December 2026)
+- **Vision Pro: two Focus Mode environments that move, an experiment.** **Aurora** is Night Sky with northern
+  lights: two curtains of green and violet that drift slowly round the sky and brighten and fade. **Contours** draws
+  on your own room instead of replacing it: rings of light, centred where your head is, lie across your walls, floor
+  and furniture and move slowly outward, the room dimmed behind them. To draw on the room, Vision Pro senses its
+  shape, so Contours asks once to access your surroundings; what it senses stays on the Vision Pro. Both move by time
+  alone and hold still with **Reduce Motion**. Choose them in **Settings** ▸ **Terminal** ▸ **Focus Mode** or the
+  moon's menu.
+
 ### 0.4.705 (16 December 2026)
 - **Vision Pro: the orb dock is a bar of every window, to see at a glance which one needs you.** It had to be resized
   by hand as windows came, a vertical dock could grow its top out of sight, it was large, and it closed when the last
