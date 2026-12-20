@@ -101,6 +101,28 @@ struct TerminalKeyboardFocusTests {
         #expect(focus.holder == t1, "the first window's terminal still holds the keys there")
     }
 
+    /// The owner, 2026-12-20, on the headset: the green Keys button "doesn't actually light up until I type in a window";
+    /// a pinch taking the keys: "On pinch is a great sub".
+    @Test("a pinch on a terminal the keys don't go to only takes them; one where they go is an ordinary pinch")
+    func pinchTakesTheKeys() {
+        var pinch = TerminalPinchForKeys()
+        // Whether each pinch, in turn, only asks for the keys.
+        let asked = [false, true, true, false].map { pinch.pinch(holdsTheKeys: $0) }
+        #expect(asked[0], "the pinch asks for the keys and is nothing else")
+        #expect(!asked[1], "once the keys are there, a pinch clicks, opens a link or the menu")
+        #expect(!asked[2])
+        #expect(asked[3], "the keys went elsewhere since: the next pinch asks again")
+    }
+
+    @Test("a pinch whose asking brought no keys lets the next pinch through, then asks again")
+    func pinchNeverKeepsEveryPinch() {
+        var pinch = TerminalPinchForKeys()
+        let asked = [false, false, false].map { pinch.pinch(holdsTheKeys: $0) }
+        #expect(asked[0])
+        #expect(!asked[1], "a window that can't be given the keys still takes pinches")
+        #expect(asked[2], "and asks once more after that")
+    }
+
     /// Every Keys button reads this. Choosing Escape from Keys makes the bar's own window key; when that redrew every
     /// button as the menu closed, visionOS took the button out of the bar (the visionOS 27.2 simulator, 2026-12-19,
     /// `GlassTerminalOrnamentUITests.testKeysAreInTheBar`). So a button redraws only when the holder changes.

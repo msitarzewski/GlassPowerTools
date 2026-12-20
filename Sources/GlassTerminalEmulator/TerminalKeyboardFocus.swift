@@ -61,6 +61,29 @@ public struct TerminalKeyboardFocus: Equatable, Sendable {
     }
 }
 
+/// **Whether a pinch on a terminal only takes the keys** (the owner, 2026-12-20, on the headset, of the green Keys
+/// button: "it doesn't actually light up until I type in a window - which is what started the whole feature"; of a
+/// pinch taking the keys: "On pinch is a great sub"). A pinch on a terminal the keys don't go to asks for them, clears a
+/// selection as any pinch does, and is nothing more: not a click, a link or the Paste menu, as a pinch that brings the
+/// keyboard up never was. Once: when
+/// the keys haven't come by the next pinch, that one is an ordinary pinch, so a window that can't be given the keys
+/// never keeps every pinch for itself. Pure, so it is tested off the headset.
+public struct TerminalPinchForKeys: Equatable, Sendable {
+    private var askedLastTime = false
+
+    public init() {}
+
+    /// A pinch on a terminal: whether it only asks for the keys.
+    public mutating func pinch(holdsTheKeys: Bool) -> Bool {
+        if holdsTheKeys || askedLastTime {
+            askedLastTime = false
+            return false
+        }
+        askedLastTime = true
+        return true
+    }
+}
+
 /// The app's one record of where the keys go, for each terminal window's Keys button (Vision Pro).
 @MainActor @Observable
 public final class TerminalKeyboardHolder {

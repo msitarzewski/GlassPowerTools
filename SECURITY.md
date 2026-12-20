@@ -84,6 +84,18 @@ this repository's `PATCHES.md` files record what is changed locally.
   the agent's own `mcp add`; nothing is added to an agent until you choose **Add** there or on a tab's
   notice, and **Remove** takes it out. glass tells the agent that a worker tab's permission prompts and
   questions are yours to answer, never its own; that is an instruction to the agent, not a lock.
+- **Allow Coordination from another device.** Vision Pro, iPad and iPhone can turn **Allow Coordination**
+  on or off for a terminal kept in tmux on a Mac, by running `glass device` over the terminal's own SSH
+  connection. The request is signed (HMAC-SHA256) with a 32-byte key that only a Mac's app makes, kept in
+  iCloud Keychain so your devices share it; it names the Mac and the run of the app it is for, counts once,
+  and expires after five minutes. Which process asks counts for nothing, so an agent on the Mac, which can't
+  read the key, can't allow a tab through `glass`, and a request it sees in the process list is spent once
+  taken and refused by any other run of the app. The Mac checks again after opening the tab, leaves it as it
+  was if more than 25 seconds have passed, and signs its answer with the same key; the device believes
+  "done" only with that signature. The marker the Mac sets on an allowed tab's tmux session, for other
+  devices' lists, is a display, never a permission, and the Mac's own switch is the final word. This is no
+  wall against a program of yours that sets out to get around it: such a program can already rewrite the
+  app's saved windows, where a tab's role is kept.
 
 ## The Mac app is not sandboxed
 

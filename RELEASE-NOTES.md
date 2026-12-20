@@ -7,7 +7,7 @@ first App Store release will be 1.0, and the Mac will be 1.0 then too. Builds ar
 then. These notes say what the app holds and what changed in each build, and are kept current as the
 work lands. What is verified, and how, is in [memory-bank/progress.md](memory-bank/progress.md).
 
-## What it holds (0.4.700)
+## What it holds (0.4.716)
 
 ### One library of machines
 - Every machine you work on, once, with its services — Terminal, Database, Desktop — and Connect
@@ -23,7 +23,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   open on two of your devices is the same window on each, its tabs added, closed and moved on one following on the
   others. Show All Windows lays out every window and tab as cards, grouped by machine, with live pictures.
 - The library, favorites, workgroups and projects sync through iCloud; credentials and trusted host
-  keys through iCloud Keychain. Keys made in the Secure Enclave stay on their device.
+  keys through iCloud Keychain. Keys made in the Secure Enclave stay on their device. On iPhone, iPad and Vision
+  Pro a change from another device is fetched and saved while the app is in the background.
 - Your Tailscale tailnet's machines, listed in the library under Network ▸ Tailscale and set up there with a
   read-only OAuth client or an API key, to connect to or save.
 
@@ -39,7 +40,10 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 - Looks for a terminal window: a picture behind the text, Digital Rain that quickens while the
   terminal prints, a Synthwave horizon or a phosphor screen; green or amber phosphor text, a glow, and
   Vaporwave's colours, on the Mac, iPad and Vision Pro. Readability keeps the text legible over any
-  of them.
+  of them. The Coding Agent look shows the agent each terminal runs in its own colour, and on the Mac a ring
+  around Claude Code's, Codex's or Antigravity's mark fills with how much of its plan is left this week (and in
+  the 5-hour window where the plan has one; Antigravity's, the allowance of the model it uses), asked of each
+  agent's own command, never with your sign-in. **Plan Limits** turns it off.
 - On the Mac, right-click SQL a terminal printed and open it in the query editor on that machine's
   database, not yet run, with the table it names opened beside it.
 - A terminal's folder button opens the shell's folder in the Finder (or Files, on another machine) or
@@ -68,9 +72,15 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   when it needs you, finished or hit an error.
 - **Agent tabs, a beta on the Mac, optional and off until you turn it on:** an agent in a tab you allow opens tabs
   beside it with the `glass` command, starts other agents in them and types into them, in the real terminal, where
-  you watch. Typing in such a tab takes it over until you hand it back; the tabs an agent opened are listed under it
-  on every device. Nothing is added to an agent's tools unless you choose **Add** for it in Settings, which gives
-  that agent glass's tools of its own.
+  you watch. Typing in such a tab takes it over until you hand it back; the tabs an agent opened stay right under
+  it, in its window on the Mac and on every device. Nothing is added to an agent's tools unless you choose **Add**
+  for it in Settings, which gives that agent glass's tools of its own. An agent waits on its tabs as long as you
+  ask, sees a Claude Code tab's permission mode, and is told to have results written to files.
+- **Allow Coordination from Vision Pro, iPad or iPhone:** a terminal kept in tmux on a Mac where the app is open has
+  the Mac's switch in its tab's menu and in Get Info, so you can start an agent on the Mac from the headset or your
+  phone and watch the tabs it opens arrive beside yours. The Mac opens a tab for that terminal if it has none. Each
+  request is signed with a key the Mac's app keeps in iCloud Keychain, and the Mac signs its answer, so nothing
+  running on the Mac can allow a tab by itself and the switch shows what the Mac really did.
 - On the Mac, scripts written for Terminal's AppleScript run here with the application's name changed, and a program
   in a tab can ask macOS to control other apps.
 - On iPhone and iPad, with a hardware keyboard the session fills the screen and its bars fade as you type; the
@@ -78,6 +88,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   the name at the top lists the window's tabs as the sidebar does.
 - Selecting text as in Apple's own apps on iPhone, iPad and Vision Pro: touch and hold (or pinch and hold) a word,
   double and triple taps, the selection's ends dragged, and Copy offered, even in a program that takes the mouse.
+- On Vision Pro, a pinch gives a terminal the keyboard, and the terminal window your typing goes to has its **Keys**
+  button filled in and green, every other window's plain, so you see where typing will go before you type.
 - On the Mac, local terminals in tmux run in a small background app inside Glass Power Tools, so they keep the
   app's permissions for Documents, Desktop and Downloads through updates. A program that asks the terminal its
   colours gets the theme's, in tmux too, and its own colours never cover the glass.
@@ -89,7 +101,10 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 - Color schemes from macOS Terminal profiles, any number, kept in iCloud Drive for every device and
   chosen with a preview of each, for every terminal or one window.
 - On Vision Pro, Focus Mode surrounds you with a built-in environment or your own 3D room or 360°
-  photo, which you can walk about in, with a room's own motion, clocks and sounds.
+  photo, which you can walk about in, with a room's own motion, clocks and sounds. Eleven built-ins move by
+  themselves: in your own room, dimmed, **Contours**, **Paint**, **Stained Glass**, **Wireframe**, **Lava**,
+  **Quicksilver**, **Anemone** and **Bubbles**; as worlds of their own, **Aurora**, **Tunnel** and **Dunes**. They
+  hold still with Reduce Motion.
 - A terminal that rings its bell while you're not looking stays marked in orange until you go to it.
 
 ### Databases
@@ -129,10 +144,13 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   `ssh://` links. On the Mac: the Finder's Services, toolbar button and Quick Actions, Share ▸ Send to
   a Machine, Open With and the Dock menu.
 - Light, Dark or System for the whole app on the Mac, iPhone and iPad; window opacity and glass
-  everywhere; and session windows that shrink into an orb: on the Mac into a dock of Liquid Glass, and on
-  Vision Pro where they stand or into one dock. The dock is a row or a column, as long as you make it; its
-  orbs are drops of liquid that wobble as windows land and leave, with drops falling into a busy one. It can
-  show every open terminal window too, not only those put away.
+  everywhere (on Vision Pro never below 2% where a window takes the pointer, so a trackpad's pointer can move in
+  at Glass 0); and session windows that shrink into an orb, whose orbs are drops of liquid that wobble as windows
+  land and leave, with drops falling into a busy one. On the Mac they go into a dock of Liquid Glass, a row or a
+  column as long as you make it, which can show every open terminal window too. On Vision Pro they stand where
+  they were or go into one dock: a bar with an orb for every window, open ones fainter, that grows and shrinks by
+  itself and stays where you put it; a window that needs you, such as an agent waiting on an answer, is the only
+  one that comes forward.
 - On an iPhone Duo, one library across both pages, opened flat or like a book; stood half open like a laptop, each
   tool keeps its work above the fold, with the keyboard, keys and a trackpad below and its bars hiding.
 
@@ -145,6 +163,14 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   "Known and open" in [progress.md](memory-bank/progress.md).
 
 ## Recent builds
+
+### 0.4.717 (20 December 2026)
+- **Vision Pro: a pinch gives a terminal the keyboard, and its Keys button turns green as you pinch.** The green Keys
+  button came on only once you typed: a terminal you had typed in before still held its own window's keyboard, so
+  pinching it asked visionOS for nothing. Now a pinch on a terminal your typing doesn't go to asks for the keyboard,
+  and the button turns green before you type. That pinch only takes
+  the keyboard (and clears a selection): it doesn't click in the program, open a link or bring up Paste; the next
+  pinch does. If the keyboard can't be moved, the pinch after it is an ordinary one, so pinches are never all taken.
 
 ### 0.4.716 (19 December 2026)
 - **Agent tabs: an agent's tabs stay right under it.** A Mac window could come back from a relaunch with each agent's

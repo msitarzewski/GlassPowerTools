@@ -2896,8 +2896,13 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         return resigned
     }
 
-    /// A key reached this terminal: the keys go here (`TerminalKeyboardHolder`), whatever was missed on the way.
+    /// A key reached this terminal: the keys go here (`TerminalKeyboardHolder`), whatever was missed on the way. When
+    /// that wasn't known, the headset's file says so, with whether its window was key: what visionOS did between the
+    /// pinch and the key (2026-12-20).
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if let model = hostModel(), !TerminalKeyboardHolder.shared.holds(model) {
+            note("key arrived where the keys weren't known to go key=\(window?.isKeyWindow ?? false)")
+        }
         tellKeyboardHolder { $0.keyArrived(at: $1, in: $2) }
         super.pressesBegan(presses, with: event)
     }
@@ -2951,6 +2956,9 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
     @objc private func windowBecameKey() {
         #if os(visionOS)
         note("window became key holding=\(isFirstResponder)")
+        // Its window made key with this terminal holding its keys: the record says so, whatever was missed on the way
+        // (2026-12-20: the button lit only once a key arrived).
+        if isFirstResponder { tellKeyboardHolder { $0.terminal($1, took: $2) } }
         #endif
         guard isFirstResponder else { return }
         hostModel()?.onTerminalFocused?()
@@ -3250,6 +3258,11 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         }
         #if os(visionOS)
         if gestureRecognizer === pointerDrag { return true }
+        // SwiftTerm's own pinch only (UIKit asks here of the views around it too).
+        if let tap = gestureRecognizer as? UITapGestureRecognizer, tap.view === self, tap.numberOfTapsRequired == 1,
+           pinchTakesTheKeys() {
+            return false
+        }
         #else
         // With the keyboard down, SwiftTerm's tap brings it up and leaves the selection standing
         // (`iOSTerminalView.singleTap`): the tap clears it instead, as it does with the keyboard up.
@@ -3266,6 +3279,40 @@ private final class ReviewingTerminalView: TerminalView, @preconcurrency UIEditM
         #endif
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
+
+    #if os(visionOS)
+    /// Whether this pinch only takes the keys (`TerminalPinchForKeys`).
+    private var pinchForKeys = TerminalPinchForKeys()
+
+    /// **A pinch on a terminal the keys don't go to takes them, clears a selection, and is nothing more** (`TerminalPinchForKeys`; the
+    /// owner, 2026-12-20, on the headset: the green Keys button "doesn't actually light up until I type in a window").
+    /// Each Vision Pro window keeps its own first responder, and visionOS moves the application key window, which the
+    /// keys follow, only when a window asks to become key (UIKit's KeyWindow log, the visionOS 27.2 simulator: each
+    /// window became key once, as it opened, and no pinch moved it). SwiftTerm's tap asks a terminal to become first
+    /// responder only when it isn't one, so a pinch on a terminal used before asked for nothing. Now the pinch says
+    /// this terminal holds its window's keys, whatever was missed, and asks for the window to be made key.
+    private func pinchTakesTheKeys() -> Bool {
+        guard let model = hostModel() else { return false }
+        let holds = TerminalKeyboardHolder.shared.holds(model)
+        guard pinchForKeys.pinch(holdsTheKeys: holds) else {
+            if !holds { note("pinch asked for the keys last time and they didn't come: an ordinary pinch") }
+            return false
+        }
+        note("pinch takes the keys holding=\(isFirstResponder) key=\(window?.isKeyWindow ?? false) selection=\(selection.active)")
+        // A pinch clears a selection, as every pinch does.
+        if selection.active {
+            selection.selectNone()
+            selectionMenu.dismissMenu()
+        }
+        if isFirstResponder {
+            tellKeyboardHolder { $0.terminal($1, took: $2) }
+        } else {
+            _ = becomeFirstResponder()
+        }
+        window?.makeKey()
+        return true
+    }
+    #endif
 
     /// The cell a drag started on: where it is now, less how far it has gone.
     private func dragStartCell(_ pan: UIPanGestureRecognizer) -> Position? {

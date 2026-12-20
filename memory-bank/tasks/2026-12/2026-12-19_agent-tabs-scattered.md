@@ -50,6 +50,6 @@ there, on its way) kept its old place, under the new ones.
   reports, tmux and its 31 sessions intact). Read back after, read only: the saved window has each agent's tabs after
   it again (two of Glass Power Tools' tabs swapped from before, as the scattered order had them), and tmux holds the
   window's 16 sessions at 16 places, 0 to 15, in that order. The Duo installed 0.4.716 at 18:57, the headset at 19:34
-  (both read back 0.4.716; no new crash reports). Uncommitted.
+  (both read back 0.4.716; no new crash reports). Committed with 0.4.715 as `b1ac90f1` at his word (2026-12-20), not pushed.
 - Not changed: at a launch the machines' word still wins for tabs that aren't an agent's; places held twice by an older
   build elsewhere sort as before until that device runs 0.4.716.

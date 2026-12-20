@@ -136,13 +136,21 @@
   (0.4.714, D123): his "show me when the keyboard is focused so I don't have to thrash", "filling the keyboard tools
   icon green". UIKit's application key window ("LastOneWins") is the last to post didBecomeKey; watched from launch.
   0.4.713 lost Keys after a key chosen from it (a bar menu's window turns key; every button redrew); 0.4.714 observes
-  only the holder. Simulator UI tests pass and bite. Committed `65757dfe` (not pushed).
+  only the holder. Simulator UI tests pass and bite. Committed `65757dfe` (not pushed). His look on the headset (2026-12-20): "That green
+  keyboard is amazing."
 - 2026-12-19 — [Allow Coordination from Vision Pro, iPad and iPhone](2026-12-19_coordination-from-devices.md) (0.4.715,
   D124): his "I can't ... set it to allow agents ... on vision OS". The Mac's switch on the other devices; each request
   signed with a key the Mac keeps in iCloud Keychain, run as `glass device` over the tab's SSH connection; the Mac opens
   the session if no tab shows it. Reviewed by Codex and a Claude agent; 1,723 unit tests, 19 breaks caught. The Mac on
-  0.4.715; built again as 0.4.716. Uncommitted.
+  0.4.715; built again as 0.4.716, on all three. Committed `b1ac90f1` (not pushed).
 - 2026-12-19 — [Agent tabs scattered after a relaunch](2026-12-19_agent-tabs-scattered.md) (0.4.716): his "Why are these
   all jacked now?!" tmux held four of his window's places twice (a write gave 9 of 16 sessions places); the Mac took that
   order at its launch. A window now writes a place for every session kept for it, and a Mac window keeps each agent's
-  tabs after it. 1,730 unit tests; eleven breaks caught. Uncommitted.
+  tabs after it. 1,730 unit tests; eleven breaks caught. On all three. Committed `b1ac90f1` (not pushed).
+- 2026-12-20 — Documentation brought to 0.4.716 (his "update all of our documentation, help files, etc."): the release
+  notes' overview, README, the site's home and Terminal pages, help index and sync page, SECURITY, PRIVACY, the App
+  Store description (not uploaded) and systemPatterns. Site build passes; not published. Uncommitted.
+- 2026-12-20 — 0.4.717: a pinch takes the keys on Vision Pro, so Keys turns green at the pinch, not the first key (his
+  "it doesn't actually light up until I type in a window"; "On pinch is a great sub"). D123 amended. Unit and simulator
+  tests pass; two windows not provable in the runner, so the headset decides. Uncommitted. Note:
+  [2026-12-19_vision-keyboard-green.md](2026-12-19_vision-keyboard-green.md).

@@ -385,3 +385,32 @@ layout's listener follow it. A coalescing sync must carry a request made before 
   window's frame in its own space), `--ui-testing-seed-hosts alpha:ssh=<uuid>`
   (a seeded service with a known id), `--demo-try-out`, `--demo-teleport`. A UI test that must cross a relaunch launches
   again under the same `--ui-testing <uuid>`, whose store is kept.
+
+## Agent tabs, windows' order, devices asking the Mac, where typing goes (D113, D123, D124, 2026-12-15 to 20)
+
+- **Agent tabs live on the Mac (beta).** `MacAgentTabs` (`Sources/GlassTerminal/macOS/MacAgentTabs.swift`) listens on a
+  same-uid Unix socket (`agent-tabs/control.sock`, folder 0700) only while **Let agents open and drive tabs** is on; the
+  `glass` command (`Sources/GlassTerminalHost/AgentTabsCommand.swift`) and the agents' tools speak to it. A tab's role
+  (`MacAgentTabRole`: `allowsCoordination`, `driver` = the lead tab's workspace id, `takenOver`) is kept with the
+  tab's saved record; a worker is a tab with a driver. One level only, at most eight workers per lead.
+- **A window's order is a place on every session in it (D113).** `TerminalWindowFollowing`
+  (`Sources/GlassTerminal/TerminalWindowFollowing.swift`) keeps `@glass-window <window>:<place>` on each tmux session;
+  at a first look the machines' word wins, and kept sessions sort by (place, created, name). A device that writes its
+  order writes a place for **every** session kept for the window, the ones it doesn't show included, each after the
+  one before it there (`writing`, 0.4.716): writing only the shown ones left two sessions in one place. The Mac keeps
+  each worker right after its lead whatever order arrives, as a drag ends and as a window opens
+  (`MacWorkspaceController.keepingAgentsTogether`), and saves a window that came back apart.
+- **Another device asks the Mac with a signed grant, never by being on the Mac (D124).** A device can't reach the Mac's
+  socket, so it runs `glass device <grant>` over the terminal's own SSH connection (`TerminalCoordinationAsk`). The
+  grant (`TerminalCoordinationGrant`, `Sources/GlassTerminal/TerminalCoordinationGrant.swift`) is HMAC-SHA256 with a
+  key only a Mac makes (`TerminalCoordinationKey`, synchronized, in the app's own Keychain group), bound to the Mac's
+  app run (`Machine.appRun`, "<device id>/<pid>" from `MacAppPresence`), a nonce, five minutes and the session's
+  creation time. The Mac (`MacAgentTabs.fromDevice`) takes one request at a time, opens the session into the window
+  that follows the device's if no tab shows it, checks again after that wait, gives up past `deviceDeadline` (25 s,
+  under the device's 30 s), and answers with a signed proof the device checks. The process asking counts for nothing.
+  `@glass-coordination 1` on the session is for other devices' lists only. Known limits are in D124.
+- **Where typing goes, on Vision Pro (D123).** `TerminalKeyboardHolder`
+  (`Sources/GlassTerminalEmulator/TerminalKeyboardFocus.swift`), watched from the app's init, follows UIKit's
+  application key window (the last to post didBecomeKey) and each window's first-responder terminal; a key arriving
+  confirms. Each window's **Keys** button observes only the holder, never every key-window change: a bar menu makes
+  its own window key, and redrawing every button then lost Keys from the bar.

@@ -142,7 +142,8 @@ You look at terminals all day, so each window can have a look of its own: a pict
 Digital Rain that falls faster while the terminal prints, a Synthwave horizon, an aurora, a starfield
 that streaks into warp while output pours, a blueprint, green or amber phosphor, a glow. The Coding
 Agent look shows the agent each terminal runs, Claude Code, Codex or another, in its own colour:
-drifting while it works, still and glowing when it's waiting for you. The text comes first: a picture's bright patches are held down so even dim text
+drifting while it works, still and glowing when it's waiting for you; on the Mac, a ring around its
+mark fills with how much of the agent's plan is left this week. The text comes first: a picture's bright patches are held down so even dim text
 reads over them, and the motion stops under Reduce Motion and Low Power Mode. On the Mac, iPad and
 Vision Pro, in a window's **This Window** settings.
 
@@ -242,13 +243,17 @@ whole argument is on [the Why page](https://glasspowertools.com/why.html).
   Pro, a picture or file pasted into a terminal is uploaded and its path typed. A coding agent's tab
   shows what the agent is doing on every device. On the Mac, agent tabs, an optional beta that is off
   until you turn it on, let an agent in a tab you allow open tabs beside it, start other agents in them
-  and type their instructions in, in the real terminal where you watch; add glass's tools to Claude
-  Code, Codex, Antigravity or Pi in Settings and the agent has them as its own. A workgroup's
-  terminals on a Mac open from your other devices over SSH to that Mac. On Vision Pro, orbs gather in
-  a dock, and Focus Mode surrounds you with an environment, built in or your own 3D room or 360°
-  photo, to walk about in: a room of your own can move, keep the time on its clocks, play its sounds
-  around you and, now and then, show something passing by. Two built-ins move by themselves: northern
-  lights over the night sky, and rings of light drawn on your own room.
+  and type their instructions in, in the real terminal where you watch, its tabs kept right under it;
+  add glass's tools to Claude Code, Codex, Antigravity or Pi in Settings and the agent has them as its
+  own. From Vision Pro, iPad or iPhone you can allow a terminal on your Mac too, with a request signed
+  by a key your Mac keeps in iCloud Keychain, and watch the tabs its agent opens arrive beside yours. A
+  workgroup's terminals on a Mac open from your other devices over SSH to that Mac. On Vision Pro, the
+  window your typing goes to has a green Keys button; orbs gather in a dock, a bar of every window where
+  one that needs you comes forward; and Focus Mode surrounds you with an environment, built in or your
+  own 3D room or 360° photo, to walk about in: a room of your own can move, keep the time on its clocks,
+  play its sounds around you and, now and then, show something passing by. Eleven built-ins move by
+  themselves: eight in your own room, such as rings of light, stained glass or a neon anemone, and three
+  worlds of their own, northern lights, a tunnel of light and desert dunes.
 - **Databases:** MySQL, PostgreSQL and SQLite — browse, filter and edit rows, follow foreign keys,
   see a live diagram of every table and key (in three dimensions on Vision Pro), write and explain
   queries (or ask the on-device assistant for one), reach a database directly with TLS, through its

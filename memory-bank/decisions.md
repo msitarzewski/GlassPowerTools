@@ -2793,6 +2793,18 @@ its log in the simulator), and it moves between the app's windows (the headset's
 The cursor's hollow outline when a terminal lacks the keys (SwiftTerm) stays: the terminal's own, often hidden.
 While a menu from the bar is open its window is key, so Keys is plain then and green again when it closes. Each button
 observes only the holder: redrawn on every key-window change, Keys left the bar after a key chosen from it.
+**Amended 2026-12-20 (0.4.717): a pinch takes the keys.** The owner, on the headset: "it doesn't actually light up
+until I type in a window - which is what started the whole feature"; offered a pinch that takes the keyboard: "On
+pinch is a great sub". Each window keeps its own first responder, and SwiftTerm's tap asks for the keys only when its
+terminal doesn't hold them, so a pinch on a terminal used before asked visionOS for nothing; in the visionOS 27.2
+simulator UIKit moved the application key window only when a window asked to become key (each did once, as it opened),
+never on a pinch. Now a pinch on a terminal the holder isn't (`TerminalPinchForKeys`) records the terminal as its
+window's, asks for first responder if it lacks it, calls `makeKey()` on its window, clears a selection, and is nothing
+more (no click, link or Paste menu). Once: when the keys haven't come by the next pinch, that one is ordinary. A window
+becoming key records its first-responder terminal, and a key arriving at a terminal not known to hold the keys is
+noted in the headset's file. Whether `makeKey()` moves the application key window from a window already key in its
+own scene is not seen: the simulator's runner can't pinch in a second window (its tap lands in the window in front),
+so the headset's file says.
 **Seen:** `tasks/2026-12/2026-12-19_vision-keyboard-green.md`.
 
 ## D124 — Allow Coordination from Vision Pro, iPad and iPhone, signed with a key in iCloud Keychain — Approved 2026-12-19, implemented (0.4.715, not released)

@@ -79,3 +79,39 @@ Committed `65757dfe` (not pushed). On the headset since 0.4.716 (installed 2026-
   15 of 15 pass (`ornament-all2.log`), the two Keys tests among them; `GlassTerminalTests` on macOS, 1,700 pass;
   Release builds for visionOS, iOS and macOS succeeded (714 each). Device installer started; the Mac keeps 0.4.713
   (no change there) while the owner works on it from the headset.
+
+## 0.4.717 — a pinch takes the keys (2026-12-20)
+
+- **Asked** (the owner, on the headset): "the keyboard indicator looks great but it doesn't actually light up until I
+  type in a window - which is what started the whole feature." Offered: a pinch on a terminal the keys don't go to
+  asks visionOS for them. His word: "On pinch is a great sub."
+- **Why the button waited for a key.** Each window keeps its own first responder. SwiftTerm's tap asks a terminal to
+  become first responder only when it isn't one (`Packages/SwiftTerm/Sources/SwiftTerm/iOS/iOSTerminalView.swift`,
+  `singleTap`), so a pinch on a terminal used before asked for nothing; the holder learned of it only when a key
+  arrived (`pressesBegan` → `keyArrived`). In the visionOS 27.2 simulator UIKit's KeyWindow log showed each window
+  becoming key once, as it opened, and no pinch moving it.
+- **Changed.** `TerminalPinchForKeys` (`Sources/GlassTerminalEmulator/TerminalKeyboardFocus.swift`): whether a pinch
+  only takes the keys; once, so a window that can't be given them never keeps every pinch. `ReviewingTerminalView`
+  (`SwiftTermHostView.swift`): `gestureRecognizerShouldBegin` stops SwiftTerm's single tap when `pinchTakesTheKeys()`
+  says so; that records the terminal as its window's (or becomes first responder), clears a selection, and calls
+  `window.makeKey()`. `windowBecameKey` records its first-responder terminal. `pressesBegan` notes a key that
+  arrives where the keys weren't known to go (`key=` its window's key state), for the headset's file.
+- **Checks.** `TerminalKeyboardFocusTests` 10 of 10 (two new). Four breaks of `TerminalPinchForKeys` (always asks,
+  never asks, holding doesn't reset, asking not remembered) each failed a new test (`<work>/kb-green/pinch-breaks.zsh`).
+  `GlassTerminalTests` 1,732 pass. Simulator (visionOS 27.2): `GlassTerminalOrnamentUITests` 15 of 15 and
+  `GlassTerminalSelectionUITests` 8 of 8 (`pinch-classes.log`); the log shows "pinch takes the keys" six times in them.
+- **Not proven: across two windows.** The runner's tap on an element in a second window lands in the front window
+  (`grids.element(boundBy: 1)` reached the first terminal: `tap1 ended at=20,65 ... first=true`), so the test written
+  for it (`testKeysFollowAPinchBackToAWindowUsedBefore`) could not pinch the second window and was deleted. Also
+  unseen: whether `makeKey()` moves the application key window from a window already key in its own scene; in the
+  simulator it changed nothing there. The headset's file decides: "pinch takes the keys", "window became key" and
+  "key arrived where the keys weren't known to go" lines in order.
+- **The headset's file before the fix** (0.4.716, 2026-12-19 22:29 to 2026-12-20 18:11, copied 13:15): unlike the
+  simulator, windows become key at pinches there (1,047 "window became key" lines, often in the second of a
+  `tap1 ended`; a window's tabs each note it, 13 or 14 at once). Some pinches took the keys with no key-window change
+  (22:37:14, 22:39:17), and some made a window key whose terminal already held its keys (`holding=true`, 22:33:20),
+  which 0.4.716 recorded only when a key arrived. Its lines carry no window or terminal id, so they can't be paired;
+  0.4.717's "key arrived where the keys weren't known to go" line counts the misses directly.
+- **Installed** 0.4.717 on the Mac 12:57 (read back; tmux server kept; no crash report) and the headset when it came
+  within reach, 13:15 (read back 0.4.717; its one crash report is 2026-12-19 11:26, known). The Duo 13:32 (read back
+  0.4.717; its crash reports 2026-12-14, 12-15 and 12-18, all before, none new).

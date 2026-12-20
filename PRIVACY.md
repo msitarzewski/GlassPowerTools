@@ -13,7 +13,8 @@ Last changed 6 December 2026. Every change to this page is recorded in the publi
   cannot.
 - **Secrets** (passwords, private keys, database credentials and the host keys you have trusted) are
   kept in the Keychain, and sync through iCloud Keychain. Keys made in the Secure Enclave never leave
-  the device that made them.
+  the device that made them. With agent tabs on, a Mac also keeps a key there that your other devices
+  sign their **Allow Coordination** requests with; it is kept nowhere else and never sent anywhere.
 - **Favorites, workgroups, projects and terminal settings** sync through iCloud's key-value storage.
   So do each device's name, how many connections it made per day to each machine, and how many
   minutes it was in use on each, with no times of day, for the library's overview of the last 30 days.
@@ -23,9 +24,10 @@ Last changed 6 December 2026. Every change to this page is recorded in the publi
 - **Color schemes and Vision Pro environments** you add are kept in your iCloud Drive, in the app's
   folder, as files you can see and remove there.
 - **On your machines.** The tmux sessions the app keeps on your Mac and servers carry labels the app
-  sets on them, so every device reads one answer: a tab's name, its window and the window's name, the
-  repository and branch it found, whether its bell rang, and which agent's tab opened it. On a Mac, a
-  file lists which windows the app has open; your other devices read it over SSH.
+  sets on them, so every device reads one answer: a tab's name, its window, its place there and the
+  window's name, the repository and branch it found, whether its bell rang, which agent's tab opened
+  it, and whether the Mac allows it coordination. On a Mac, a file lists which windows the app has
+  open; your other devices read it over SSH.
 - **On the device only:** query history (with literal values removed unless you turn that off), SQL
   drafts, the commands you run at a shell prompt (for suggestions; never what looks like a password),
   copies of an editor document's unsaved changes (until you save or close it), session recordings you
