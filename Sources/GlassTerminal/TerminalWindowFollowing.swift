@@ -79,10 +79,13 @@ enum TerminalWindowFollowing {
         var sessions: [TerminalTmux.Session]
         /// A Glass app of its own runs there (a Mac): it claims its own windows' sessions, so another device waits.
         var keepsItsOwn: Bool
+        /// That app's run, when it runs (`TerminalCoordinationGrant.run`): what a request from here to allow a tab names.
+        var appRun: String?
 
-        init(sessions: [TerminalTmux.Session], keepsItsOwn: Bool) {
+        init(sessions: [TerminalTmux.Session], keepsItsOwn: Bool, appRun: String? = nil) {
             self.sessions = sessions
             self.keepsItsOwn = keepsItsOwn
+            self.appRun = appRun
         }
     }
 
@@ -402,6 +405,8 @@ enum TerminalWindowFollowing {
             var renameHere = false
             /// Every place in the window written from here, so what is claimed goes after them.
             var changedHere = false
+            /// How many places were written from here, the window's own and those kept beside them (`writing`).
+            var placesWritten = 0
 
             if let agreed {
                 // Agreed before: what changed here is written, what changed there is done here.
@@ -450,11 +455,15 @@ enum TerminalWindowFollowing {
                     target = staying + arriving
                     name = renamedHere ? window.givenName : (nameThere ?? agreed.name)
                     renameHere = !renamedHere && name != window.givenName
-                    // Every place written again, those arriving too, so no two share one.
-                    for (index, session) in target.enumerated() {
+                    // Every place written again, those arriving too, and those kept for it that aren't here, so no
+                    // two share one.
+                    let written = writing(target, kept: keptThere,
+                                          leaving: Set(closedHere).union(closing.keys).union(movedAway))
+                    for (index, session) in written.enumerated() {
                         keeps.append(Keep(session: session, keep: TerminalTmux.WindowKeep(
                             session: session.name, place: .window(shared, place: index), name: name)))
                     }
+                    placesWritten = written.count
                     for session in closedHere {
                         keeps.append(Keep(session: session, keep: TerminalTmux.WindowKeep(
                             session: session.name, place: .noWindow, name: nil)))
@@ -494,15 +503,18 @@ enum TerminalWindowFollowing {
                 }
                 changedHere = !ownHere.isEmpty
                 if changedHere {
-                    // Something done here: the whole window written as it is here, what it brings last.
-                    for (index, session) in target.enumerated() {
+                    // Something done here: the whole window written as it is here, what it brings last, and what
+                    // is kept for it and not here in its place among them.
+                    let written = writing(target, kept: keptThere, leaving: Set(closing.keys).union(closingNow))
+                    for (index, session) in written.enumerated() {
                         keeps.append(Keep(session: session, keep: TerminalTmux.WindowKeep(
                             session: session.name, place: .window(shared, place: index), name: name)))
                     }
+                    placesWritten = written.count
                 }
             }
             // Claimed: last, each only where no window is kept yet — another device may have got there first.
-            let start = changedHere ? target.count : (kept.map(\.place).max() ?? -1) + 1
+            let start = changedHere ? placesWritten : (kept.map(\.place).max() ?? -1) + 1
             for (index, session) in claims.enumerated() {
                 keeps.append(Keep(session: session, keep: TerminalTmux.WindowKeep(
                     session: session.name, place: .window(shared, place: start + index), name: nil, onlyIfUnset: true)))
@@ -655,6 +667,30 @@ enum TerminalWindowFollowing {
         if session.machine == nil { return true }
         if let created = tmux.created, now.timeIntervalSince1970 - TimeInterval(created) < newSessionTime { return true }
         return unclaimedFor >= (keepsItsOwn ? ownersClaimTime : claimTime)
+    }
+
+    /// What a window writes when it writes every place: `target`, as it is here, and with it each session kept for it
+    /// that isn't here (one this device couldn't open, one another window here shows, one on its way), after the one
+    /// before it on the machines, but those `leaving` it. Left out, they kept their old places under the ones written: a
+    /// write that left out 7 of a window's 16 sessions left four places held twice, and the owner's Mac took that order at
+    /// its next launch, each agent's tabs under another agent (2026-12-19).
+    static func writing(_ target: [TerminalFollowedSession], kept: [TerminalFollowedSession],
+                        leaving: Set<TerminalFollowedSession>) -> [TerminalFollowedSession] {
+        var written = target
+        var writtenSet = Set(target)
+        var before: TerminalFollowedSession?
+        for session in kept {
+            if writtenSet.contains(session) {
+                before = session
+                continue
+            }
+            guard !leaving.contains(session) else { continue }
+            let index = before.flatMap { written.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+            written.insert(session, at: index)
+            writtenSet.insert(session)
+            before = session
+        }
+        return written
     }
 
     /// Items rearranged so those `order` names take, in its order, the places they hold now; the rest stay where they

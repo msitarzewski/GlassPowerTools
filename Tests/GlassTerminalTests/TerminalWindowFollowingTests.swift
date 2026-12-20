@@ -544,6 +544,75 @@ struct TerminalWindowFollowingTests {
         #expect(host.place("c") == .window(Self.shop, place: 2))
     }
 
+    /// A device holding part of a window writes every place again when it changes something, and the sessions it
+    /// couldn't open keep places of their own, among the others where they were. Left out, they kept their old places
+    /// under the ones written: the owner's Mac window had four places held twice, and at its next launch its agents'
+    /// tabs each went under another agent (2026-12-19: "Why are these all jacked now?!").
+    @Test func aDeviceHoldingPartOfAWindowLeavesNoTwoInOnePlace() {
+        var (host, _, now) = Self.macKeepingShop()
+        var phone = Device(machine: UUID(), [(UUID(), ["a"], "Shop")])
+        let phoneWindow = phone.windows[0].id
+        let phoneHost = phone.machine
+        phone.pass(&host, at: now)
+        // b arrives; c never does (the window had room for one, or it couldn't connect), and is declined.
+        phone.edit(phoneWindow) { $0.tabs.removeAll { $0.session.name == "c" } }
+        #expect(phone.names(phoneWindow) == ["a", "b"])
+        now += 8
+        phone.pass(&host, at: now)
+        now += Following.settleTime
+        phone.pass(&host, at: now)
+        #expect(phone.state.declined[phone.session("c")] != nil)
+        // A tab opened here: the phone writes the window.
+        host.sessions.append(TerminalTmux.Session(name: "d", attachedClients: 1, windows: 1, lastActivity: nil,
+                                                  created: Self.made))
+        phone.edit(phoneWindow) { $0.tabs.insert(Following.Tab(.init(machine: phoneHost, name: "d")), at: 0) }
+        now += 8
+        phone.pass(&host, at: now)
+        let places = ["a", "b", "c", "d"].compactMap { name -> Int? in
+            guard case .window(Self.shop, let place) = host.place(name) else { return nil }
+            return place
+        }
+        #expect(places.count == 4 && Set(places).count == 4, "four places, none held twice: \(places)")
+        #expect(host.place("d") == .window(Self.shop, place: 0))
+        #expect(host.place("c") == .window(Self.shop, place: 3), "c where it was, after b")
+        #expect(phone.names(phoneWindow) == ["d", "a", "b"], "nothing brought in or closed here by it")
+        now += 8
+        let next = phone.pass(&host, at: now)
+        #expect(next.keeps.isEmpty && next.order.isEmpty, "agreed: written once")
+    }
+
+    /// The same at a first look: a window that writes itself as it is here (a session claimed here as its own id) keeps
+    /// a place for a session kept for it that another window here shows, and what it claims goes after both.
+    @Test func aFirstLookLeavesNoTwoInOnePlace() {
+        var host = Host(["a", "b", "x", "c", "u"])
+        // u: just made, in no window yet, claimed at once.
+        host.sessions[4].created = Int(Self.start.timeIntervalSince1970) - 1
+        let phoneWindow = UUID()
+        host.sessions[0].window = .window(Self.shop, place: 0)
+        host.sessions[1].window = .window(Self.shop, place: 1)
+        host.sessions[2].window = .window(Self.shop, place: 2)
+        host.sessions[3].window = .window(phoneWindow, place: 0)
+        var phone = Device(machine: UUID(), [(phoneWindow, ["a", "b", "c", "u"], nil), (UUID(), ["x"], nil)])
+        phone.pass(&host, at: Self.start)
+        let places = ["a", "b", "x", "c", "u"].compactMap { name -> Int? in
+            guard case .window(Self.shop, let place) = host.place(name) else { return nil }
+            return place
+        }
+        #expect(places.count == 5 && Set(places).count == 5, "five places, none held twice: \(places)")
+        #expect(host.place("x") == .window(Self.shop, place: 2), "x where it was, after b")
+        #expect(host.place("c") == .window(Self.shop, place: 3))
+        #expect(host.place("u") == .window(Self.shop, place: 4), "claimed after every place written")
+    }
+
+    @Test func whatIsWrittenKeepsWhatIsntHereWhereItWas() {
+        let s = { (name: String) in TerminalFollowedSession(machine: nil, name: name) }
+        #expect(Following.writing([s("c"), s("a"), s("b")], kept: [s("a"), s("x"), s("b"), s("y")], leaving: [])
+                == [s("c"), s("a"), s("x"), s("b"), s("y")])
+        #expect(Following.writing([s("a")], kept: [s("x"), s("a"), s("z")], leaving: [s("z")]) == [s("x"), s("a")],
+                "one before the first goes first; one leaving the window isn't written")
+        #expect(Following.writing([s("a"), s("b")], kept: [], leaving: []) == [s("a"), s("b")])
+    }
+
     @Test func closingTheWindowHereLeavesItOpenElsewhere() {
         var (host, mac, now) = Self.macKeepingShop()
         mac.windows.removeAll()

@@ -12,7 +12,9 @@
 //  - what it types arrives as a person's paste would — one bracketed paste and one Enter, never resent — and only
 //    when the worker is at rest: never into a dialog (in the VM runs a blind Enter took dialogs' defaults, once an
 //    `rm -rf`), never over a person who took the tab over by typing in it;
-//  - every message says who sent it; the app never answers a worker's prompts; every action is logged.
+//  - every message says who sent it; the app never answers a worker's prompts; every action is logged;
+//  - from Vision Pro, iPad and iPhone (D124, 2026-12-19: "build the coordination from the headset and ios"), Allow
+//    Coordination is given or taken over SSH only with the person's devices' signature (`fromDevice`).
 //  The caller is known by the process that connected, through its parents, up to a tab's pane. An agent's shared
 //  server runs every tab's commands, so where the walk meets one it stops, and the agent's own word names the tab:
 //  for OpenCode the pane its command names; for Codex, whose background service hands its commands the service's own
@@ -21,6 +23,7 @@
 //
 
 #if os(macOS)
+import CryptoKit
 import Foundation
 import os
 import GlassLayers
@@ -81,6 +84,35 @@ final class MacAgentTabs {
     /// How long `open` waits for the tab's terminal to join its session before typing the command.
     var attachWait: Duration = .seconds(10)
     var now: () -> ContinuousClock.Instant = { ContinuousClock.now }
+
+    // From the person's other devices (D124).
+    /// The key their requests are signed with (`TerminalCoordinationKey`).
+    var coordinationKey: () -> SymmetricKey? = { TerminalCoordinationKey.live.key() }
+    /// This run of the app, as its Open Windows file tells other devices (`MacAppPresence`); nil before it is written.
+    var appRun: () -> String? = {
+        MacAppPresence.shared.device.map {
+            TerminalCoordinationGrant.run(device: $0, pid: Int(ProcessInfo.processInfo.processIdentifier))
+        }
+    }
+    var dateNow: () -> Date = { Date() }
+    private var nonces = TerminalCoordinationNonces()
+    /// Opens this Mac's tmux sessions as Active does: into a window here, else a new one.
+    var openSessions: ([TerminalTmuxTarget], UUID?) -> Void = { targets, window in
+        guard let runtime = GlassTerminalRuntime.current else { return }
+        if let window {
+            runtime.enqueue(.addTmuxSessions(targets, toWindow: window))
+        } else {
+            runtime.enqueue(.openTmuxSessions(targets))
+        }
+    }
+    /// The window a window here is in the shared layout (`TerminalWorkerFollower.sharedWindow`).
+    var sharedWindow: (UUID) -> UUID? = { TerminalWorkerFollower.shared.sharedWindow(of: $0) }
+    var setRole: (MacWorkspaceWindowController, MacAgentTabRole, UUID) -> Void = { window, role, tab in
+        window.setAgentRole(role, of: tab)
+    }
+    var refreshAgentTools: () -> Void = { Task { await MacGlassAgentTools.shared.refresh() } }
+    /// How long a tab opened for another device's request may take to show its session.
+    var openWait: Duration = .seconds(10)
 
     /// Turns a tab's agent has begun and ended (`MacWorkspaceController.programTurns`).
     struct Turns: Equatable {
@@ -148,6 +180,8 @@ final class MacAgentTabs {
 
     func reply(to request: AgentTabs.Request, from pid: pid_t) async -> AgentTabs.Reply {
         guard isEnabled() else { return .refused(Self.off) }
+        // Another device's: known by its signature, never by where it ran (`fromDevice`).
+        if request.verb == .device { return await fromDevice(request.grant) }
         let pane = request.openCodeSession == nil ? nil : request.tmuxPane
         var found = caller(pid: pid, pane: pane, codexThread: request.codexThread)
         // A Codex command early in a new thread's first turn: Codex names the thread a moment later.
@@ -171,6 +205,7 @@ final class MacAgentTabs {
         case .read: reply = read(request, from: caller)
         case .wait: reply = await wait(request, from: caller)
         case .close: reply = close(request, from: caller)
+        case .device: reply = await fromDevice(request.grant)
         }
         Self.logger.info("""
             \(request.verb.rawValue, privacy: .public) from \(caller.session, privacy: .public) \
@@ -698,6 +733,144 @@ final class MacAgentTabs {
         closeTab(place.window, place.tab.workspaceID)
         return AgentTabs.Reply(ok: true, text: "Closed \(handle).")
     }
+
+    // MARK: From the person's other devices (D124)
+
+    /// One of the person's devices — Vision Pro, iPad, iPhone — allowing a tab of this Mac's to coordinate, or
+    /// stopping it, over SSH (`TerminalCoordinationGrant`). Acted on only when signed with the key the devices share in
+    /// iCloud Keychain, meant for this run of this app, made within minutes, and never seen before. A session no tab
+    /// here shows is opened first, in the window it is kept in, so the window the device shows is this Mac's too (D113)
+    /// and the tabs its agent opens reach the device as they open.
+    ///
+    /// One request at a time, in the order they came: a stop that arrives while an allow waits for its tab is done
+    /// after it, never before (Codex's review, 2026-12-19). What was done is signed back (`TerminalCoordinationGrant.proof`).
+    func fromDevice(_ text: String?) async -> AgentTabs.Reply {
+        let previous = deviceTurn
+        let arrived = now()
+        let turn = Task { @MainActor [weak self] () -> AgentTabs.Reply in
+            _ = await previous?.value
+            guard let self else { return .refused(Self.didNotOpen) }
+            return await self.answerDevice(text, arrived: arrived)
+        }
+        deviceTurn = turn
+        return await turn.value
+    }
+
+    private var deviceTurn: Task<AgentTabs.Reply, Never>?
+
+    /// The app started again, for a test: its nonces forgotten, as a new process's are.
+    func resetNoncesForTesting() { nonces = TerminalCoordinationNonces() }
+
+    /// How long after a device's request arrives its tab may still be changed: under the 30 s the device waits
+    /// (`TerminalCoordinationAsk`), so a device that gave up never finds it done later (the second review, 2026-12-19).
+    static let deviceDeadline: Duration = .seconds(25)
+    static let tooLate = """
+        This Mac took too long to open the terminal's tab, so it left the tab as it was. Try again.
+        """
+
+    private func answerDevice(_ text: String?, arrived: ContinuousClock.Instant) async -> AgentTabs.Reply {
+        guard let key = coordinationKey() else { return .refused(Self.noDeviceKey) }
+        let grant: TerminalCoordinationGrant
+        switch TerminalCoordinationGrant.opened(text ?? "", key: key, app: appRun() ?? "", now: dateNow()) {
+        case .success(let opened): grant = opened
+        case .failure(let refusal):
+            Self.logger.notice("device request refused: \(String(describing: refusal), privacy: .public)")
+            return .refused(refusal.words)
+        }
+        guard nonces.take(grant.nonce, now: dateNow()) else {
+            return .refused(TerminalCoordinationGrant.Refusal.usedAlready.words)
+        }
+        let done = AgentTabs.Reply(ok: true, text: grant.allow ? Self.allowedWord : Self.notAllowedWord,
+                                   proof: grant.proof(with: key))
+        // The session as it runs now: one made since under the same name is another terminal.
+        guard sessionCreated(grant.session) == grant.created else { return .refused(Self.sessionGone) }
+        let showing = places().filter { $0.session == grant.session }
+        guard Set(showing.map { ObjectIdentifier($0.tab) }).count <= 1 else {
+            return .refused(Self.sessionInTabs(Set(showing.map { ObjectIdentifier($0.tab) }).count))
+        }
+        if showing.isEmpty {
+            // Not allowed anywhere here: nothing to stop.
+            guard grant.allow else { return done }
+            guard await openForDevice(grant.session, created: grant.created) != nil else {
+                return .refused(Self.didNotOpen)
+            }
+        }
+        // All of it again as it is now: the wait for a tab let the person, and tmux, change things.
+        guard isEnabled() else { return .refused(Self.off) }
+        guard sessionCreated(grant.session) == grant.created else { return .refused(Self.sessionGone) }
+        let showingNow = places().filter { $0.session == grant.session }
+        let tabs = Set(showingNow.map { ObjectIdentifier($0.tab) })
+        guard tabs.count == 1, let place = showingNow.first else {
+            return .refused(tabs.isEmpty ? Self.didNotOpen : Self.sessionInTabs(tabs.count))
+        }
+        guard !place.tab.agentRole.isWorker else { return .refused(Self.workerFromDevice) }
+        guard place.tab.canCoordinate else { return .refused(Self.notLocalFromDevice) }
+        guard now() - arrived <= Self.deviceDeadline else { return .refused(Self.tooLate) }
+        var role = place.tab.agentRole
+        role.allowsCoordination = grant.allow
+        setRole(place.window, role, place.tab.workspaceID)
+        if grant.allow { refreshAgentTools() }
+        Self.logger.notice("""
+            coordination \(grant.allow ? "allowed" : "stopped", privacy: .public) for \(grant.session, privacy: .public), \
+            asked from a \(grant.device, privacy: .public)
+            """)
+        return done
+    }
+
+    static let allowedWord = "allowed"
+    static let notAllowedWord = "not allowed"
+    static let noDeviceKey = """
+        This Mac has no key for requests from your other devices yet. Turn agent tabs off and on again in Glass Power \
+        Tools' Settings, under Agents, then try again.
+        """
+    static let sessionGone = "That terminal's tmux session isn't running on this Mac any more."
+    static let didNotOpen = """
+        This Mac couldn't open a tab for that terminal. Open it on the Mac from Active, then allow it there or try again.
+        """
+    static let workerFromDevice = "That tab was opened by another tab's agent, so it can't open or drive tabs (one level only)."
+    static let notLocalFromDevice = "That tab on this Mac holds a terminal on another machine, so it can't coordinate."
+
+    /// When tmux made `session`; nil when it isn't running.
+    func sessionCreated(_ session: String) -> Int? {
+        tmux(["display", "-p", "-t", "=" + session + ":", "#{session_created}"])
+            .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+
+    /// A tab here for `session`, opened as Active opens one: into the window here that is the one it is kept in, else
+    /// a new window, which following then makes that window (D113). The tab once it shows the session.
+    func openForDevice(_ session: String, created: Int) async -> Place? {
+        let kept = tmux(["display", "-p", "-t", "=" + session + ":", "#{\(TerminalTmux.windowOption)}"])
+            .flatMap { TerminalTmux.WindowPlace(optionValue: $0)?.windowID }
+        let into = kept.flatMap { kept in
+            windows().first { ($0.windowID == kept || sharedWindow($0.windowID) == kept) && $0.canAddTab }?.windowID
+        }
+        openSessions([TerminalTmuxTarget(serverID: nil, name: session, created: created)], into)
+        let deadline = now() + openWait
+        while true {
+            if let place = places().first(where: { $0.session == session }) { return place }
+            guard now() < deadline else { return nil }
+            await pause(.milliseconds(100))
+        }
+    }
+
+    /// Each tab's Allow Coordination, written on its tmux session for the person's other devices to show
+    /// (`TerminalTmux.coordinationOption`). What it says is never read here: only the tab's own role allows.
+    func recordCoordination(of tab: MacWorkspaceController) {
+        for session in tab.tmuxSessionNames {
+            if tab.agentRole.allowsCoordination {
+                _ = tmux(["set-option", "-t", "=" + session + ":", TerminalTmux.coordinationOption, "1"])
+            } else {
+                _ = tmux(["set-option", "-u", "-t", "=" + session + ":", TerminalTmux.coordinationOption])
+            }
+        }
+    }
+
+    /// Every tab's, written again once the windows are back.
+    func recordCoordination() {
+        for window in windows() {
+            for tab in window.tabs where tab.canCoordinate { recordCoordination(of: tab) }
+        }
+    }
 }
 
 // MARK: - The socket
@@ -738,6 +911,12 @@ nonisolated final class MacAgentTabsServer: @unchecked Sendable {
         try? manager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         chmod(folder.path, 0o700)
         installCommand()
+        // The key the person's other devices sign their requests with (D124), made here once, for iCloud Keychain to
+        // bring them. Not in a test's server, whose folder is its own.
+        if folder == AgentTabs.folder() {
+            let keyHere = TerminalCoordinationKey.live.keyMadeIfAbsent() != nil
+            MacAgentTabs.logger.notice("The key for other devices' requests: \(keyHere ? "here" : "not here", privacy: .public)")
+        }
         unlink(socketPath)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return false }

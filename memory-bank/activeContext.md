@@ -31,7 +31,39 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-19 (evening) — RESUME HERE: the Keys button green where typing goes (0.4.714, D123)
+## 2026-12-19 (night, later) — RESUME HERE: agent tabs scattered after a relaunch (0.4.716)
+
+- **His words, with a picture of his Mac window after 0.4.715 installed:** "Why are these all jacked now?!" Each agent's
+  tabs under another agent. Task note `tasks/2026-12/2026-12-19_agent-tabs-scattered.md`.
+- **Cause:** tmux held four of the window's places twice (a write gave 9 of its 16 sessions places, after 16:56); the
+  launch took the machines' order. Who wrote it isn't known (info logs not kept); likely a device holding only 9.
+- **Changed:** `TerminalWindowFollowing.writing` (a place for every session kept for a window) and
+  `keepingAgentsTogether` on the Mac (following's order, drags, restore). 1,730 unit tests; eleven breaks caught.
+- **Done:** 0.4.716 built for all three; the Mac installed 18:56: his window regrouped and tmux's places 0 to 15, unique
+  (both read back read-only). The Duo installed 0.4.716 18:57, the headset 19:34 (read back; the headset's one report, 11:26 on 0.4.709, is an
+  iconservices fault the app ran through, not a crash).
+- **Next:** his look; his word on committing 0.4.715–0.4.716. Uncommitted.
+
+## 2026-12-19 (night): Allow Coordination from Vision Pro, iPad and iPhone (0.4.715, D124)
+
+- **His words, from the headset:** "I can't create a new terminal on [his Mac] and set it to allow agents. In fact I
+  can't see that feature at all ... on vision OS to be clear"; then "yes, commit both and build the coordination from
+  the headset and ios". 0.4.713–0.4.714 committed `65757dfe` (not pushed). Task note
+  `tasks/2026-12/2026-12-19_coordination-from-devices.md`.
+- **Built:** the switch in the tab menu and Get Info on visionOS, iPadOS and iOS; a request signed with a key the Mac
+  keeps in iCloud Keychain, bound to that run of the Mac's app, run as `glass device` over the tab's SSH connection;
+  the Mac takes them one at a time, opens the session if no tab shows it, checks again, signs back what it did, and
+  writes `@glass-coordination 1` for listings. Uncommitted.
+- **Reviewed twice:** Codex (11 findings, 10 changed; its shell failed and it read files with computer use on his
+  screen, 17:33-17:46 local: tell him) and a Claude agent reading files only (one more change, the 25 s deadline; the rest are
+  D124's known limits, two of them in agent tabs since phase 2).
+- **Done locally:** `GlassTerminalTests` 1,723; 19 breaks of the final code caught. Release x3 built; the Mac installed
+  18:20 (0.4.715 read back, tmux intact, key log "here", `glass device` refusing two bad requests correctly).
+  `install-715-devices.zsh` waits for the headset and the Duo (out of reach).
+- **Next:** his try on the headset; his word on committing; whether to close the two phase-2 gaps (a program running
+  `glass` inside an allowed tab's tmux session is taken for it; a dribbling connection holds the socket's queue).
+
+## 2026-12-19 (evening): the Keys button green where typing goes (0.4.714, D123)
 
 - **His words, from the headset:** "Sometime the keyboard still doesn't focus and I end up thrash pinching ... The
   simple solution is to show me when the keyboard is focused"; of the look, "filling the keyboard tools icon green";

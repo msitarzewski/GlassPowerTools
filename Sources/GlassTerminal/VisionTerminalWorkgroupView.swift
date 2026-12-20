@@ -301,6 +301,8 @@ struct VisionTerminalWorkgroupView: View {
     @State private var renamingSession: TerminalSession?
     /// The terminal whose Get Info is open (2026-11-19).
     @State private var infoSession: TerminalSession?
+    /// Why Allow Coordination didn't take on the Mac (D124): the alert's title and message.
+    @State private var coordinationProblem: (title: String, message: String)?
     /// A tab whose Close Tab asked first: closing it stops work outside tmux.
     @State private var closingSession: TerminalSession?
     @State private var renameText = ""
@@ -416,10 +418,17 @@ struct VisionTerminalWorkgroupView: View {
             TerminalSessionInfoView(title: TerminalWorkgroupOpening.label(session, on: .tabBar),
                                     infos: [session.sessionInfo()],
                                     refresh: { [await session.sessionInfoAskingTheMachine()] },
-                                    done: { infoSession = nil })
+                                    done: { infoSession = nil },
+                                    coordination: coordinationBinding(for: session))
                 #if os(iOS)
                 .presentationDetents([.medium, .large])
                 #endif
+        }
+        .alert(coordinationProblem?.title ?? "", isPresented: Binding(get: { coordinationProblem != nil },
+                                                                      set: { if !$0 { coordinationProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(coordinationProblem?.message ?? "")
         }
         .alert("Rename Tab", isPresented: renamingBinding) {
             TextField("Tab Name", text: $renameText)
@@ -620,9 +629,53 @@ struct VisionTerminalWorkgroupView: View {
         if session.survivesClose, let name = session.tmuxSessionName {
             Button("Copy tmux Session Name", systemImage: "doc.on.doc") { run { TerminalSessionInfo.copy(name) } }
         }
+        // As the Mac's tab menu has it, for a terminal on a Mac whose own Glass Power Tools runs (D124).
+        if let coordination = coordinationBinding(for: session, run: run) {
+            Toggle(isOn: coordination) { Label("Allow Coordination", systemImage: "person.2.wave.2") }
+                .disabled(session.tmuxSessionName.map {
+                    TerminalWorkerFollower.shared.isAsking(TerminalFollowedSession(machine: session.server.id, name: $0))
+                } ?? false)
+            Divider()
+        }
         Button("Rename Tab…", systemImage: "pencil") { run { beginRename(session) } }
         if session.givenName != nil {
             Button("Use Automatic Name", systemImage: "arrow.uturn.backward") { run { session.rename(to: nil) } }
+        }
+    }
+
+    // MARK: Allow Coordination (D124, 2026-12-19)
+    //
+    // The owner, on the headset: "I can't create a new terminal on [his Mac] and set it to allow agents. In fact I can't
+    // see that feature at all", then "build the coordination from the headset and ios". A terminal here in tmux on a Mac
+    // whose own Glass Power Tools runs has the Mac's switch, in its menu and Get Info. Turned on, the Mac's app opens the
+    // terminal's window there if it hasn't, and allows its tab; the tabs its agent opens follow here as they open.
+
+    /// The switch for `session`, when its Mac can be asked: in tmux there with its session known (when tmux made it),
+    /// that Mac's app running (as the last look at it found), and not a tab an agent opened (one level only). While a
+    /// request is on its way the switch shows it and takes no other, so two can't cross.
+    private func coordinationBinding(for session: TerminalSession,
+                                     run: @escaping (@escaping () -> Void) -> Void = { $0() }) -> Binding<Bool>? {
+        let follower = TerminalWorkerFollower.shared
+        guard session.survivesClose, let name = session.tmuxSessionName, session.tmuxSessionCreated != nil,
+              session.tmuxDriver == nil, let app = follower.glassApps[session.server.id] else { return nil }
+        let followed = TerminalFollowedSession(machine: session.server.id, name: name)
+        return Binding(get: { follower.allowsCoordination(followed) },
+                       set: { allow in
+                           guard !follower.isAsking(followed) else { return }
+                           run { askCoordination(allow, for: session, followed, app: app) }
+                       })
+    }
+
+    private func askCoordination(_ allow: Bool, for session: TerminalSession, _ followed: TerminalFollowedSession,
+                                 app: String) {
+        let follower = TerminalWorkerFollower.shared
+        follower.beginAsking(allow, for: followed)
+        Task {
+            let problem = await TerminalCoordinationAsk.ask(allow, for: session, app: app)
+            follower.finishAsking(for: followed, done: problem == nil)
+            if let problem {
+                coordinationProblem = (allow ? "Couldn't Allow Coordination" : "Couldn't Stop Coordination", problem)
+            }
         }
     }
 

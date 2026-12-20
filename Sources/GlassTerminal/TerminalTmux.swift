@@ -66,6 +66,8 @@ enum TerminalTmux {
         var window: WindowPlace? = nil
         /// The name that window was given (`windowNameOption`); nil for none.
         var windowName: String? = nil
+        /// Its Mac tab is allowed to coordinate, as that Mac's app keeps on it (`coordinationOption`, D124).
+        var coordinates = false
         var id: String { name }
         var isGlass: Bool { TerminalTmux.glassNumber(name) != nil }
 
@@ -251,6 +253,20 @@ enum TerminalTmux {
     /// The name the window was given, on each of its sessions; unset for none.
     nonisolated static let windowNameOption = "@glass-window-name"
 
+    /// Agent tabs from the person's other devices (D124): `1` on a session whose Mac tab is allowed to coordinate,
+    /// written by that Mac's app as the tab's switch changes, so Vision Pro, iPad and iPhone show the switch as it is.
+    /// Shown only: the Mac allows by the tab's own role, never by this.
+    nonisolated static let coordinationOption = "@glass-coordination"
+    /// Starts a line after a listing with a session's name and its `coordinationOption` (empty where unset). Lines of
+    /// their own, not fields of the listing's: every listing line and test keeps its shape, and only plain variables, as
+    /// the listing's own, so any tmux that lists answers them.
+    nonisolated static let coordinatingMarker = "__glass_coordinating__"
+
+    /// The listing's coordination lines, one a session.
+    nonisolated static func coordinatingScript(run: String) -> String {
+        "\(run) list-sessions -F '\(coordinatingMarker)\t#{session_name}\t#{\(coordinationOption)}' 2>/dev/null"
+    }
+
     /// What a session's `windowOption` says.
     nonisolated enum WindowPlace: Equatable, Hashable, Sendable {
         /// In this window, at this place (lower first).
@@ -414,6 +430,7 @@ enum TerminalTmux {
         return "command -v \(tmux) >/dev/null 2>&1 || { echo \(missingMarker); exit 0; }; "
             + "out=$(\(run) list-sessions -F '\(listFormat)' 2>/dev/null) && { printf '%s\\n' \"$out\"; "
             + "printf '\(homeMarker)\\t%s\\n' \"$HOME\"; \(appScript); \(programsScript(run: run)); "
+            + "\(coordinatingScript(run: run)); "
             + "echo \(completeMarker); exit 0; }; "
             + "case $(\(run) list-sessions 2>&1) in "
             + "*'no server running'*|*'error connecting to'*'No such file or directory'*|*'error connecting to'*'Connection refused'*) \(appScript); echo \(completeMarker) ;; "
@@ -442,6 +459,7 @@ enum TerminalTmux {
         var home: String?
         var lines: [Substring] = []
         var programs: [String: String] = [:]
+        var coordinating: Set<String> = []
         var completed = false
         for line in output.split(whereSeparator: \.isNewline) where !line.allSatisfy(\.isWhitespace) {
             switch line.trimmingCharacters(in: .whitespaces) {
@@ -457,6 +475,12 @@ enum TerminalTmux {
             } else if line.hasPrefix(appMarker + "\t") {
                 // The machine's app (`parseApp`), not a session.
                 continue
+            } else if line.hasPrefix(coordinatingMarker + "\t") {
+                let fields = line.dropFirst(coordinatingMarker.count + 1)
+                    .split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+                if fields.count == 2, !fields[0].isEmpty, fields[1].trimmingCharacters(in: .whitespaces) == "1" {
+                    coordinating.insert(String(fields[0]))
+                }
             } else if line.hasPrefix(sessionProgramMarker + "\t") {
                 // Never kept whole: past an interpreter's script, a command line can hold a password (`mysql -p…`).
                 let fields = line.dropFirst(sessionProgramMarker.count + 1)
@@ -471,6 +495,7 @@ enum TerminalTmux {
         let sessions = lines.compactMap { line -> Session? in
             guard var session = session(from: line, home: home?.hasPrefix("/") == true ? home : nil) else { return nil }
             session.programArguments = programs[session.name]
+            session.coordinates = coordinating.contains(session.name)
             return session
         }
         if requireComplete && (!completed || sessions.count != lines.count) { return .failed }

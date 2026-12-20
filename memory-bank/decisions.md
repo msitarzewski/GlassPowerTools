@@ -2794,3 +2794,45 @@ The cursor's hollow outline when a terminal lacks the keys (SwiftTerm) stays: th
 While a menu from the bar is open its window is key, so Keys is plain then and green again when it closes. Each button
 observes only the holder: redrawn on every key-window change, Keys left the bar after a key chosen from it.
 **Seen:** `tasks/2026-12/2026-12-19_vision-keyboard-green.md`.
+
+## D124 — Allow Coordination from Vision Pro, iPad and iPhone, signed with a key in iCloud Keychain — Approved 2026-12-19, implemented (0.4.715, not released)
+**Why.** The owner, 2026-12-19, on the headset: "I can't create a new terminal on [his Mac] and set it to allow agents. In
+fact I can't see that feature at all ... on vision OS to be clear." Offered the switch on the headset and iPhone, with the
+Mac checking a key each Mac keeps in iCloud Keychain: "yes ... build the coordination from the headset and ios".
+**Decided.** A terminal kept in tmux on a Mac whose own app runs there (D118's Open Windows) has the Mac's **Allow
+Coordination** switch in its tab menu and Get Info on visionOS, iPadOS and iOS (`VisionTerminalWorkgroupView`); not on a
+tab an agent opened, and not before the terminal knows when tmux made its session. The device signs {session, created,
+allow, app, device, issued, nonce} with HMAC-SHA256 (`TerminalCoordinationGrant`), where `app` is the run of the Mac's app
+the last listing found (`<device id>/<pid>` from Open Windows), and runs `glass device <signed>` over the tab's own SSH
+connection (`TerminalCoordinationAsk`). The Mac's app (`MacAgentTabs.fromDevice`) takes one request at a time, in order;
+checks the signature, that `app` is this run on this Mac, five minutes either side of its clock, a nonce this run never
+saw, and the session's creation time; opens the session first when no tab shows it, into the window whose own or shared
+id is the session's `@glass-window`, else a new one, which then follows the device's window (D113); checks again, after
+that wait, that agent tabs are on, the session is the same one and exactly one tab shows it; then sets the tab's role
+and answers with an HMAC over what it did (`proof`). The device believes "done" only with that proof: a stand-in for the
+`glass` command could print `ok`. The key (32 bytes, account `terminal.agent-tabs.device-key`, synchronized) is made only
+by a Mac, when its agent-tabs server starts; other devices only read it. The process asking counts for nothing, so an
+agent on the Mac, which cannot read the key, cannot allow itself through `glass`; a request it sees running (`ps`) is
+spent once taken, and the app started again, or another Mac sharing the key, refuses it. This is no wall against a
+program of the person's own that sets out to: one can already rewrite the app's saved windows. The Mac writes
+`@glass-coordination 1` on each allowed tab's sessions for the devices' listing to show; only `1` counts, and it is a
+display, never a permission (an agent could unset it; the Mac's own switch is the truth). More than one tab on the
+session, a worker's, a session gone or made again under its name: refused, in words that say what to do. The switch
+takes no second request while one is on its way.
+**Reviewed** by Codex (2026-12-19, read-only): no forgery found; five high findings on the lifecycle around the
+signature (a relaunch reviving spent requests, no binding to the Mac, a stop overtaken by an allow still opening, no
+checks after that wait, a missing creation time accepted), four medium (an unsigned "done" believed, crossing requests
+from the switch, a closed tab's late answer, any marker value counting) and two low (the nonce kept a second short, size
+measured after splitting). All but the closed tab's late answer changed as above; that one is put right by the next
+listing, within 8 s. **Reviewed again** by a Claude agent reading files only (2026-12-19): the changes hold, and the
+one-at-a-time turns are sound. Changed: the Mac leaves a tab as it was when more than 25 s passed since the request
+arrived, under the device's 30 s wait, so a device that gave up never finds it done later. **Known limits, not
+changed:** a process id can come back, so a program that kills the app and cycles ids could revive a spent request; it
+needs what rewriting the app's saved windows needs (a tab's role is in the app's preferences record), so it is the same
+limit. A stand-in for `glass` can answer with a refusal in its own words and unset the marker, so the device's switch
+shows off while the Mac's tab is allowed; the Mac's own switch is the truth, and the help says so. A stop is as strict
+as an allow, so an agent renaming its session makes a device's stop fail, loudly. One key signs requests and answers,
+and nothing replaces it. Outside D124, in agent tabs since phase 2: once a tab is allowed, a program that runs `glass`
+inside that tab's tmux session (`tmux new-window -t` it) is taken for that tab, and a connection that dribbles bytes
+holds the socket's one queue.
+**Seen:** `tasks/2026-12/2026-12-19_coordination-from-devices.md`.

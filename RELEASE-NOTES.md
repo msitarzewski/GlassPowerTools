@@ -146,6 +146,27 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.716 (19 December 2026)
+- **Agent tabs: an agent's tabs stay right under it.** A Mac window could come back from a relaunch with each agent's
+  tabs under another agent. A window's order is kept on its tmux sessions, and a device that held only some of a
+  window's terminals wrote places for those alone, so the rest kept old places and two terminals shared one. The Mac
+  took that order as it opened. Now a window that writes its order keeps a place for every terminal in it, the ones it
+  doesn't show included, and a Mac window keeps each agent's tabs after the agent's own tab, whatever order arrives,
+  when you drag an agent's tab, and as it opens. A window that came back scattered puts itself right at its next
+  launch.
+
+### 0.4.715 (19 December 2026)
+- **Vision Pro, iPad and iPhone: Allow Coordination for a terminal on your Mac.** A terminal kept in tmux on a Mac
+  where Glass Power Tools is open has the Mac's switch in its tab's menu and in Get Info. Turned on, the Mac's app
+  allows its own tab on that terminal, and opens one first if it has none, such as for a terminal you just opened
+  from Vision Pro, in the Mac's window that goes with yours or a new one that follows it. The tabs the agent opens
+  then arrive beside yours as they open. Turning it off works the same way.
+- The Mac's app keeps a key in iCloud Keychain, and your other devices sign each request with it, so nothing running
+  on the Mac, an agent included, can allow a tab by itself. A request counts once, within five minutes, and only for
+  the Mac and the run of the app it was made for; the Mac signs its answer too, so the switch shows what the Mac really
+  did. When it can't be done, an alert says why and what to do: open the app on the Mac, turn agent tabs on there,
+  update it, or wait for iCloud Keychain to bring the key. The Mac needs 0.4.715 as well.
+
 ### 0.4.714 (19 December 2026)
 - **Vision Pro: the terminal window your typing goes to has a green Keys button.** Its keyboard icon, in the bar
   below the window, is filled in and green in that one window, the one whose terminal you last pinched or typed in,

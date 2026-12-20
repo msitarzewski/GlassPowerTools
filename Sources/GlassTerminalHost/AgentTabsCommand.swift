@@ -37,6 +37,10 @@ public nonisolated enum AgentTabs {
 
     public enum Verb: String, Codable, Sendable, CaseIterable {
         case open, send, read, wait, list, close
+        /// One of the person's own devices asks, over SSH, to allow a tab to coordinate or stop it (D124): `glass device
+        /// SIGNED`, run by Glass Power Tools on Vision Pro, iPad or iPhone, never by an agent. The app acts only on a
+        /// request signed with the key its devices share in iCloud Keychain, which nothing else on the Mac can read.
+        case device
     }
 
     /// What `wait` waits for.
@@ -86,6 +90,8 @@ public nonisolated enum AgentTabs {
         /// wait: asked again after the app restarted during it (an update), which forgot when the last message was
         /// sent: a tab at rest now counts as there.
         public var resumed: Bool?
+        /// device: the signed request, as the device gave it; read only by the app.
+        public var grant: String?
 
         public init(verb: Verb) { self.verb = verb }
     }
@@ -115,12 +121,16 @@ public nonisolated enum AgentTabs {
         /// wait: it ran out of time, and where each tab was then (`w7k2p: working, …`). `glass mcp` waits in shorter
         /// steps than an agent may ask for, under the agent's own limit for a tool call, and says to ask again.
         public var stillWaiting: String?
+        /// device: the app's signed word that it did what was asked (D124), which the asking device checks.
+        public var proof: String?
 
-        public init(ok: Bool, text: String? = nil, workers: [Worker]? = nil, stillWaiting: String? = nil) {
+        public init(ok: Bool, text: String? = nil, workers: [Worker]? = nil, stillWaiting: String? = nil,
+                    proof: String? = nil) {
             self.ok = ok
             self.text = text
             self.workers = workers
             self.stillWaiting = stillWaiting
+            self.proof = proof
         }
 
         public static func refused(_ reason: String) -> Reply { Reply(ok: false, text: reason) }
@@ -215,6 +225,10 @@ public nonisolated enum AgentTabs {
             }
         case .list, .close:
             break
+        case .device:
+            guard rest.count == 1, !rest[0].isEmpty else { throw .usage("glass device: one signed request") }
+            request.grant = rest[0]
+            return request
         }
         if let unknown = rest.first(where: { $0.hasPrefix("--") }) {
             throw .usage("glass \(verb.rawValue): no option \(unknown)")
@@ -241,6 +255,8 @@ public nonisolated enum AgentTabs {
             request.handles = rest
         case .open, .list:
             guard rest.isEmpty else { throw .usage("glass \(verb.rawValue): unexpected \(rest.joined(separator: " "))") }
+        case .device:
+            break
         }
         return request
     }
@@ -284,6 +300,10 @@ public nonisolated enum AgentTabs {
         let answer = ask(request, dropped: {
             FileHandle.standardError.write(Data("glass: Glass Power Tools stopped answering (restarting?); waiting for it to come back…\n".utf8))
         })
+        if request.verb == .device {
+            print(deviceOutput(of: answer))
+            exit(0)
+        }
         switch answer {
         case .reply(let reply):
             let text = output(of: reply, verb: request.verb)
@@ -333,6 +353,18 @@ public nonisolated enum AgentTabs {
 
     /// How long a wait cut off by the app quitting waits for it to come back: an update's restart takes seconds.
     public static let resumeWait: TimeInterval = 60
+
+    /// What `glass device` prints, for the device that ran it over SSH to read: the reply's JSON on one line, or, where
+    /// the app didn't answer, `unansweredMarker` (the device says why in its own words, naming the machine).
+    public static let unansweredMarker = "__glass_unanswered__"
+
+    public static func deviceOutput(of answer: Exchange) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard case .reply(let reply) = answer, let data = try? encoder.encode(reply),
+              let line = String(data: data, encoding: .utf8) else { return unansweredMarker }
+        return line
+    }
 
     static let unreachableWords = "glass: Glass Power Tools isn't answering. Is the app running, with agent tabs turned on in Settings?"
     static let droppedWords = "glass: Glass Power Tools closed the connection without answering: it quit or is restarting. The tabs keep running; ask again in a moment."

@@ -65,6 +65,7 @@ final class TerminalWorkerFollower {
         for machine in machinesHere {
             guard let answer = await listing(of: machine, capability) else { continue }
             machines[machine] = answer
+            if let machine { noteCoordination(on: machine, answer) }
             let bringing = apply(answer.sessions, to: held.filter { $0.machine == machine }, machine: machine)
             for (window, found) in bringing {
                 // Following may be bringing it already (a tab still opening isn't held yet).
@@ -84,6 +85,46 @@ final class TerminalWorkerFollower {
                      capability)
     }
 
+    // MARK: Allow Coordination from here (D124, 2026-12-19)
+
+    /// Saved servers whose own Glass Power Tools runs there (a Mac's), as the last pass found them, each with the run of
+    /// the app that answered (`TerminalCoordinationGrant.run`): a terminal here on one can be allowed from here.
+    private(set) var glassApps: [UUID: String] = [:]
+    /// On each, the sessions whose tab there is allowed to coordinate, as its app keeps on them.
+    private(set) var coordinating: [UUID: Set<String>] = [:]
+    /// Asked from here and not answered yet: the switch shows what was asked meanwhile, and takes no other.
+    private(set) var askedCoordination: [TerminalFollowedSession: Bool] = [:]
+
+    func noteCoordination(on machine: UUID, _ answer: TerminalWindowFollowing.Machine) {
+        if glassApps[machine] != answer.appRun { glassApps[machine] = answer.appRun }
+        let allowed = Set(answer.sessions.filter(\.coordinates).map(\.name))
+        if coordinating[machine] ?? [] != allowed { coordinating[machine] = allowed.isEmpty ? nil : allowed }
+    }
+
+    /// A request for `session` is on its way: the switch waits for its answer before taking another.
+    func isAsking(_ session: TerminalFollowedSession) -> Bool { askedCoordination[session] != nil }
+
+    /// Whether the tab on `session` is allowed to coordinate on its Mac: what was asked from here, until answered; else
+    /// what the Mac last said.
+    func allowsCoordination(_ session: TerminalFollowedSession) -> Bool {
+        if let asked = askedCoordination[session] { return asked }
+        return session.machine.map { coordinating[$0]?.contains(session.name) == true } ?? false
+    }
+
+    /// Asking from here: the switch shows `allow` until the Mac answers.
+    func beginAsking(_ allow: Bool, for session: TerminalFollowedSession) {
+        askedCoordination[session] = allow
+    }
+
+    /// The Mac answered. Done, what was asked stands, as the Mac has written it on the session for the next pass to
+    /// read; refused, the switch goes back to what the Mac said before.
+    func finishAsking(for session: TerminalFollowedSession, done: Bool) {
+        guard let asked = askedCoordination.removeValue(forKey: session), done, let machine = session.machine else { return }
+        var allowed = coordinating[machine] ?? []
+        if asked { allowed.insert(session.name) } else { allowed.remove(session.name) }
+        coordinating[machine] = allowed.isEmpty ? nil : allowed
+    }
+
     /// What a machine runs, over a terminal already connected to it (never a new connection for this); this Mac's own
     /// tmux for nil. Nil when it can't be asked or didn't answer.
     private func listing(of machine: UUID?, _ capability: GlassTerminalCapability) async -> TerminalWindowFollowing.Machine? {
@@ -98,7 +139,9 @@ final class TerminalWorkerFollower {
         guard let server = manager.serverManager.server(for: machine),
               manager.sessions.contains(where: { $0.server.id == machine && $0.purpose == .terminal && $0.state == .connected }),
               case .sessions(let sessions, let app) = await capability.tmuxListing(on: server) else { return nil }
-        return TerminalWindowFollowing.Machine(sessions: sessions, keepsItsOwn: app?.isRunning == true)
+        let running = app?.isRunning == true ? app : nil
+        return TerminalWindowFollowing.Machine(sessions: sessions, keepsItsOwn: running != nil,
+                                               appRun: running.map { TerminalCoordinationGrant.run(device: $0.device, pid: $0.pid) })
     }
 
     // MARK: Windows that follow each other (D113 phase 2, 2026-12-02)

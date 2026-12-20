@@ -182,7 +182,7 @@ Show Every Window; 11-05 (0.4.600): row or column; the late-fit-as-hand check da
   again); five breaks each caught (Connections at three quarters, dots flat, no order in a ring, steps no more than
   a ring's span, the old 5-point staircase), restored passes; GlassShell 518 pass. Pictures before and after
   (`<work>/dock-depth/dock-0.4.711.png`, sent to him). A crab dimmer in one run measured as the agent's pulse: the
-  same build bright in the next run. Not seen: the headset (away from home).
+  same build bright in the next run. Not seen: the headset.
 
 ## Status
 Committed and pushed 2026-12-17 at his "yes, commit plan limits, etc.!", with 0.4.702–0.4.704 and Mermaid 13.0.0. Not

@@ -2179,6 +2179,8 @@ final class MacWorkspaceWindowController {
             switch Self.load(windowID: request.windowID, defaults: defaults) {
             case .restored(let restored):
                 resolvedTabs = restored.tabs.map { makeTab($0.request) }
+                // Saved again when its agents' tabs weren't after their agents (`keepingAgentsTogether`, below).
+                savesNow = Self.keepingAgentsTogether(resolvedTabs).map(\.workspaceID) != resolvedTabs.map(\.workspaceID)
                 resolvedSelectedTabID = restored.selectedTabID
                 placement = restored.placement
                 placementToRestore = restored.placement
@@ -2203,7 +2205,8 @@ final class MacWorkspaceWindowController {
                 unsaved = true
             }
         }
-        tabs = resolvedTabs
+        // Each agent's tabs after its own, however they came.
+        tabs = Self.keepingAgentsTogether(resolvedTabs)
         selectedTabID = resolvedSelectedTabID
         windowSettings = resolvedSettings
         restorationFailure = failure
@@ -2464,14 +2467,46 @@ final class MacWorkspaceWindowController {
         return controller
     }
 
-    /// Puts the tabs in this order, which names each tab once (following another device); any other order changes
-    /// nothing.
+    /// Puts the tabs in this order, which names each tab once (following another device), each agent's tabs kept after
+    /// its own (`keepingAgentsTogether`); any other order changes nothing.
     func arrangeTabs(_ order: [UUID]) {
         let current = tabs.map(\.workspaceID)
-        guard order != current, order.count == current.count, Set(order) == Set(current) else { return }
+        guard order.count == current.count, Set(order) == Set(current) else { return }
         let byID = Dictionary(uniqueKeysWithValues: tabs.map { ($0.workspaceID, $0) })
-        tabs = order.compactMap { byID[$0] }
+        let arranged = Self.keepingAgentsTogether(order.compactMap { byID[$0] })
+        guard arranged.map(\.workspaceID) != current else { return }
+        tabs = arranged
         persist()
+    }
+
+    /// The tabs with each agent's tabs straight after the agent's own, in the order they come, every other tab where it
+    /// comes: whatever order arrives, a tab an agent opened is never shown under another agent. The owner, 2026-12-19,
+    /// of a window whose order came from tmux places held twice, each agent's tabs under another: "Why are these all
+    /// jacked now?!" A tab whose agent isn't in the window, or is itself an agent's tab, stays where it comes.
+    static func keepingAgentsTogether(_ tabs: [MacWorkspaceController]) -> [MacWorkspaceController] {
+        keepingAgentsTogether(tabs, id: \.workspaceID, driver: \.agentRole.driver)
+    }
+
+    nonisolated static func keepingAgentsTogether<Tab>(_ tabs: [Tab], id: (Tab) -> UUID,
+                                                       driver: (Tab) -> UUID?) -> [Tab] {
+        var driverOf: [UUID: UUID?] = [:]
+        for tab in tabs where driverOf[id(tab)] == nil { driverOf[id(tab)] = .some(driver(tab)) }
+        /// The agent's tab this one goes after: in the window, and no agent's tab itself.
+        func lead(of tab: Tab) -> UUID? {
+            guard let lead = driver(tab), lead != id(tab), let leadsDriver = driverOf[lead], leadsDriver == nil else {
+                return nil
+            }
+            return lead
+        }
+        var workers: [UUID: [Tab]] = [:]
+        for tab in tabs { if let lead = lead(of: tab) { workers[lead, default: []].append(tab) } }
+        var result: [Tab] = []
+        result.reserveCapacity(tabs.count)
+        for tab in tabs where lead(of: tab) == nil {
+            result.append(tab)
+            result += workers.removeValue(forKey: id(tab)) ?? []
+        }
+        return result
     }
 
     /// The name another device gave this window, which its machines keep (`TerminalWindowFollowing`); nil for none,
@@ -2518,9 +2553,16 @@ final class MacWorkspaceWindowController {
     /// A tab's part in agent tabs changed (Allow Coordination, taken over, handed back): saved with the window.
     func setAgentRole(_ role: MacAgentTabRole, of workspaceID: UUID) {
         guard let tab = tabs.first(where: { $0.workspaceID == workspaceID }), tab.agentRole != role else { return }
+        let coordinationChanged = tab.agentRole.allowsCoordination != role.allowsCoordination
         tab.agentRole = role
         persist()
+        // Shown on the person's other devices, which allow it from there too (D124).
+        if coordinationChanged { Self.coordinationChanged?(tab) }
     }
+
+    /// Told when a tab's Allow Coordination changes, to write it on its tmux session (D124). Set by the app as it
+    /// launches (`MacAgentTabs.recordCoordination`); nil in tests, which reach no tmux.
+    static var coordinationChanged: ((MacWorkspaceController) -> Void)?
 
     /// A tab that takes the name its tmux session was given on another device, or loses it there,
     /// has its window save it (W19), as Rename does.
@@ -2654,6 +2696,8 @@ final class MacWorkspaceWindowController {
         let movedFromAbove = tabs.prefix(target).filter { moving.contains($0.workspaceID) }.count
         tabs.removeAll { moving.contains($0.workspaceID) }
         tabs.insert(contentsOf: block, at: min(target - movedFromAbove, tabs.count))
+        // An agent's tab moves with the tabs it opened; one of those moves among them.
+        tabs = Self.keepingAgentsTogether(tabs)
         persist()
         return true
     }

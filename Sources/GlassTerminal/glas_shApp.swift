@@ -46,6 +46,8 @@ public final class MacTerminalAppDelegate: NSObject, NSApplicationDelegate {
         MacBellNotifications.start()
         // Agent tabs (phase 2): `glass` is answered while they are on in Settings.
         MacAgentTabsServer.shared.follow(enabled: GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs))
+        // Each tab's Allow Coordination, on its tmux session for the person's other devices (D124).
+        MacWorkspaceWindowController.coordinationChanged = { MacAgentTabs.shared.recordCoordination(of: $0) }
         // Agent tabs (phase 3): which agents have glass's tools, for an allowed tab's notice.
         if GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs) {
             Task { await MacGlassAgentTools.shared.refresh() }
@@ -58,6 +60,7 @@ public final class MacTerminalAppDelegate: NSObject, NSApplicationDelegate {
             for wait in [15, 60] {
                 try? await Task.sleep(for: .seconds(wait))
                 MacAgentTabs.shared.recordLinks()
+                MacAgentTabs.shared.recordCoordination()
             }
         }
         // macOS draws neither without its permission, asked here, at launch (the owner's choice): its prompt shows

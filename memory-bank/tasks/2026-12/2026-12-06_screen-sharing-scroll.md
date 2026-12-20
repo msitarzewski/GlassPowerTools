@@ -4,7 +4,7 @@
 
 ## Ask
 
-The owner, away from home: "Screen sharing works perfectly... well... good enough. pinch to scroll doens't work on the
+The owner: "Screen sharing works perfectly... well... good enough. pinch to scroll doens't work on the
 mac", then "Desktop. I think we were working on this at one point... pinch scroll acts as a scroll? Did we not?", then
 "Now that we have the iMac you can deploy to that and test the pinch to scroll, or no?"
 

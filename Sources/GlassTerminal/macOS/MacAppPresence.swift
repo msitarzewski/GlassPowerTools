@@ -26,6 +26,9 @@ final class MacAppPresence {
 
     /// What the file says now, as this app last wrote it.
     private var written: String?
+    /// This Mac's device in the shared layout, as last kept: with this process, the run of the app a request from
+    /// another device names (D124).
+    private(set) var device: String?
     /// A write under way, and what to write after it.
     private var writing = false
     private var pending: String?
@@ -59,8 +62,11 @@ final class MacAppPresence {
     /// Keeps `windows` as the ones this app holds, unless the file says so already. A UI test's run keeps nothing: it
     /// must never speak for the app this Mac runs.
     func keep(device: String, windows: [UUID]) {
-        guard GlassUITestRun.identifier == nil, let contents = Self.contents(device: device, windows: windows),
-              contents != written else { return }
+        guard GlassUITestRun.identifier == nil, let contents = Self.contents(device: device, windows: windows) else {
+            return
+        }
+        self.device = device
+        guard contents != written else { return }
         write(contents)
     }
 

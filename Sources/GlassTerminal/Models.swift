@@ -1428,11 +1428,12 @@ class TerminalSession: Identifiable, Hashable {
         }
     }
 
-    func runTmuxCommand(_ command: String, maxResponseBytes: Int = 256 * 1024) async throws -> String {
+    func runTmuxCommand(_ command: String, maxResponseBytes: Int = 256 * 1024,
+                        timeoutSeconds: Int64 = 15) async throws -> String {
         if let tmuxCommandRunner { return try await tmuxCommandRunner(command) }
         guard let sshConnection else { throw SSHError.notConnected }
         return try await sshConnection.executeRemoteCommand(command, maxResponseBytes: maxResponseBytes,
-                                                            executionTimeout: .seconds(15))
+                                                            executionTimeout: .seconds(timeoutSeconds))
     }
 
     /// A line shown in this terminal only; nothing is sent to the host.

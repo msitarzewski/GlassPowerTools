@@ -7,7 +7,7 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 
 ## What you need
 
-- **A Mac.** The agent that drives other tabs, and the tabs it opens, are the Mac's own local terminals. Your other devices show them (see [On your other devices](#on-your-other-devices)).
+- **A Mac.** The agent that drives other tabs, and the tabs it opens, are the Mac's own local terminals. Your other devices show them, and can allow a tab there too (see [Allow a tab from Vision Pro, iPad or iPhone](#allow-a-tab-from-vision-pro-ipad-or-iphone)).
 - **Local terminals kept in tmux:** in Settings, choose **Terminal** and, under **tmux**, turn on **Keep local terminals running with tmux** (see [Keep terminals running with tmux](terminal-tmux.md)).
 - **An agent that runs in a terminal**, such as Claude Code, Codex, OpenCode, Pi or Antigravity's CLI.
 
@@ -18,7 +18,20 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 3. Allow a tab: right-click it in the sidebar and choose **Allow Coordination**, or choose **Get Info…** and turn on **Coordination**. Both are the same setting, kept with the tab.
 4. Start your agent in that tab, or start it again if it was already running there, and tell it what to do, for example: *"Open a tab running Codex, ask it to review the change in this folder, wait until it's done and tell me what it found."*
 
-**Allow Coordination** appears only while agent tabs are on, and never on a tab an agent opened or a tab connected to another machine. If the agent in an allowed tab can't use glass yet, the tab says so across its top, and what to do (see [When a tab can't use glass](#when-a-tab-cant-use-glass)).
+On the Mac, **Allow Coordination** appears only while agent tabs are on, and never on a tab an agent opened or a tab connected to another machine. If the agent in an allowed tab can't use glass yet, the tab says so across its top, and what to do (see [When a tab can't use glass](#when-a-tab-cant-use-glass)).
+
+## Allow a tab from Vision Pro, iPad or iPhone
+
+A terminal on your Mac kept in tmux has the same switch on your other devices: in its tab's menu choose **Allow Coordination**, or choose **Get Info…** and turn on **Coordination**. The Mac's app does the allowing, and its own tab shows the change. Turning it off works the same way.
+
+- **A terminal no tab on the Mac shows yet**, such as one you just opened from Vision Pro, is opened on the Mac first: in the Mac's window that goes with yours, or else in a new window, which then follows yours. The tabs its agent opens arrive in your window as they open.
+- **The switch appears** on a terminal kept in tmux on a Mac where Glass Power Tools is open, never on a tab an agent opened.
+- **On the Mac,** Glass Power Tools must be open with **Let agents open and drive tabs** on.
+- **iCloud Keychain** must be on for the Mac and the device. The Mac's app keeps a key there, and your other devices sign each request with it, so nothing running on the Mac, an agent included, can allow a tab by itself. The key reaches your other devices within a few minutes of the app first opening on the Mac with agent tabs on.
+- **Each request counts once**, within five minutes of being made, and only for the Mac and the run of Glass Power Tools there it was made for, so the clocks of both should be right (they are when set automatically). If the app on the Mac has just started again, wait a few seconds and try again.
+- **Only the Mac says it was done.** The Mac signs its answer with the same key, and an answer without that signature is shown as one that can't be trusted. Between requests, the switch shows what the Mac's app last noted on the terminal, which other programs on the Mac could change; the switch in the Mac's own tab menu is the final word.
+
+When it can't be done, an alert says why and what to do.
 
 ## The glass command
 
@@ -50,7 +63,7 @@ The same commands come as tools an agent sees whenever it starts: `open_tab`, `l
 
 ## What you see
 
-- **In the sidebar**, a tab an agent opened sits right below the tab that opened it, indented, with **driven by** and that tab's name under its own, and a line joining their marks.
+- **In the sidebar**, a tab an agent opened sits right below the tab that opened it, indented, with **driven by** and that tab's name under its own, and a line joining their marks. They stay together: drag the agent's tab and its tabs come with it, and a tab it opened can be dragged only among them.
 - **Each tab's state** shows as a bar at the row's left edge: orange when its agent needs you (a permission, a question, a login), green when it finished while you weren't looking, red for an error, grey while you've taken it over. A pulsing mark means the agent is working. A number on the mark counts the background agents it has at work (Claude Code's background agents, Codex's sub-agents). See [A coding agent's state](terminal-sessions.md#a-coding-agents-state).
 - **Get Info** shows each terminal's **State**, and for Codex, what its plan has left (**Plan**).
 - A window holding one lead and the tabs it opened takes the lead's name, unless you named the window.
@@ -109,7 +122,7 @@ When Codex's background service is running (Codex's remote control keeps it runn
 
 ## On your other devices
 
-The tabs are tmux sessions on your Mac, so Active on your iPhone, iPad, Vision Pro or another Mac lists them (see [Windows and sets, on every device](library-connect.md#windows-and-sets-on-every-device)). A tab an agent opened is listed under the tab that opened it, dimmed. Choosing either opens them together, on the one you chose; **Open** beside the Mac's window opens the whole window here. A lead open on another device brings its tabs along as they're opened. There, the sidebar on a Mac or Vision Pro, and on iPhone the list of tabs the name at the top opens, set each tab an agent opened in under the tab that opened it, and on iPhone and Vision Pro VoiceOver says which tab that is. Driving tabs with `glass` works only on the Mac where they run.
+The tabs are tmux sessions on your Mac, so Active on your iPhone, iPad, Vision Pro or another Mac lists them (see [Windows and sets, on every device](library-connect.md#windows-and-sets-on-every-device)). A tab an agent opened is listed under the tab that opened it, dimmed. Choosing either opens them together, on the one you chose; **Open** beside the Mac's window opens the whole window here. A lead open on another device brings its tabs along as they're opened. There, the sidebar on a Mac or Vision Pro, and on iPhone the list of tabs the name at the top opens, set each tab an agent opened in under the tab that opened it, and on iPhone and Vision Pro VoiceOver says which tab that is. Driving tabs with `glass` works only on the Mac where they run; allowing a tab to do it works from any of them (see [Allow a tab from Vision Pro, iPad or iPhone](#allow-a-tab-from-vision-pro-ipad-or-iphone)).
 
 ## Turn it off
 

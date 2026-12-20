@@ -1,6 +1,6 @@
 # Vision Pro: the Keys button turns green where typing goes (2026-12-19, 0.4.713)
 
-**Owner:** the coordinating agent. **Ask (the owner, on the headset, away from home):** "Sometime the keyboard still
+**Owner:** the coordinating agent. **Ask (the owner, on the headset):** "Sometime the keyboard still
 doesn't focus and I end up thrash pinching to get it to work. That puts this ridiculous Paste/Select/Select all menu
 up that doesn't go away until I click pinch again. The simple solution is to show me when the keyboard is focused so I
 don't have to thrash."
@@ -73,7 +73,8 @@ keyboard tools icon green?" The pinch menu: "Keep it". D123.
   device installer was stopped before any device was reachable. 0.4.714 carries the fix.
 
 ## Status
-Uncommitted.
+Committed `65757dfe` (not pushed). On the headset since 0.4.716 (installed 2026-12-19 19:34). **The owner's look
+(2026-12-20, on the headset):** "That green keyboard is amazing."
 - **0.4.714 checks** (2026-12-19): the whole `GlassTerminalOrnamentUITests` class on the visionOS 27.2 simulator,
   15 of 15 pass (`ornament-all2.log`), the two Keys tests among them; `GlassTerminalTests` on macOS, 1,700 pass;
   Release builds for visionOS, iOS and macOS succeeded (714 each). Device installer started; the Mac keeps 0.4.713

@@ -10,6 +10,7 @@
 //
 
 #if os(macOS)
+import CryptoKit
 import Foundation
 import Testing
 import GlassTerminalEmulator
@@ -32,6 +33,12 @@ struct MacAgentTabsTests {
         var closed: [UUID] = []
         /// `list-panes`: each tab's program and title, by its index; a shell titled by its host when not given.
         var shown: [Int: (program: String, title: String)] = [:]
+        /// From another device (D124): `#{session_created}` (nil, no such session) and `#{@glass-window}`.
+        var created: String? = nil
+        var keptWindow = ""
+        /// Tabs a device's request opened, and the session each shows.
+        var openedSessions: [UUID: String] = [:]
+        var opened: [(targets: [TerminalTmuxTarget], window: UUID?)] = []
     }
 
     struct Rig {
@@ -68,11 +75,16 @@ struct MacAgentTabsTests {
         agentTabs.sessionOf = { Self.session($0) }
         agentTabs.placesOverride = {
             window.tabs.compactMap { tab in
-                tab.focusedPaneID.map { MacAgentTabs.Place(window: window, tab: tab, paneID: $0, session: Self.session(tab)) }
+                tab.focusedPaneID.map {
+                    MacAgentTabs.Place(window: window, tab: tab, paneID: $0,
+                                       session: fake.openedSessions[tab.workspaceID] ?? Self.session(tab))
+                }
             }
         }
         agentTabs.tmux = { arguments in
             fake.calls.append(arguments)
+            if arguments.first == "display", arguments.last == "#{session_created}" { return fake.created }
+            if arguments.first == "display", arguments.last == "#{@glass-window}" { return fake.keptWindow }
             switch arguments.first {
             case "list-panes":
                 // Each tab's pane runs as process 1000 + its index, as tmux's pane_pid.
@@ -94,7 +106,38 @@ struct MacAgentTabsTests {
         agentTabs.pause = { _ in }
         agentTabs.restWait = .zero
         agentTabs.closeTab = { _, id in fake.closed.append(id) }
+        agentTabs.coordinationKey = { Self.deviceKey }
+        agentTabs.appRun = { TerminalCoordinationGrant.run(device: Self.macDevice, pid: Self.macPID) }
+        agentTabs.dateNow = { Self.deviceNow }
+        agentTabs.refreshAgentTools = {}
+        agentTabs.openWait = .zero
+        // Active's open, as a tab added here showing the session.
+        agentTabs.openSessions = { targets, into in
+            fake.opened.append((targets, into))
+            for target in targets {
+                if let tab = window.addTab() { fake.openedSessions[tab.workspaceID] = target.name }
+            }
+        }
         try await body(Rig(tabs: agentTabs, window: window, fake: fake))
+    }
+
+    static let deviceKey = SymmetricKey(size: .bits256)
+    static let deviceNow = Date(timeIntervalSince1970: 1_800_000_000)
+    /// This app's run, as its Open Windows file would say.
+    static let macDevice = "this-mac"
+    static let macPID = 4_242
+
+    /// A device's request for this run of the app.
+    private func grant(_ session: String, allow: Bool = true, nonce: String = UUID().uuidString) -> TerminalCoordinationGrant {
+        TerminalCoordinationGrant(session: session, created: 1_799_999_000, allow: allow,
+                                  app: TerminalCoordinationGrant.run(device: Self.macDevice, pid: Self.macPID),
+                                  device: "Vision Pro", issued: Self.deviceNow, nonce: nonce)
+    }
+
+    /// The same, signed with `key` (the devices' own by default).
+    private func signed(_ session: String, allow: Bool = true, nonce: String = UUID().uuidString,
+                        key: SymmetricKey = deviceKey) -> String {
+        grant(session, allow: allow, nonce: nonce).signed(with: key)!
     }
 
     private func allow(_ tab: MacWorkspaceController, in window: MacWorkspaceWindowController) {
@@ -889,6 +932,220 @@ struct MacAgentTabsTests {
                     "still working: still waited for")
         }
     }
+
+    // MARK: From the person's other devices (D124)
+
+    private func device(_ rig: Rig, _ grant: String, from pid: pid_t = 4_242) async -> AgentTabs.Reply {
+        var request = AgentTabs.Request(verb: .device)
+        request.grant = grant
+        return await rig.tabs.reply(to: request, from: pid)
+    }
+
+    /// Done, in the app's signed word for exactly that request.
+    private func isDone(_ reply: AgentTabs.Reply, _ grant: TerminalCoordinationGrant, _ word: String) -> Bool {
+        reply.ok && reply.text == word && grant.isProof(reply.proof, with: Self.deviceKey)
+    }
+
+    @Test("a device's signed request allows a tab, and stops it; the tab's switch is what changes; done is signed")
+    func deviceAllows() async throws {
+        try await withRig(tabs: 2) { rig in
+            rig.fake.created = "1799999000"
+            let second = rig.window.tabs[1]
+            let session = Self.session(second)
+            let allowing = grant(session)
+            #expect(isDone(await device(rig, allowing.signed(with: Self.deviceKey)!), allowing, MacAgentTabs.allowedWord))
+            #expect(second.agentRole.allowsCoordination)
+            #expect(!rig.window.tabs[0].agentRole.allowsCoordination, "only the tab showing the session")
+            #expect(await rig.ask(.list, from: second).ok, "its agent may now open and drive tabs")
+            let stopping = grant(session, allow: false)
+            let stopped = await device(rig, stopping.signed(with: Self.deviceKey)!)
+            #expect(isDone(stopped, stopping, MacAgentTabs.notAllowedWord))
+            #expect(!allowing.isProof(stopped.proof, with: Self.deviceKey), "each word for its own request")
+            #expect(!second.agentRole.allowsCoordination)
+            #expect(rig.fake.opened.isEmpty, "a tab here showed it: nothing opened")
+        }
+    }
+
+    @Test("an agent giving itself leave: signed with another key, sent again, or from its own tab, refused; nothing changes")
+    func deviceRefusals() async throws {
+        try await withRig(tabs: 2) { rig in
+            rig.fake.created = "1799999000"
+            let first = rig.window.tabs[0]
+            let session = Self.session(first)
+            // From inside the tab, as an agent there would run it: the process counts for nothing, the signature for all.
+            let forged = signed(session, key: SymmetricKey(size: .bits256))
+            #expect(await device(rig, forged, from: rig.pid(of: first))
+                    == .refused(TerminalCoordinationGrant.Refusal.notSigned.words))
+            #expect(await device(rig, "not.signed") == .refused(TerminalCoordinationGrant.Refusal.notSigned.words))
+            #expect(await device(rig, "not signed") == .refused(TerminalCoordinationGrant.Refusal.unreadable.words))
+            #expect(await device(rig, "") == .refused(TerminalCoordinationGrant.Refusal.unreadable.words))
+            #expect(!first.agentRole.allowsCoordination)
+            // Seen once, never again.
+            let once = signed(session, nonce: "once")
+            #expect(await device(rig, once).ok)
+            #expect(await device(rig, once) == .refused(TerminalCoordinationGrant.Refusal.usedAlready.words))
+            // No key on this Mac: nothing can be checked, so nothing is done.
+            rig.tabs.coordinationKey = { nil }
+            #expect(await device(rig, signed(session)) == .refused(MacAgentTabs.noDeviceKey))
+            rig.tabs.coordinationKey = { Self.deviceKey }
+            // Agent tabs off: as for any request.
+            rig.tabs.isEnabled = { false }
+            #expect(await device(rig, signed(session, allow: false)) == .refused(MacAgentTabs.off))
+            #expect(first.agentRole.allowsCoordination, "still as the accepted request left it")
+        }
+    }
+
+    @Test("a stop seen before, sent again after this app started again, or to another Mac with the key: refused")
+    func deviceAnotherRun() async throws {
+        try await withRig(tabs: 1) { rig in
+            rig.fake.created = "1799999000"
+            let first = rig.window.tabs[0]
+            let allowing = signed(Self.session(first), nonce: "seen")
+            #expect(await device(rig, allowing).ok)
+            #expect(await device(rig, signed(Self.session(first), allow: false)).ok, "the person stopped it")
+            // The app started again: a new process, the nonces it took forgotten. What an agent saw is spent.
+            rig.tabs.appRun = { TerminalCoordinationGrant.run(device: Self.macDevice, pid: 77) }
+            rig.tabs.resetNoncesForTesting()
+            #expect(await device(rig, allowing) == .refused(TerminalCoordinationGrant.Refusal.anotherRun.words))
+            // Another Mac, the same key.
+            rig.tabs.appRun = { TerminalCoordinationGrant.run(device: "another-mac", pid: Self.macPID) }
+            #expect(await device(rig, signed(Self.session(first))) == .refused(TerminalCoordinationGrant.Refusal.anotherRun.words))
+            // This app before it said where it runs: nothing can be meant for it.
+            rig.tabs.appRun = { nil }
+            #expect(await device(rig, signed(Self.session(first))) == .refused(TerminalCoordinationGrant.Refusal.anotherRun.words))
+            #expect(!first.agentRole.allowsCoordination)
+        }
+    }
+
+    @Test("a session that ended, or one made since under its name, or a worker's: refused")
+    func deviceSessionRefusals() async throws {
+        try await withRig(tabs: 2) { rig in
+            let first = rig.window.tabs[0]
+            rig.fake.created = nil
+            #expect(await device(rig, signed(Self.session(first))) == .refused(MacAgentTabs.sessionGone))
+            rig.fake.created = "1799999999"
+            #expect(await device(rig, signed(Self.session(first))) == .refused(MacAgentTabs.sessionGone),
+                    "made at another moment: another terminal")
+            #expect(!first.agentRole.allowsCoordination)
+            // One no tab here shows, made again since: never opened here, as if it were the one the device meant.
+            #expect(await device(rig, signed("glass-50")) == .refused(MacAgentTabs.sessionGone))
+            #expect(rig.fake.opened.isEmpty)
+            rig.fake.created = "1799999000"
+            let second = rig.window.tabs[1]
+            rig.window.setAgentRole(MacAgentTabRole(driver: first.workspaceID, handle: "wabc"), of: second.workspaceID)
+            #expect(await device(rig, signed(Self.session(second))) == .refused(MacAgentTabs.workerFromDevice))
+            #expect(!second.agentRole.allowsCoordination)
+        }
+    }
+
+    @Test("a session no tab here shows: opened into the window here that is its window, else a new one, then allowed")
+    func deviceOpens() async throws {
+        try await withRig(tabs: 1) { rig in
+            rig.fake.created = "1799999000"
+            #expect(await device(rig, signed("glass-40")).ok)
+            #expect(rig.fake.opened.count == 1)
+            #expect(rig.fake.opened.first?.targets == [TerminalTmuxTarget(serverID: nil, name: "glass-40", created: 1_799_999_000)])
+            #expect(rig.fake.opened.first?.window == nil, "kept in no window here: a new one")
+            let opened = try #require(rig.window.tabs.first { rig.fake.openedSessions[$0.workspaceID] == "glass-40" })
+            #expect(opened.agentRole.allowsCoordination)
+
+            rig.fake.keptWindow = rig.window.windowID.uuidString.lowercased() + ":3"
+            #expect(await device(rig, signed("glass-41")).ok)
+            #expect(rig.fake.opened.last?.window == rig.window.windowID, "kept in this window: opened in it")
+
+            // Stopping one no tab shows opens nothing.
+            let stopping = grant("glass-42", allow: false)
+            #expect(isDone(await device(rig, stopping.signed(with: Self.deviceKey)!), stopping, MacAgentTabs.notAllowedWord))
+            #expect(rig.fake.opened.count == 2)
+        }
+    }
+
+    @Test("a tab that didn't come: refused, saying what to do")
+    func deviceNotOpened() async throws {
+        try await withRig(tabs: 1) { rig in
+            rig.fake.created = "1799999000"
+            rig.tabs.openSessions = { _, _ in }
+            #expect(await device(rig, signed("glass-40")) == .refused(MacAgentTabs.didNotOpen))
+        }
+    }
+
+    @Test("while the tab opens, the session made again, a second tab on it, or agent tabs turned off: refused, nothing allowed")
+    func deviceChangedWhileOpening() async throws {
+        try await withRig(tabs: 1) { rig in
+            rig.fake.created = "1799999000"
+            let open = rig.tabs.openSessions
+            rig.tabs.openSessions = { targets, into in
+                open(targets, into)
+                rig.fake.created = "1799999999"
+            }
+            #expect(await device(rig, signed("glass-40")) == .refused(MacAgentTabs.sessionGone))
+
+            rig.fake.created = "1799999000"
+            rig.tabs.openSessions = { targets, into in
+                open(targets, into)
+                open(targets, into)
+            }
+            #expect(await device(rig, signed("glass-41")) == .refused(MacAgentTabs.sessionInTabs(2)))
+
+            rig.tabs.openSessions = { targets, into in
+                open(targets, into)
+                rig.tabs.isEnabled = { false }
+            }
+            #expect(await device(rig, signed("glass-42")) == .refused(MacAgentTabs.off))
+            #expect(rig.window.tabs.allSatisfy { !$0.agentRole.allowsCoordination })
+        }
+    }
+
+    @Test("a tab that came after the device stopped waiting: left as it was, never allowed behind the device's back")
+    func deviceTooLate() async throws {
+        try await withRig(tabs: 1) { rig in
+            rig.fake.created = "1799999000"
+            let start = ContinuousClock.now
+            var elapsed: Duration = .zero
+            rig.tabs.now = { start + elapsed }
+            let open = rig.tabs.openSessions
+            rig.tabs.openSessions = { targets, into in
+                open(targets, into)
+                elapsed = MacAgentTabs.deviceDeadline + .seconds(1)
+            }
+            #expect(await device(rig, signed("glass-40")) == .refused(MacAgentTabs.tooLate))
+            #expect(rig.window.tabs.allSatisfy { !$0.agentRole.allowsCoordination })
+            // Within the time: done.
+            rig.tabs.openSessions = { targets, into in
+                open(targets, into)
+                elapsed = MacAgentTabs.deviceDeadline
+            }
+            elapsed = .zero
+            #expect(await device(rig, signed("glass-41")).ok)
+        }
+    }
+
+    @Test("a stop that arrives while an allow waits for its tab is done after it: the tab ends stopped")
+    func deviceStopWhileOpening() async throws {
+        try await withRig(tabs: 1) { rig in
+            rig.fake.created = "1799999000"
+            rig.tabs.openWait = .seconds(5)
+            rig.tabs.pause = { _ in await Task.yield() }
+            // The tab comes when the test says, as Active's takes a moment.
+            var pending: [TerminalTmuxTarget] = []
+            rig.tabs.openSessions = { targets, into in
+                rig.fake.opened.append((targets, into))
+                pending += targets
+            }
+            let allowing = Task { await device(rig, signed("glass-40")) }
+            while pending.isEmpty { await Task.yield() }
+            let stopping = Task { await device(rig, signed("glass-40", allow: false)) }
+            for _ in 0..<50 { await Task.yield() }
+            for target in pending {
+                if let tab = rig.window.addTab() { rig.fake.openedSessions[tab.workspaceID] = target.name }
+            }
+            #expect(await allowing.value.ok)
+            #expect(await stopping.value.ok)
+            let tab = try #require(rig.window.tabs.first { rig.fake.openedSessions[$0.workspaceID] == "glass-40" })
+            #expect(!tab.agentRole.allowsCoordination, "the person's last word")
+            #expect(rig.fake.opened.count == 1)
+        }
+    }
 }
 
 @Suite("glass: the command line")
@@ -938,6 +1195,29 @@ struct AgentTabsCommandTests {
         let workers = [AgentTabs.Worker(handle: "w2kx", name: "tests", agent: "Codex", state: "working")]
         #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: workers), verb: .list) == "w2kx\ttests\tCodex\tworking\t-")
         #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: []), verb: .list) == "No tabs opened from this one.")
+    }
+
+    @Test("glass device: one signed request, passed as given; its output always a line the device reads")
+    func deviceCommand() throws {
+        let request = try AgentTabs.parse(["device", "abc.def"])
+        #expect(request.verb == .device && request.grant == "abc.def")
+        #expect(throws: AgentTabs.ParseError.self) { try AgentTabs.parse(["device"]) }
+        #expect(throws: AgentTabs.ParseError.self) { try AgentTabs.parse(["device", "a", "b"]) }
+        #expect(AgentTabs.deviceOutput(of: .failure("x")) == AgentTabs.unansweredMarker)
+        #expect(AgentTabs.deviceOutput(of: .dropped) == AgentTabs.unansweredMarker)
+        #expect(AgentTabs.deviceOutput(of: .reply(AgentTabs.Reply(ok: true, text: "allowed")))
+                == #"{"ok":true,"text":"allowed"}"#)
+        // The device's side reads the same marker and finds the command where the Mac puts it.
+        #expect(AgentTabs.unansweredMarker == TerminalCoordinationAsk.unansweredMarker)
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        #expect(MacAgentTabsServer.commandPath == home + "/" + TerminalCoordinationAsk.commandPath)
+        // The app's signed word passes through glass whole, and the device believes it.
+        let key = SymmetricKey(size: .bits256)
+        let grant = TerminalCoordinationGrant(session: "glass-1", created: 1_799_999_000, allow: false, app: "this-mac/1",
+                                              device: "iPhone")
+        let printed = AgentTabs.deviceOutput(of: .reply(AgentTabs.Reply(ok: true, text: "not allowed",
+                                                                        proof: grant.proof(with: key))))
+        #expect(TerminalCoordinationAsk.answer(printed, machine: "alpha", to: grant, key: key) == nil, "\(printed)")
     }
 }
 #endif
