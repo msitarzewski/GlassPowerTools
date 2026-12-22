@@ -154,8 +154,8 @@ struct ClientTests {
         server += [1, 0, 0, 0]
         server += [UInt8](repeating: 0, count: 16)
         server += [0, 0, 0, 1]
-        server += rectHeader(0, 0, 3, 3, 1)
-        server += [0, 0, 0, 0]
+        server += rectHeader(0, 0, 3, 3, 0)
+        server += [UInt8](repeating: 7, count: 36)
         let collected = Collected()
         let client = VNCClient(configuration: VNCConfiguration(host: "x", password: ""), callbacks: collected.callbacks,
                                source: MemoryByteSource(server), sink: MemoryByteSink())

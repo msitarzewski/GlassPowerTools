@@ -661,12 +661,41 @@ public final class VNCClient: Sendable {
 
     // MARK: Server messages
 
+    /// How long a resized picture may wait to be painted in full: after it, what has arrived is shown, so a server
+    /// that never paints all of it does not leave the old picture up.
+    static let blankPictureLimit: Duration = .seconds(3)
+
+    /// Whether everything asked for has been painted: each display's part of it, where the server lists them, as
+    /// nothing says the gaps between displays are sent.
+    private static func isPainted(_ framebuffer: RFBFramebuffer, planner: RFBStreamPlanner) -> Bool {
+        guard let asked = planner.requestedArea else { return false }
+        let displays = planner.currentDisplays.map { RFBRectangle(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+            .filter { asked.intersects($0) }
+        let parts = displays.map { display in
+            let x = max(asked.x, display.x), y = max(asked.y, display.y)
+            return RFBRectangle(x: x, y: y, width: min(asked.maxX, display.maxX) - x, height: min(asked.maxY, display.maxY) - y)
+        }
+        return (parts.isEmpty ? [asked] : parts).allSatisfy { framebuffer.isPainted(in: $0) }
+    }
+
     private func updateLoop(framebuffer: RFBFramebuffer) async throws {
         let decoder = RFBRectangleDecoder()
         let cursors = RFBAppleCursorCache()
         // The framebuffer before a Mac's last layout made it smaller: pictures it had sent by then are still in that size.
         var sizeBeforeLayout: (width: Int, height: Int)?
         let apple = planner.serverDialect == .apple
+        // **A resized framebuffer is blank until the server paints it, and is not handed on before that.** A Retina
+        // Mac is asked for half its size as soon as it has connected, so the desktop came up, went black and came
+        // back (the owner, on an iPhone, 2026-12-22: "a slight flash when the Desktop shows for the first time").
+        // The last picture stays up meanwhile, and the displays' new places wait with it: they are in the new
+        // picture's pixels.
+        var blankSince: ContinuousClock.Instant?
+        var heldScreens: [VNCScreen]?
+        var handedOnPicture = false
+        func publish(_ screens: [VNCScreen]) {
+            if blankSince != nil, handedOnPicture, !planner.holdingForDisplay, !planner.isHighPerformance { heldScreens = screens }
+            else { callbacks.screens(screens) }
+        }
         while true {
             try checkCancelled()
             // A connection for one display whose Mac did not switch to it ends: it was opened to send
@@ -765,6 +794,7 @@ public final class VNCClient: Sendable {
                             callbacks.cursorPosition(point.x, point.y)
                         }
                     case .desktopSize:
+                        if rect.width != framebuffer.width || rect.height != framebuffer.height { blankSince = .now }
                         try framebuffer.resize(width: rect.width, height: rect.height)
                         state.setFramebufferSize(width: rect.width, height: rect.height)
                         // Its contents are undefined now (RFC 6143 §7.8.2): ask for all of it.
@@ -789,11 +819,12 @@ public final class VNCClient: Sendable {
                         // The rectangle carries the new framebuffer size, so validate against it.
                         let boundsWidth = rect.width > 0 ? rect.width : framebuffer.width
                         let boundsHeight = rect.height > 0 ? rect.height : framebuffer.height
-                        callbacks.screens(screens.compactMap { $0.validated(inFramebufferWidth: boundsWidth, height: boundsHeight) })
+                        let valid = screens.compactMap { $0.validated(inFramebufferWidth: boundsWidth, height: boundsHeight) }
                         // x carries the reason, y the status; only a successful change resizes.
                         if rect.y == 0, rect.width > 0, rect.height > 0,
                            rect.width != framebuffer.width || rect.height != framebuffer.height {
                             try framebuffer.resize(width: rect.width, height: rect.height)
+                            blankSince = .now
                             state.setFramebufferSize(width: rect.width, height: rect.height)
                             planner.framebufferResized(width: rect.width, height: rect.height)
                             pump()
@@ -801,6 +832,7 @@ public final class VNCClient: Sendable {
                         } else if rect.y != 0, rect.x == 1 {
                             VNCDiagnostics.note(Self.logger, .default, category: "client", "event=resize-refused status=\(rect.y)")
                         }
+                        publish(valid)
                     case .appleDisplayLayout:
                         // A Mac's displays, the framebuffer's size and the scale in force
                         // (`RFBAppleDisplays.swift`). A Mac listing DisplayInfo sends no
@@ -820,6 +852,7 @@ public final class VNCClient: Sendable {
                             if (try? RFBFramebuffer.validate(width: size.width, height: size.height)) != nil {
                                 sizeBeforeLayout = (framebuffer.width, framebuffer.height)
                                 try framebuffer.resize(width: size.width, height: size.height)
+                                blankSince = .now
                                 state.setFramebufferSize(width: size.width, height: size.height)
                                 changed = true
                             } else {
@@ -833,7 +866,7 @@ public final class VNCClient: Sendable {
                         VNCDiagnostics.note(Self.logger, .default, category: "client", "event=apple-display-layout version=\(layout.version) records=\(layout.records.count) displays=\(screens.count) framebuffer=\(layout.framebufferWidth)x\(layout.framebufferHeight) current=\(current) scale=\(layout.serverScale) state=\(layout.sessionState)")
                         callbacks.appleDisplayMetadata(.layout(layout))
                         // A layout none of whose displays holds up leaves the last list in place.
-                        if !screens.isEmpty { callbacks.screens(screens) }
+                        if !screens.isEmpty { publish(screens) }
                         mediaLayoutArrived(width: framebuffer.width, height: framebuffer.height)
                         pump()
                     case .appleMediaStream:
@@ -899,9 +932,18 @@ public final class VNCClient: Sendable {
                 // In High Performance the picture is the media stream's; the Mac's own pixels, a login's
                 // push or a lone pixel, are not shown over it.
                 let highPerformance = planner.isHighPerformance
-                let delivers = changed && !planner.holdingForDisplay && !highPerformance
+                let shows = !planner.holdingForDisplay && !highPerformance
+                var completed = false
+                if shows, let since = blankSince,
+                   Self.isPainted(framebuffer, planner: planner) || ContinuousClock.now - since >= Self.blankPictureLimit {
+                    blankSince = nil
+                    completed = true
+                }
+                let delivers = shows && blankSince == nil && (changed || completed)
                 if highPerformance { offerMedia(framebufferWidth: framebuffer.width, height: framebuffer.height) }
                 if delivers {
+                    if let screens = heldScreens { heldScreens = nil; callbacks.screens(screens) }
+                    handedOnPicture = true
                     callbacks.frame(framebuffer.width, framebuffer.height, framebuffer.snapshot())
                 }
                 state.noteUpdate(rectangles: rectangles.count, delivered: delivers)

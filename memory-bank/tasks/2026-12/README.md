@@ -184,3 +184,5 @@
   [2026-12-21_desktop-magnifier.md](2026-12-21_desktop-magnifier.md).
 - 2026-12-21 — [The terminal host stops when several local terminals start tmux at once](2026-12-21_terminal-host-race.md):
   cause reproduced in the macOS 26 and 27.3 VMs; fixed and tested, in no build yet. Committed 2026-12-21, not pushed.
+- 2026-12-22 — [A black blink just after a Mac's desktop appears](2026-12-22_desktop-first-flash.md): a resized picture was shown
+  blank before the Mac had painted it; now the last one stays until the new one is whole. Tested, committed 2026-12-22, in no build yet.

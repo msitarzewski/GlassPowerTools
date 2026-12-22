@@ -40,6 +40,20 @@ public final class RFBFramebuffer {
         return total == 0 ? nil : lit * 100 / total
     }
 
+    /// Whether the server has painted all of `rect`, on a grid of samples: a new framebuffer's pixels are clear, and
+    /// every pixel a server paints is opaque.
+    func isPainted(in rect: RFBRectangle, samples: Int = 32) -> Bool {
+        guard let area = rect.clipped(width: width, height: height), area.width > 0, area.height > 0 else { return false }
+        for row in 0..<samples {
+            let y = area.y + (area.height * (2 * row + 1)) / (2 * samples)
+            for column in 0..<samples {
+                let x = area.x + (area.width * (2 * column + 1)) / (2 * samples)
+                if pixels[(y * width + x) * 4 + 3] == 0 { return false }
+            }
+        }
+        return true
+    }
+
     /// Contents after a resize are undefined until the next full update, as RFC 6143 §7.8.2 permits.
     public func resize(width: Int, height: Int) throws {
         try Self.validate(width: width, height: height)

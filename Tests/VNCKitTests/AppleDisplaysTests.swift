@@ -45,6 +45,11 @@ enum MacLayout {
         [0, 0, 0, 1] + rectangleHeader(0, 0, 0, 0, .appleDisplayLayout) + wire(payload)
     }
 
+    /// An update that paints the whole framebuffer, or the part of it above `height`.
+    static func picture(width: Int, height: Int) -> [UInt8] {
+        [0, 0, 0, 1] + rectangleHeader(0, 0, width, height, .raw) + [UInt8](repeating: 7, count: width * height * 4)
+    }
+
     static func rectangleHeader(_ x: Int, _ y: Int, _ width: Int, _ height: Int, _ encoding: RFBEncoding) -> [UInt8] {
         UInt16(x).bigEndianBytes + UInt16(y).bigEndianBytes + UInt16(width).bigEndianBytes + UInt16(height).bigEndianBytes
             + encoding.rawValue.bigEndianBytes
@@ -433,8 +438,8 @@ struct AppleDisplaysClientTests {
         var mac = MacLayout.greeting(width: 4480, height: 1800)
         mac += MacLayout.update(MacLayout.mixedPayload)
         mac += MacLayout.update(MacLayout.halved())
-        // A pixel in the scaled framebuffer's last column: outside it until the layout resized it.
-        mac += [0, 0, 0, 1] + MacLayout.rectangleHeader(2239, 899, 1, 1, .raw) + [1, 2, 3, 0]
+        // The scaled picture, in full.
+        mac += MacLayout.picture(width: 2240, height: 900)
         let seen = Seen()
         let sink = MemoryByteSink()
         let client = VNCClient(configuration: VNCConfiguration(host: "mac.example", password: ""), callbacks: seen.callbacks(),
@@ -465,6 +470,57 @@ struct AppleDisplaysClientTests {
         #expect(encodingsIndex < scaleIndex)
     }
 
+    /// A Retina Mac's opening, as an iPhone's log has it: the desktop at its own size, then at half of it, which the app
+    /// asks for as soon as it has connected.
+    @Test("a Mac changing its picture's size never shows a blank one: the last picture stays until the new one is whole")
+    func noBlankPictureAsTheSizeChanges() async throws {
+        let full = MacDisplay(id: 1, density: 2, logical: (0, 0, 40, 60), backing: (0, 0, 80, 120), flags: 1)
+        let half = MacDisplay(id: 1, density: 2, scale: 0.5, logical: (0, 0, 40, 60), backing: (0, 0, 40, 60), flags: 1)
+        let source = MemoryByteSource(MacLayout.greeting(width: 120, height: 80), holdsOpen: true)
+        let log = Seen.Box<[String]>([])
+        var callbacks = VNCClientCallbacks()
+        callbacks.screens = { value in log.update { $0.append("displays \(value.map { "\($0.width)x\($0.height)" }.joined(separator: ","))") } }
+        callbacks.frame = { width, height, pixels in
+            let blank = stride(from: 3, to: pixels.count, by: 4).filter { pixels[$0] == 0 }.count
+            log.update { $0.append("picture \(width)x\(height) blank=\(blank)") }
+        }
+        callbacks.bell = { log.update { $0.append("bell") } }
+        let client = VNCClient(configuration: VNCConfiguration(host: "mac.example", password: ""), callbacks: callbacks,
+                               source: source, sink: MemoryByteSink(), close: { await source.close() })
+        let run = Task { try? await client.run() }
+        defer { client.cancel(); run.cancel() }
+        await source.append(MacLayout.update(MacLayout.payload(points: (60, 40), framebuffer: (120, 80), displays: [full])))
+        await source.append(MacLayout.picture(width: 120, height: 80))
+        await source.append(MacLayout.update(MacLayout.payload(points: (60, 40), framebuffer: (60, 40), displays: [half])))
+        // Half of the new picture, the bell to mark the moment, then the whole of it.
+        await source.append(MacLayout.picture(width: 60, height: 20) + [2])
+        await source.append(MacLayout.picture(width: 60, height: 40))
+        await source.close()
+        _ = await run.value
+        #expect(log.value == ["displays 120x80", "picture 120x80 blank=0", "bell", "displays 60x40", "picture 60x40 blank=0"],
+                "the displays move with the picture they are places in, not before it")
+    }
+
+    @Test("a server that never paints all of a resized picture has what it sent shown after the limit")
+    func partlyPaintedPictureIsShownInTheEnd() async throws {
+        let source = MemoryByteSource(MacLayout.greeting(width: 4480, height: 1800), holdsOpen: true)
+        let seen = Seen()
+        let client = VNCClient(configuration: VNCConfiguration(host: "mac.example", password: ""), callbacks: seen.callbacks(),
+                               source: source, sink: MemoryByteSink(), close: { await source.close() })
+        let run = Task { try? await client.run() }
+        defer { client.cancel(); run.cancel() }
+        await source.append(MacLayout.update(MacLayout.halved()) + MacLayout.picture(width: 8, height: 8))
+        try await waitUntil { !seen.screens.isEmpty }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(seen.frames.isEmpty, "held while it is mostly blank")
+        try await Task.sleep(for: VNCClient.blankPictureLimit)
+        await source.append(MacLayout.picture(width: 8, height: 8))
+        try await waitUntil { !seen.frames.isEmpty }
+        #expect(seen.frames == ["2240x900"])
+        await source.close()
+        _ = await run.value
+    }
+
     @Test("a picture the Mac drew before its layout made it smaller is read and dropped, and the session goes on")
     func pictureFromBeforeTheLayout() async throws {
         // One solid ZRLE tile; the second rectangle's deflate block follows on the first's stream.
@@ -477,7 +533,7 @@ struct AppleDisplaysClientTests {
         mac += MacLayout.rectangleHeader(4000, 1000, 8, 8, .copyRect) + [0, 1, 0, 1]
         mac += MacLayout.rectangleHeader(4479, 1799, 1, 1, .raw) + [9, 9, 9, 0]
         // The new size's own picture, in step after them.
-        mac += [0, 0, 0, 1] + MacLayout.rectangleHeader(2239, 899, 1, 1, .raw) + [1, 2, 3, 0]
+        mac += MacLayout.picture(width: 2240, height: 900)
         let seen = Seen()
         let client = VNCClient(configuration: VNCConfiguration(host: "mac.example", password: ""), callbacks: seen.callbacks(),
                                source: MemoryByteSource(mac), sink: MemoryByteSink())

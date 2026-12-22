@@ -453,7 +453,7 @@ struct OneDisplayClientTests {
                         MacDisplay(id: 1, density: 1, scale: 0.5, logical: (0, 1600, 800, 2880), backing: (0, 1600, 400, 2240))]
         await source.append(MacLayout.update(MacLayout.payload(points: (2880, 900), framebuffer: (1600, 900), current: 4,
                                                                displays: selected)))
-        await source.append([0, 0, 0, 1] + MacLayout.rectangleHeader(1599, 899, 1, 1, .raw) + [1, 2, 3, 0])
+        await source.append(MacLayout.picture(width: 1600, height: 900))
         try await waitUntil { !seen.frames.isEmpty }
         // The whole-desktop pixel was read before this layout, so a frame of it would be here first.
         #expect(seen.frames.allSatisfy { $0 == "1600x900" }, "only the display's own pixels are handed on, never the whole desktop")
