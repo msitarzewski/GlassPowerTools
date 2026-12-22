@@ -192,8 +192,18 @@ nonisolated enum MacTmuxService {
 
     enum Outcome: Equatable { case alreadyRunning, started, couldNotStart, unanswered }
 
+    /// One caller at a time takes the job out or puts it in (2026-12-21). Terminals reopening together each found no
+    /// server, and each took the job out before loading it: the second ended the host the first had just started. tmux
+    /// stayed (`AbandonProcessGroup`), the second host's tmux found the socket taken and ended, and the server was left
+    /// with no host, answering for itself (reproduced in the macOS 26 and 27 VMs with two callers).
+    private static let turn = NSLock()
+    /// When a start last failed, by the job's label; read and written in `turn`. Callers that were waiting then take that
+    /// failure as theirs: each trying again in turn would keep the last of fifty terminals waiting for minutes.
+    nonisolated(unsafe) private static var failed: [String: ContinuousClock.Instant] = [:]
+
     /// A tmux server runs, under launchd if this call started it. `host` is asked only when one is to be started. One
-    /// tmux doesn't say runs or not (`ServerState.unanswered`) is left as it is: `unanswered`.
+    /// tmux doesn't say runs or not (`ServerState.unanswered`) is left as it is: `unanswered`. Callers that find none
+    /// take turns, and look again when theirs comes (`turn`).
     @discardableResult
     static func ensureServer(host: @autoclosure () -> String, tmux: String, environment: [String: String],
                              label: String = label,
@@ -207,11 +217,33 @@ nonisolated enum MacTmuxService {
         func state() -> ServerState {
             serverState(tmux: tmux, serverArguments: serverArguments, environment: environment, connects: connects, ask: ask)
         }
+        let asked = ContinuousClock.now
+        // Without a turn first: a server that runs, nearly always, costs no wait.
         switch state() {
         case .running: return .alreadyRunning
         case .unanswered: return .unanswered
         case .absent: break
         }
+        turn.lock()
+        defer { turn.unlock() }
+        // Started, or not, by another while this one waited.
+        switch state() {
+        case .running: return .alreadyRunning
+        case .unanswered: return .unanswered
+        case .absent: break
+        }
+        if let last = failed[label], last >= asked { return .couldNotStart }
+        let outcome = start(host: host(), tmux: tmux, environment: environment, label: label,
+                            serverArguments: serverArguments, jobURL: jobURL, state: state, run: run, wait: wait)
+        failed[label] = outcome == .couldNotStart ? ContinuousClock.now : nil
+        return outcome
+    }
+
+    /// Has launchd start a server, when none runs; only in `turn`.
+    private static func start(host: @autoclosure () -> String, tmux: String, environment: [String: String],
+                              label: String, serverArguments: [String], jobURL: URL?, state: () -> ServerState,
+                              run: (_ executable: String, _ arguments: [String]) -> String?,
+                              wait: (Duration) -> Void) -> Outcome {
         guard let jobURL else { return .couldNotStart }
         do {
             try FileManager.default.createDirectory(at: jobURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -299,6 +331,9 @@ nonisolated enum MacTmuxService {
 
     static func stopServer(tmux: String, label: String = label, serverArguments: [String] = [],
                            run: (_ executable: String, _ arguments: [String]) -> String? = { MacLocalTmux.run($0, $1) }) {
+        // In turn, so a server being started isn't left without its host.
+        turn.lock()
+        defer { turn.unlock() }
         _ = run(tmux, serverArguments + ["kill-server"])
         _ = run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"])
         logger.notice("This Mac's tmux server was ended from Settings")

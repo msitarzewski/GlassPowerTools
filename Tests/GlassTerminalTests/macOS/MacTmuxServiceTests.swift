@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import os
 import Testing
 @testable import GlassTerminal
 
@@ -260,6 +261,101 @@ nonisolated struct MacTmuxServiceTests {
         try FileManager.default.removeItem(atPath: socket)
         #expect(MacTmuxService.serverState(tmux: waits, serverArguments: ["-S", socket], environment: [:]) == .unanswered)
         #expect(ContinuousClock.now - began < .seconds(5))
+    }
+
+    /// launchd as the start sees it, for callers on several threads: a job loaded has a server a moment later, and one
+    /// taken out while its server runs ends that server's host. `takes` false: launchd refuses the job.
+    final class Launchd: @unchecked Sendable {
+        private let lock = NSLock()
+        private let takes: Bool
+        private var running = false
+        private var counts = (loads: 0, hostsEnded: 0)
+        init(takes: Bool = true) { self.takes = takes }
+
+        var state: MacTmuxService.ServerState { lock.withLock { running ? .running : .absent } }
+        var loads: Int { lock.withLock { counts.loads } }
+        var hostsEnded: Int { lock.withLock { counts.hostsEnded } }
+
+        func run(_ executable: String, _ arguments: [String]) -> String? {
+            // As long as launchctl takes, so callers overlap.
+            Thread.sleep(forTimeInterval: 0.02)
+            return lock.withLock {
+                if arguments.first == "bootout" {
+                    if running { counts.hostsEnded += 1 }
+                    return nil
+                }
+                counts.loads += 1
+                running = takes
+                return takes ? "" : nil
+            }
+        }
+    }
+
+    /// What `callers` threads are each told, all of them having found no server before any starts one.
+    static func ensureTogether(_ callers: Int, _ launchd: Launchd) throws -> [MacTmuxService.Outcome] {
+        let folder = URL(fileURLWithPath: "/tmp/gpt-tmuxturn-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let label = "com.glasspowertools.tmux.test.\(UUID().uuidString.prefix(8))"
+        let gate = NSCondition()
+        let outcomes = OSAllocatedUnfairLock<[MacTmuxService.Outcome]>(initialState: [])
+        let looked = OSAllocatedUnfairLock(initialState: 0)
+        let group = DispatchGroup()
+        for _ in 0..<callers {
+            group.enter()
+            Thread {
+                var first = true
+                let outcome = MacTmuxService.ensureServer(
+                    host: "/h", tmux: "/t", environment: [:], label: label, serverArguments: ["-S", folder.path + "/s"],
+                    jobURL: folder.appendingPathComponent("job.plist"), connects: { _ in false },
+                    ask: { _, _, _ in
+                        let state = launchd.state
+                        guard first else { return state }
+                        first = false
+                        // Held until every caller has looked.
+                        gate.lock()
+                        looked.withLock { $0 += 1 }
+                        gate.broadcast()
+                        while looked.withLock({ $0 }) < callers, gate.wait(until: Date(timeIntervalSinceNow: 10)) {}
+                        gate.unlock()
+                        return state
+                    },
+                    run: launchd.run)
+                outcomes.withLock { $0.append(outcome) }
+                group.leave()
+            }.start()
+        }
+        try #require(group.wait(timeout: .now() + 30) == .success, "every caller is answered")
+        return outcomes.withLock { $0 }
+    }
+
+    /// 2026-12-21: the owner's tmux ran with no host. Terminals reopening together each took the job out.
+    @Test("terminals that find no server together start one between them, and none ends its host")
+    func together() throws {
+        let launchd = Launchd()
+        let outcomes = try Self.ensureTogether(8, launchd)
+        #expect(outcomes.filter { $0 == .started }.count == 1)
+        #expect(outcomes.filter { $0 == .alreadyRunning }.count == 7)
+        #expect(launchd.loads == 1, "the job is loaded once")
+        #expect(launchd.hostsEnded == 0, "a running server's job is never taken out")
+    }
+
+    @Test("when launchd won't start a server, terminals waiting for it take that answer rather than each trying again")
+    func togetherRefused() throws {
+        let launchd = Launchd(takes: false)
+        let outcomes = try Self.ensureTogether(8, launchd)
+        #expect(outcomes == Array(repeating: .couldNotStart, count: 8))
+        #expect(launchd.loads == 1)
+        // One that asks afterwards tries for itself.
+        let folder = URL(fileURLWithPath: "/tmp/gpt-tmuxturn-\(UUID().uuidString.prefix(8))")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let label = "com.glasspowertools.tmux.test.\(UUID().uuidString.prefix(8))"
+        for _ in 0..<2 {
+            #expect(MacTmuxService.ensureServer(host: "/h", tmux: "/t", environment: [:], label: label,
+                                                jobURL: folder.appendingPathComponent("job.plist"), connects: { _ in false },
+                                                ask: { _, _, _ in launchd.state }, run: launchd.run) == .couldNotStart)
+        }
+        #expect(launchd.loads == 3)
     }
 
     @Test("ending the server from Settings ends tmux, then takes the job out")
