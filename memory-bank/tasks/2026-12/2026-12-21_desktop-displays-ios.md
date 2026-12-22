@@ -94,4 +94,4 @@ Breaks (`<work>/kb-green/displays-breaks2.zsh`), each caught:
 
 0.4.721 (Release, development signed) built for Vision Pro, iOS and macOS from a snapshot; on the Mac 15:54 (read
 back 0.4.721, no crash report, tmux server up), the Duo 15:54 (read back 0.4.721, no new crash report); the headset
-waiting to be reachable (`<work>/install-721-devices.zsh`, six hours). Committed 2026-12-21, not pushed.
+waiting to be reachable (`<work>/install-721-devices.zsh`, six hours). Committed 2026-12-21, pushed 2026-12-21.

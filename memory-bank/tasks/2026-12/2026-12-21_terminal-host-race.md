@@ -36,7 +36,7 @@ No session was lost in any round.
 In both VMs the job was left loaded and stopped; on the Mac it was not loaded at all. When the host ended there is not
 known. The race is the likely cause, not a proven one for that launch.
 
-## Fixed (2026-12-21, committed, not pushed; in no build yet)
+## Fixed (2026-12-21, committed, pushed 2026-12-21; in no build yet)
 - `MacTmuxService.ensureServer`: a caller that finds no server takes a turn (`turn`), looks again, and only then takes
   the job out and loads it. A running server is still found without a turn.
 - Callers waiting while a start fails take that failure (`failed`), so many terminals don't each wait out 3 seconds.

@@ -73,7 +73,7 @@ keyboard tools icon green?" The pinch menu: "Keep it". D123.
   device installer was stopped before any device was reachable. 0.4.714 carries the fix.
 
 ## Status
-Committed `65757dfe` (not pushed). On the headset since 0.4.716 (installed 2026-12-19 19:34). **The owner's look
+Committed `65757dfe` (pushed 2026-12-21). On the headset since 0.4.716 (installed 2026-12-19 19:34). **The owner's look
 (2026-12-20, on the headset):** "That green keyboard is amazing."
 - **0.4.714 checks** (2026-12-19): the whole `GlassTerminalOrnamentUITests` class on the visionOS 27.2 simulator,
   15 of 15 pass (`ornament-all2.log`), the two Keys tests among them; `GlassTerminalTests` on macOS, 1,700 pass;
@@ -115,4 +115,4 @@ Committed `65757dfe` (not pushed). On the headset since 0.4.716 (installed 2026-
 - **Installed** 0.4.717 on the Mac 12:57 (read back; tmux server kept; no crash report) and the headset when it came
   within reach, 13:15 (read back 0.4.717; its one crash report is 2026-12-19 11:26, known). The Duo 13:32 (read back
   0.4.717; its crash reports 2026-12-14, 12-15 and 12-18, all before, none new).
-- **Committed** with the documentation sweep as `c0a4809d` at his word ("go ahead", 2026-12-20); not pushed.
+- **Committed** with the documentation sweep as `c0a4809d` at his word ("go ahead", 2026-12-20); pushed 2026-12-21.

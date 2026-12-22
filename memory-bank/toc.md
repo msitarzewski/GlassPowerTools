@@ -182,6 +182,19 @@ source applications are obsolete and no longer compile.
 | [Vision Pro's orb dock as a bar (D119)](tasks/2026-12/2026-12-16_vision-dock-column.md) | Why the column climbed out of view; the bar of every window, five sizes, sized by its content, up while Into the Dock is on (0.4.705) |
 | [Focus Mode environments that move (D120)](tasks/2026-12/2026-12-17_focus-live-environments.md) | Aurora and Contours, an experiment: motion without shaders on visionOS, the room sensed by ARKit, the immersion each opens with, what the simulator showed and can't (0.4.706) |
 | [Focus Mode: the rest of the list, grouped (D121)](tasks/2026-12/2026-12-18_focus-room-effects.md) | Paint, Stained Glass, Wireframe on the room; Lava, Quicksilver, Anemone, Bubbles in it, clear of the windows (`FocusWindowsAhead`); Tunnel and Dunes; In Your Room / Environments / Yours (0.4.708) |
+| [The library's lock across suspension](tasks/2026-12/2026-12-19_library-lock-suspension.md) | Three closures of the app on the Duo for holding a file lock as iOS suspended it; background time is held across the lock (0.4.709) |
+| [The green Keys button (D123)](tasks/2026-12/2026-12-19_vision-keyboard-green.md) | Vision Pro shows which window typing goes to, and a pinch gives a terminal the keys (0.4.713, 0.4.717) |
+| [Allow Coordination from other devices (D124)](tasks/2026-12/2026-12-19_coordination-from-devices.md) | The Mac's switch from Vision Pro, iPad and iPhone, each request signed (0.4.715) |
+| [Agent tabs scattered after a relaunch](tasks/2026-12/2026-12-19_agent-tabs-scattered.md) | Two sessions in one window place; the tabs kept after their agent (0.4.716) |
+| [An agent's tabs go where it goes (D125)](tasks/2026-12/2026-12-20_agent-tabs-follow.md) | Moving the lead to another window takes the tabs its agent opened (0.4.718) |
+| [An agent's tabs collapse under it (D126)](tasks/2026-12/2026-12-20_agent-tabs-fold.md) | The count in place of the connector, what still shows, and why the first click did nothing (0.4.719–0.4.720) |
+| [A desktop's displays on iPhone, Duo and iPad](tasks/2026-12/2026-12-21_desktop-displays-ios.md) | Done on every page of Settings; Display Windows only where windows open (0.4.721) |
+| [The Duo's keyboard under a desktop](tasks/2026-12/2026-12-21_duo-keyboard-owner.md) | A hidden terminal holding the keys, a hang not reproduced, a Mac session lost to a change of scale (0.4.722) |
+| [One of a computer's displays at a time on a phone](tasks/2026-12/2026-12-21_phone-one-display.md) | The main display first, the Displays button, the choice kept (0.4.723) |
+| [The Magnifier, and Trackpad on the Duo](tasks/2026-12/2026-12-21_desktop-magnifier.md) | A glass lens on the remote pointer, from the remote's own pixels (0.4.724–0.4.725) |
+| [The terminal host stops when terminals open together](tasks/2026-12/2026-12-21_terminal-host-race.md) | The race, reproduced in VMs, and the turns that end it (in no build yet) |
+| [A black blink as a Mac's desktop appears](tasks/2026-12/2026-12-22_desktop-first-flash.md) | A resized picture held until it is painted (in no build yet) |
+| [Documentation and pictures to 0.4.725](tasks/2026-12/2026-12-22_documentation-0.4.725.md) | What was checked, corrected and photographed again, and what was left |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

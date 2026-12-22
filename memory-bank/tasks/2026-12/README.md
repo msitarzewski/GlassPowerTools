@@ -125,64 +125,66 @@
     two rounds): a layout read dropped before its first pass, a limit counted from its timer, both fixed; nine breaks
     caught. The ten-terminal test counts dials; SwiftTerm S9 (a shell's exit status read too early; agy's review,
     3f9e647a). The pointer at Glass 0: [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md).
-  - **Committed** 0.4.706–0.4.710 as `cb4f7212` at his "Go ahead and commit" (not pushed).
+  - **Committed** 0.4.706–0.4.710 as `cb4f7212` at his "Go ahead and commit" (pushed 2026-12-21).
   - **Late afternoon, 0.4.711:** Vision Pro's dock, depth only for a window that wants you, and Connections an orb's
     size (his words from the headset; D119 amended):
     [2026-12-16_vision-dock-column.md](2026-12-16_vision-dock-column.md), "Depth only for needs you". Uncommitted.
   - **Evening, 0.4.712 (D122):** at Glass 0 a Vision Pro window keeps 2% of its glass so the pointer can get in (his
     test on 0.4.709: "Verified. 2% works."), replacing 0.4.710's paint:
-    [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md). Committed with 0.4.711 as `43c64ff5` (not pushed).
+    [2026-12-02_vision-pointer.md](2026-12-02_vision-pointer.md). Committed with 0.4.711 as `43c64ff5` (pushed 2026-12-21).
 - 2026-12-19 — [Vision Pro: the Keys button turns green where typing goes](2026-12-19_vision-keyboard-green.md)
   (0.4.714, D123): his "show me when the keyboard is focused so I don't have to thrash", "filling the keyboard tools
   icon green". UIKit's application key window ("LastOneWins") is the last to post didBecomeKey; watched from launch.
   0.4.713 lost Keys after a key chosen from it (a bar menu's window turns key; every button redrew); 0.4.714 observes
-  only the holder. Simulator UI tests pass and bite. Committed `65757dfe` (not pushed). His look on the headset (2026-12-20): "That green
+  only the holder. Simulator UI tests pass and bite. Committed `65757dfe` (pushed 2026-12-21). His look on the headset (2026-12-20): "That green
   keyboard is amazing."
 - 2026-12-19 — [Allow Coordination from Vision Pro, iPad and iPhone](2026-12-19_coordination-from-devices.md) (0.4.715,
   D124): his "I can't ... set it to allow agents ... on vision OS". The Mac's switch on the other devices; each request
   signed with a key the Mac keeps in iCloud Keychain, run as `glass device` over the tab's SSH connection; the Mac opens
   the session if no tab shows it. Reviewed by Codex and a Claude agent; 1,723 unit tests, 19 breaks caught. The Mac on
-  0.4.715; built again as 0.4.716, on all three. Committed `b1ac90f1` (not pushed).
+  0.4.715; built again as 0.4.716, on all three. Committed `b1ac90f1` (pushed 2026-12-21).
 - 2026-12-19 — [Agent tabs scattered after a relaunch](2026-12-19_agent-tabs-scattered.md) (0.4.716): his "Why are these
   all jacked now?!" tmux held four of his window's places twice (a write gave 9 of 16 sessions places); the Mac took that
   order at its launch. A window now writes a place for every session kept for it, and a Mac window keeps each agent's
-  tabs after it. 1,730 unit tests; eleven breaks caught. On all three. Committed `b1ac90f1` (not pushed).
+  tabs after it. 1,730 unit tests; eleven breaks caught. On all three. Committed `b1ac90f1` (pushed 2026-12-21).
 - 2026-12-20 — Documentation brought to 0.4.716 (his "update all of our documentation, help files, etc."): the release
   notes' overview, README, the site's home and Terminal pages, help index and sync page, SECURITY, PRIVACY, the App
-  Store description (not uploaded) and systemPatterns. Site build passes; not published. Committed `c0a4809d` (not pushed).
+  Store description (not uploaded) and systemPatterns. Site build passes; not published. Committed `c0a4809d` (pushed 2026-12-21).
 - 2026-12-20 — 0.4.717: a pinch takes the keys on Vision Pro, so Keys turns green at the pinch, not the first key (his
   "it doesn't actually light up until I type in a window"; "On pinch is a great sub"). D123 amended. Unit and simulator
   tests pass; two windows not provable in the runner, so the headset decides. On all three; committed `c0a4809d`
-  with the documentation (not pushed). Note:
+  with the documentation (pushed 2026-12-21). Note:
   [2026-12-19_vision-keyboard-green.md](2026-12-19_vision-keyboard-green.md).
 - 2026-12-20 — 0.4.718: an agent's tabs go where it goes (D125; his "do the kids follow?!", then "yes, make the kids
   follow everywhere"): Move Tab to New Window and drags on the Mac, and every move on Vision Pro, iPad and iPhone,
-  carry the tabs its agent opened. 1,738 unit tests; nine breaks caught. Committed 2026-12-21, not pushed. Note:
+  carry the tabs its agent opened. 1,738 unit tests; nine breaks caught. Committed 2026-12-21, pushed 2026-12-21. Note:
   [2026-12-20_agent-tabs-follow.md](2026-12-20_agent-tabs-follow.md).
 - 2026-12-20 — 0.4.719: an agent's tabs collapse under it (D126; his "'turn up' a tab with kids … Like a disclosure"):
   a click at the row's leading edge, where its bar is, or under its mark; the count of hidden tabs in place of the line,
   pulsing while one works; the bar the most urgent of them; a tab that needs you stays shown. Mac sidebar, Vision Pro's
   sidebar, the iPhone's tab list. 0.4.719's click reached nothing (his "doesn't seem to work?"); 0.4.720 fixes it (the
   Mac's `GlassAgentFoldClicks`), simulator fold tests pass, the Mac's click tested in a real list; on the Mac 17:46, the Duo 17:47; the
-  headset out of reach. Committed 2026-12-21, not pushed. Note: [2026-12-20_agent-tabs-fold.md](2026-12-20_agent-tabs-fold.md).
+  headset out of reach. Committed 2026-12-21, pushed 2026-12-21. Note: [2026-12-20_agent-tabs-fold.md](2026-12-20_agent-tabs-fold.md).
 - 2026-12-21 — A desktop's displays on iPhone, Duo and iPad (his "didn't we build in a multiple screen feature", then
   "Verify the display switching UI on iPhone and Duo/iPad?"): Desktop Settings ▸ This Window ▸ Displays ▸ Show passes
   a new UI test on the iPhone, the Duo folded and open in landscape, and the iPad (which also offers a window per
   display). Then both things found on the way fixed at his "Both, yes." (0.4.721): Done on every page of a window's
-  Settings on iPhone and iPad, and Display Windows offered only where a display's window can open. Committed 2026-12-21, not pushed.
+  Settings on iPhone and iPad, and Display Windows offered only where a display's window can open. Committed 2026-12-21, pushed 2026-12-21.
   Note: [2026-12-21_desktop-displays-ios.md](2026-12-21_desktop-displays-ios.md).
 - 2026-12-21 — The Duo's keyboard under a desktop, a hang and a lost Mac session (his "It's a regression - the double
   keyboard/tools row is one example. The app crashed on device."): a terminal out of sight held the keyboard; the desktop
   took the keys inside every update; a picture made smaller by Automatic ended the session. Fixed in 0.4.722; the hang
-  itself not reproduced. Committed 2026-12-21, not pushed. Note: [2026-12-21_duo-keyboard-owner.md](2026-12-21_duo-keyboard-owner.md).
+  itself not reproduced. Committed 2026-12-21, pushed 2026-12-21. Note: [2026-12-21_duo-keyboard-owner.md](2026-12-21_duo-keyboard-owner.md).
 - 2026-12-21 — A phone shows one of a computer's displays at a time (his "fails... both screens showing at once."): the main
-  display first, a Displays button, the choice kept. 0.4.723. Committed 2026-12-21, not pushed. Note:
+  display first, a Displays button, the choice kept. 0.4.723. Committed 2026-12-21, pushed 2026-12-21. Note:
   [2026-12-21_phone-one-display.md](2026-12-21_phone-one-display.md).
 - **2026-12-21 (0.4.724): a Magnifier for remote desktops on iPhone and iPad, and Trackpad on the Duo in every pose.** A
   round glass lens on the pointer, 2.5 times larger, from the remote's own pixels; 0.4.725: larger, less glass, and out of
-  the way while text is typed on the device's keyboard. Committed 2026-12-21, not pushed. Note:
+  the way while text is typed on the device's keyboard. Committed 2026-12-21, pushed 2026-12-21. Note:
   [2026-12-21_desktop-magnifier.md](2026-12-21_desktop-magnifier.md).
 - 2026-12-21 — [The terminal host stops when several local terminals start tmux at once](2026-12-21_terminal-host-race.md):
-  cause reproduced in the macOS 26 and 27.3 VMs; fixed and tested, in no build yet. Committed 2026-12-21, not pushed.
+  cause reproduced in the macOS 26 and 27.3 VMs; fixed and tested, in no build yet. Committed 2026-12-21, pushed 2026-12-21.
 - 2026-12-22 — [A black blink just after a Mac's desktop appears](2026-12-22_desktop-first-flash.md): a resized picture was shown
   blank before the Mac had painted it; now the last one stays until the new one is whole. Tested, committed 2026-12-22, in no build yet.
+- 2026-12-22 — [Documentation and pictures brought to 0.4.725](2026-12-22_documentation-0.4.725.md): README, release notes,
+  site pages, the App Store description and the memory bank; three pictures taken again. Not published.

@@ -28,6 +28,7 @@ REMOTE DESKTOPS
 • RDP and VNC, including the Mac's own Screen Sharing, encrypted once you sign in with a Mac account
 • The remote resolution follows your window
 • Image quality that adapts to the connection, audio, and a shared clipboard
+• On iPhone and iPad, a Magnifier that follows the pointer
 
 EDITOR
 • Files on this device or on a server, and projects with a file tree

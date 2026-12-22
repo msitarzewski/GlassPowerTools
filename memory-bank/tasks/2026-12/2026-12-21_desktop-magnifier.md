@@ -52,4 +52,4 @@ smaller?"
 ## Status
 
 0.4.725 installed 2026-12-21 21:30 on the Mac, the Duo and the headset, read back, no new crash reports. 0.4.725 not yet tried on a
-device. Committed 2026-12-21, not pushed.
+device. Committed 2026-12-21, pushed 2026-12-21.

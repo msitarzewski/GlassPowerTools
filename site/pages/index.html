@@ -29,7 +29,7 @@ description: Terminals, databases, remote desktops and an editor for Apple Visio
   <div class="two">
     <div>
       <p>It started as an SSH client for Apple Vision Pro, and the headset still leads the design. Each session is a normal window you place around you. A server's terminal, its database and its desktop can sit side by side in the room. A window you aren't using can shrink into a small glass orb, with its session live inside it, until you pinch it back.</p>
-      <p>Every window is glass. Opacity sets how much of the theme's colour is painted, Glass how much the room is frosted behind it; the pictures here use 78% and 50%.</p>
+      <p>Every window is glass. Opacity sets how much of the theme's colour is painted, Glass how much the room is frosted behind it; the Vision Pro pictures here use 86% and 50%.</p>
     </div>
     <div>
       <p>The Mac, iPad and iPhone apps are the same app, adapted to each device. The Mac adds a local shell and menus. The iPhone gives each session the whole screen.</p>
@@ -55,11 +55,11 @@ description: Terminals, databases, remote desktops and an editor for Apple Visio
 
 <section class="band">
   <h2>The orb dock</h2>
-  <p class="intro">Set <strong>Settings ▸ Appearance ▸ Orbs ▸ Shrink to Orb</strong> to <strong>Into the Dock</strong>, and a window you shrink closes into an orb in one dock, with Connections first. A terminal window's tabs sit on a ring around its orb. A machine's databases, desktops and editors gather on that machine's orb. Pinch an orb, and its window comes back above the dock at the size it had. Resize the dock, and the orbs wrap to its shape. Turn on <strong>Show Every Window in the Dock</strong>, and every open terminal window has its orb there too, fainter than those put away.</p>
+  <p class="intro">Set <strong>Settings ▸ Appearance ▸ Orbs ▸ Shrink to Orb</strong> to <strong>Into the Dock</strong>, and every window has an orb in one bar, with Connections first: those you've put away at full strength, open ones fainter. A terminal window's tabs sit on a ring around its orb. A machine's databases, desktops and editors gather on that machine's orb. Pinch an orb, and its window comes back above the dock at the size it had. When a window needs you, such as an agent waiting on an answer, its orb comes forward, and nothing else does. The bar grows and shrinks by itself, stays where you put it, and comes in five sizes. The Mac has a dock of its own, a row or a column.</p>
   <div class="gallery">
     <figure>
-      <img class="room" src="static/shots/vision-dock.webp" width="2400" height="1350" loading="lazy" alt="Vision Pro in the simulator's living room: a terminal window with its sidebar of four tabs (shop, jobs, release and backups), running btop, and below it the orb dock: the Connections orb with its Active count of five, the coding agents' window with its tabs on a ring, a btop monitor on build, and two machine orbs, one holding the shop database and one the editor.">
-      <figcaption><strong>Work above, everything else below.</strong> A terminal with its tabs, and the dock under it: Connections, three coding agents in one window, a monitor on build, and the machines holding a database and the editor.</figcaption>
+      <img class="room" src="static/shots/vision-dock.webp" width="2400" height="1350" loading="lazy" alt="Vision Pro in the simulator's living room: a terminal window with its sidebar of four tabs (shop, jobs, release and backups), running btop, and below it the orb dock: the Connections orb with its Active count of five, the coding agents' window with its tabs on a ring, a btop monitor on build, two machine orbs, one holding the shop database and one the editor, and last, fainter, the open terminal window's own orb.">
+      <figcaption><strong>Work above, everything else below.</strong> A terminal with its tabs, and the dock under it: Connections, three coding agents in one window, a monitor on build, the machines holding a database and the editor, and the open terminal itself, fainter.</figcaption>
     </figure>
     <figure>
       <img class="room" src="static/shots/vision-dock-name.webp" width="2400" height="1350" loading="lazy" alt="Closer on the dock: the Connections orb, then the coding agents' orb with its tabs ringed around it, the name of one tab, Storefront checkout redesign, shortened to Storefront…ut redesign, showing above it, and the btop monitor's orb beside it.">
@@ -151,7 +151,7 @@ description: Terminals, databases, remote desktops and an editor for Apple Visio
 
 <section class="band">
   <h2>In beta: agents in tabs</h2>
-  <p class="intro">An optional beta on the Mac, off until you turn it on. An AI coding agent in a tab you allow can open tabs beside it, start other agents in them, such as Claude Code, Codex, OpenCode or Pi, and type their instructions in. All of it happens in the real terminal, where you can watch, and the tabs it opens stay right under it. Type in a tab to take it over, and hand it back when you're done.</p>
+  <p class="intro">An optional beta on the Mac, off until you turn it on. An AI coding agent in a tab you allow can open tabs beside it, start other agents in them, such as Claude Code, Codex, OpenCode or Pi, and type their instructions in. All of it happens in the real terminal, where you can watch. The tabs it opens stay right under it, go with it to another window, and fold away under it with a click. Type in a tab to take it over, and hand it back when you're done.</p>
   <p>Allow a terminal on your Mac from Vision Pro, iPad or iPhone too: start an agent there from the headset or your phone, and the tabs it opens arrive beside yours. Each request is signed with a key your Mac keeps in iCloud Keychain, so nothing running on the Mac can allow a tab by itself.</p>
   <p>On every device, each tab shows what its agent is doing: its mark pulses while it works, and a bar says when it needs you, finished or hit an error. Nothing is added to an agent until you add glass's tools to it in Settings: then Claude Code, Codex, Antigravity or Pi has them as its own. The app makes no connection of its own for any of it.</p>
   <p><a href="help/terminal-agent-tabs.html">Let agents work in tabs</a> · <a href="help/terminal-sessions.html#a-coding-agents-state">A coding agent's state</a></p>
@@ -241,7 +241,7 @@ description: Terminals, databases, remote desktops and an editor for Apple Visio
   <p class="intro">Half open like a small laptop, each session keeps its work above the fold and its keys below, and a remote desktop has the top half's full width. Held like a book, the inner screen is two pages: the library on one and what you open on the other, and a second session can take the library's page, for two side by side. Both are in the beta.</p>
   <div class="devices duo">
     <figure>
-      <img class="bezel" src="static/shots/duo-laptop-desktop-full-top.webp" width="1600" height="1210" loading="lazy" alt="An iPhone Duo half open like a small laptop. In the top half, just below the screen's curve, the remote desktop the screen's full width: its menu bar, a monitoring window with a chart of the last hour and a folder of the shop's files, with black below it down to the fold. Under the fold, a strip with the keyboard switch, Connected, Keys and the arrow pad; then the desktop's own keyboard with fn, ctrl, alt and win keys and arrows, three shortcut buttons, Ctrl+C, Ctrl+Z and Ctrl+A, Escape, and a trackpad.">
+      <img class="bezel" src="static/shots/duo-laptop-desktop-full-top.webp" width="1600" height="1210" loading="lazy" alt="An iPhone Duo half open like a small laptop. In the top half, just below the screen's curve, the remote desktop the screen's full width: its menu bar, a monitoring window with a chart of the last hour and a folder of the shop's files, with black below it down to the fold. Under the fold, a strip with the keyboard switch, Connected, Keys, the Magnifier and the arrow pad; then the desktop's own keyboard with fn, ctrl, alt and win keys and arrows, three shortcut buttons, Ctrl+C, Ctrl+Z and Ctrl+A, Escape, and a trackpad.">
       <figcaption><strong>Half open.</strong> A remote desktop the full width of the top half, its controls a tap away; under the fold, a keyboard that sends real shortcuts, and a trackpad.</figcaption>
     </figure>
     <figure>

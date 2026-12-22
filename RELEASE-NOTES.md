@@ -7,7 +7,7 @@ first App Store release will be 1.0, and the Mac will be 1.0 then too. Builds ar
 then. These notes say what the app holds and what changed in each build, and are kept current as the
 work lands. What is verified, and how, is in [memory-bank/progress.md](memory-bank/progress.md).
 
-## What it holds (0.4.716)
+## What it holds (0.4.725)
 
 ### One library of machines
 - Every machine you work on, once, with its services — Terminal, Database, Desktop — and Connect
@@ -124,6 +124,9 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 - The remote resolution follows the window; a window per remote display; Quality you can set, or
   Automatic, which follows the link's lateness; audio; a shared clipboard both ways, with formatting
   and images; see-through glass on the Mac and Vision Pro.
+- On iPhone and iPad, a **Magnifier** keeps a round glass lens on the pointer, showing the screen under it two and a
+  half times larger. An iPhone shows one of a computer's displays at a time, the main one first, with a **Displays**
+  button to change it, and moves the pointer as a trackpad does, an iPhone Duo in every pose.
 
 ### Editor
 - Files on this device or on a server, projects with a file tree, syntax highlighting, and previews
@@ -164,6 +167,14 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   "Known and open" in [progress.md](memory-bank/progress.md).
 
 ## Recent builds
+
+### Next (not built yet)
+- **Remote desktops: no black blink as a Mac's desktop appears.** Just after connecting, the app asks a Mac with a
+  Retina display for a smaller picture, and showed that picture blank until the Mac had painted it. Now the last
+  picture stays up until the new one is whole. The same goes for any later change of size over VNC, on every device.
+- **Mac: opening several local terminals at once no longer stops the background app that keeps them.** Terminals
+  reopening together could each try to start it, and stop the one already running. The terminals kept running, but
+  without it macOS no longer gave the programs in them Glass Power Tools' permissions, such as for Documents.
 
 ### 0.4.725 (21 December 2026)
 - **iPhone and iPad: a larger, clearer Magnifier.** The lens is about a quarter larger, and only its outer edge is glass.

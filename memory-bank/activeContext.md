@@ -31,14 +31,23 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-21 (night) — RESUME HERE: the Magnifier, and Trackpad on the Duo in every pose (0.4.724–0.4.725)
+## 2026-12-22 — RESUME HERE: two fixes waiting for a build; the documentation brought to 0.4.725
+
+- **On hold at his word:** "no new builds right now" (2026-12-21). The Mac, the Duo and the headset have 0.4.725; the
+  latest release is 0.4.700.
+- **Committed, in no build yet:** the terminal host kept when terminals open together (`c3f5db7c`, pushed) and no black
+  blink as a Mac's desktop appears (`7d921f3c`, pushed 2026-12-22). The first matters most before his Mac next restarts.
+- **Documentation** (his "let's take a minute to update all documentation, the readme, and any screen shots that need
+  it"): task note `tasks/2026-12/2026-12-22_documentation-0.4.725.md`. The site is not published.
+
+## 2026-12-21 (night): the Magnifier, and Trackpad on the Duo in every pose (0.4.724–0.4.725)
 
 - **His words:** "yes, make Trackpad the Duo default for Desktop ... I'd LOVE a Lupe icon that I can tap that puts a
   magnifier under the mouse cursor as I move it. blur the edges like glass (on iPhone/iPad)."
 - Task note: `tasks/2026-12/2026-12-21_desktop-magnifier.md`.
 - **His verdict:** "I like it. I'd like a little less glass on the lupe, and a little larger. When switching to the built
   in keyboard, we should either hide the lupe or figure out how to follow the cursor." Done in 0.4.725.
-- **Committed** 2026-12-21 at his word ("yes, commit them all"): 0.4.718–0.4.725, not pushed.
+- **Committed** 2026-12-21 at his word ("yes, commit them all"): 0.4.718–0.4.725, pushed 2026-12-21.
 
 ## 2026-12-21 (night): a phone shows one of a computer's displays (0.4.723)
 
@@ -109,7 +118,7 @@ use the disposable test VM only).
   "pinch takes the keys", "window became key", "key arrived where the keys weren't known to go". The copy loop
   `<work>/kb-green/copy-headset-log.zsh` copies it (run again; it waits for the headset). 0.4.717 on all three (the
   Mac 12:57, the headset 13:15, the Duo 13:32). Committed with the docs sweep as `c0a4809d` at his "go ahead"
-  (2026-12-20); not pushed.
+  (2026-12-20); pushed 2026-12-21.
 
 ## 2026-12-19 (night, later): agent tabs scattered after a relaunch (0.4.716)
 
@@ -122,7 +131,7 @@ use the disposable test VM only).
 - **Done:** 0.4.716 built for all three; the Mac installed 18:56: his window regrouped and tmux's places 0 to 15, unique
   (both read back read-only). The Duo installed 0.4.716 18:57, the headset 19:34 (read back; the headset's one report, 11:26 on 0.4.709, is an
   iconservices fault the app ran through, not a crash).
-- **Committed** 0.4.715–0.4.716 as `b1ac90f1` at his word ("yes, commit both", 2026-12-20); not pushed.
+- **Committed** 0.4.715–0.4.716 as `b1ac90f1` at his word ("yes, commit both", 2026-12-20); pushed 2026-12-21.
 - **His look at 0.4.714 on the headset (2026-12-20):** "That green keyboard is amazing."
 - **Documentation brought to 0.4.716 (2026-12-20), at his "update all of our documentation, help files, etc.":** the
   release notes' overview (0.4.700 → 0.4.716: Allow Coordination from devices, tabs kept under their agent, the plan
@@ -138,12 +147,12 @@ use the disposable test VM only).
 
 - **His words, from the headset:** "I can't create a new terminal on [his Mac] and set it to allow agents. In fact I
   can't see that feature at all ... on vision OS to be clear"; then "yes, commit both and build the coordination from
-  the headset and ios". 0.4.713–0.4.714 committed `65757dfe` (not pushed). Task note
+  the headset and ios". 0.4.713–0.4.714 committed `65757dfe` (pushed 2026-12-21). Task note
   `tasks/2026-12/2026-12-19_coordination-from-devices.md`.
 - **Built:** the switch in the tab menu and Get Info on visionOS, iPadOS and iOS; a request signed with a key the Mac
   keeps in iCloud Keychain, bound to that run of the Mac's app, run as `glass device` over the tab's SSH connection;
   the Mac takes them one at a time, opens the session if no tab shows it, checks again, signs back what it did, and
-  writes `@glass-coordination 1` for listings. Committed `b1ac90f1` (not pushed).
+  writes `@glass-coordination 1` for listings. Committed `b1ac90f1` (pushed 2026-12-21).
 - **Reviewed twice:** Codex (11 findings, 10 changed; its shell failed and it read files with computer use on his
   screen, 17:33-17:46 local; he was told) and a Claude agent reading files only (one more change, the 25 s deadline; the rest are
   D124's known limits, two of them in agent tabs since phase 2).
@@ -168,7 +177,7 @@ use the disposable test VM only).
   headset command that asks the Mac's app (over the existing SSH connection) for a local tab with coordination on,
   plus the switch on Mac tabs opened from Active. Not started. When the headset is back: copy its diagnostics
   file for today's thrash ("keyboard taken", "window became key", now "window resigned key"). 0.4.711–0.4.712 committed
-  `43c64ff5` (not pushed); 0.4.713 uncommitted.
+  `43c64ff5` (pushed 2026-12-21); 0.4.713 uncommitted.
 
 ## 2026-12-19 (evening): a window keeps 2% glass at Glass 0 (0.4.712, D122)
 
@@ -212,7 +221,7 @@ use the disposable test VM only).
 - **Installed:** 0.4.710 Release (`<work>/build-710.sh`) on his Mac 13:33, read back 710, tmux's 24 sessions kept, no
   crash reports. The headset and the Duo unreachable; `install-710-devices.zsh` retries an hour from 13:32.
   **Next:** read that log and the devices' crash reports when they land; his try of the pointer on the headset.
-  Committed `cb4f7212` at his "Go ahead and commit" (from the headset, away; not pushed). Next, his: the dock's
+  Committed `cb4f7212` at his "Go ahead and commit" (from the headset, away; pushed 2026-12-21). Next, his: the dock's
   depth has no pattern, and Connections is much smaller than a window's orb (asked him which way).
 
 ## 2026-12-19 (morning): the library's lock held across suspension, a crash on the Duo (0.4.709)

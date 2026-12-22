@@ -8,7 +8,7 @@ The owner, on the headset: "I can't create a new terminal on [his Mac] and set i
 that feature at all ... on vision OS to be clear." Allow Coordination existed only on the Mac's own local tabs. Offered
 the same switch on the headset and iPhone, with each request signed by a key the Mac keeps in iCloud Keychain, so an
 agent on the Mac cannot allow itself: "yes, commit both and build the coordination from the headset and ios" (the
-commit was of 0.4.713–0.4.714, `65757dfe`; this work was committed with 0.4.716 as `b1ac90f1`, not pushed).
+commit was of 0.4.713–0.4.714, `65757dfe`; this work was committed with 0.4.716 as `b1ac90f1`, pushed 2026-12-21).
 
 ## Reuse
 
@@ -102,4 +102,4 @@ taken for that tab; a connection dribbling bytes holds the socket's queue.
 - 0.4.715 never reached the devices; 0.4.716 (this work and the agent-tab order fix) did: the Duo 18:57, the headset
   19:34.
 - Next: his try on the headset (a terminal on the Mac, Allow Coordination in its menu); if the device says it has no
-  key, iCloud Keychain hasn't brought it yet. Committed with 0.4.716 as `b1ac90f1` at his word (2026-12-20), not pushed.
+  key, iCloud Keychain hasn't brought it yet. Committed with 0.4.716 as `b1ac90f1` at his word (2026-12-20), pushed 2026-12-21.
