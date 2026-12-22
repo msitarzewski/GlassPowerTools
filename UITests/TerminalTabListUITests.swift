@@ -96,6 +96,48 @@ final class TerminalTabListUITests: XCTestCase {
         shoot(app, "03-renamed")
     }
 
+    /// An agent's terminals collapse under it (D126; the owner, 2026-12-20: "'turn up' a tab with kids"): a tap at the
+    /// agent's row's leading edge, where its bar is, hides the two it opened, the list staying open and the row counting
+    /// them; its held menu expands them again. The tap goes to that edge: the target's middle is the agent's mark, which
+    /// only chooses the tab.
+    func testAnAgentsTerminalsCollapseUnderIt() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing", UUID().uuidString, "--demo-open", "agent-tree"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        let switcher = app.buttons["terminal-workgroup-session-switcher"].firstMatch
+        guard switcher.waitForExistence(timeout: 30) else {
+            throw XCTSkip("no switcher at the top: this device shows its tabs another way")
+        }
+        sleep(5)
+        XCTAssertEqual(switcher.value as? String, "Terminal 1 · ✳ Audit the relay", "the agent is not the tab in front")
+        switcher.tap()
+        let rows = (0..<4).map { app.buttons["terminal-tab-list-row-\($0)"].firstMatch }
+        XCTAssertTrue(rows[3].waitForExistence(timeout: 10), "the name does not open the tab list")
+        let fold = app.buttons["terminal-tab-list-fold-0"].firstMatch
+        XCTAssertTrue(fold.exists, "the agent's row has nothing to collapse with")
+        XCTAssertEqual(fold.label, "Collapse the Tabs It Opened")
+        XCTAssertFalse(app.buttons["terminal-tab-list-fold-1"].exists || app.buttons["terminal-tab-list-fold-3"].exists,
+                       "a terminal that opened none has something to collapse")
+
+        fold.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+        XCTAssertTrue(rows[1].waitForNonExistence(timeout: 5), "the tabs its agent opened still show")
+        XCTAssertFalse(rows[2].exists)
+        XCTAssertTrue(rows[0].exists && rows[3].exists, "the list closed, or took the agent or the other terminal with it")
+        XCTAssertEqual(switcher.value as? String, "Terminal 1 · ✳ Audit the relay", "collapsing changed the tab in front")
+        XCTAssertEqual(fold.label, "Expand the 2 Tabs It Opened")
+        XCTAssertTrue(((rows[0].value as? String) ?? "").contains("2 tabs collapsed under it"),
+                      "the agent's row doesn't say what it hides: \(rows[0].value ?? "")")
+        shoot(app, "04-collapsed")
+
+        rows[0].press(forDuration: 1.2)
+        let expand = app.buttons["Expand the Tabs It Opened"].firstMatch
+        XCTAssertTrue(expand.waitForExistence(timeout: 10), "the agent's row, held, offers no Expand")
+        expand.tap()
+        XCTAssertTrue(rows[1].waitForExistence(timeout: 5) && rows[2].exists, "expanding doesn't show them again")
+        XCTAssertEqual(fold.label, "Collapse the Tabs It Opened")
+    }
+
     /// With the keyboard up the list has less room than its rows want: it takes the room the popover gets and scrolls
     /// in it, from its first row to its last. Kept at its own height it ran past the popover's edges, its first and last
     /// rows cut off where no scrolling reached them (the owner's Duo, open, 2026-12-07: "the tab switcher needs to scroll

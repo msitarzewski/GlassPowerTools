@@ -31,11 +31,12 @@ final class DuoPagesUITests: XCTestCase {
     /// Where page `index` is (a UI-test mark, `glass-page-<index>`).
     private func page(_ index: Int) -> CGRect { element("glass-page-\(index)").frame }
 
-    private func launch(_ surface: String, keyboard: String? = nil) throws {
+    private func launch(_ surface: String, keyboard: String? = nil, arguments: [String] = []) throws {
         app = XCUIApplication()
         app.launchArguments += ["--ui-testing", UUID().uuidString, "--ui-testing-seed-hosts", "alpha@192.0.2.10:ssh+database",
                                 "--demo-open", surface]
         if let keyboard { app.launchArguments += ["--demo-hardware-keyboard", keyboard] }
+        app.launchArguments += arguments
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
         guard element("glass-page-1").waitForExistence(timeout: 30) else {
@@ -184,6 +185,87 @@ final class DuoPagesUITests: XCTestCase {
             self.element("glass-page-0").exists && self.within(self.terminals.firstMatch.frame, self.page(1))
         }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [back], timeout: 15), .completed, "two pages again, the terminal on its own")
+    }
+
+    /// A terminal waiting under a desktop across both halves has no claim on the keyboard (the owner, 2026-12-21,
+    /// with a picture: a terminal's keyboard and its bar under the desktop's own row of the same controls, whatever he
+    /// typed going to the terminal he could not see; and the app, sent to the background, never answered again). The
+    /// terminal lets go of the keys as its page goes out of sight, and coming back to the app doesn't give it them.
+    func testATerminalOutOfSightNeverHasTheKeyboard() throws {
+        try launch("pages-desktop", arguments: ["--demo-keyboard"])
+        let desktopKeyboard = element("session.keyboard")
+        XCTAssertTrue(desktopKeyboard.waitForExistence(timeout: 30), "the desktop over the library")
+        let terminal = try XCTUnwrap(onPage(1, terminals), "the terminal on the second page")
+        terminal.tap()
+        let terminalKeys = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Terminal Keys'")).firstMatch
+        XCTAssertTrue(terminalKeys.waitForExistence(timeout: 10), "the terminal's keyboard did not come up (is the simulator's hardware keyboard off?)")
+
+        element("glass-page-handle-0").tap()
+        let both = app.buttons["Use Both Pages"].firstMatch
+        XCTAssertTrue(both.waitForExistence(timeout: 10), "Use Both Pages in the handle's menu")
+        both.tap()
+        XCTAssertTrue(element("glass-page-1").waitForNonExistence(timeout: 10), "the desktop across both halves")
+        XCTAssertTrue(terminalKeys.waitForNonExistence(timeout: 5), "the terminal out of sight kept the keyboard")
+        shoot("both")
+
+        // The desktop's own keyboard: its bar, and only its bar.
+        desktopKeyboard.tap()
+        let dismiss = element("session.keyboard-dismiss")
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 10), "the desktop's keyboard did not come up")
+        XCTAssertTrue(desktopKeyboard.waitForNonExistence(timeout: 5), "two bars of the same controls")
+        XCTAssertFalse(terminalKeys.exists, "the terminal's bar over the desktop")
+
+        // Out of the app and back, twice, with the desktop's keyboard up.
+        for turn in 1...2 {
+            // By opening another app: the Home press leaves an open Duo where it is (the simulator, 2026-12-21).
+            XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+            let away = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [away], timeout: 10), .completed, "the app did not go to the background")
+            sleep(3)
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the app did not come back")
+            sleep(2)
+            shoot("back \(turn)")
+            XCTAssertFalse(terminalKeys.exists, "back in the app (\(turn)), the terminal out of sight took the keyboard")
+            XCTAssertNotEqual(dismiss.exists, desktopKeyboard.exists,
+                              "back in the app (\(turn)): the keyboard's bar \(dismiss.exists), the status row \(desktopKeyboard.exists)")
+        }
+    }
+
+    /// Side by side, the keyboard goes to the page tapped and stays there: a desktop whose keyboard was up took it back
+    /// from the terminal at its next picture (2026-12-21). Its status row and Keyboard button come back instead.
+    func testTheKeyboardGoesToThePageTapped() throws {
+        try launch("pages-desktop", arguments: ["--demo-keyboard"])
+        let desktopKeyboard = element("session.keyboard"), dismiss = element("session.keyboard-dismiss")
+        XCTAssertTrue(desktopKeyboard.waitForExistence(timeout: 30), "the desktop over the library")
+        let terminalKeys = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Terminal Keys'")).firstMatch
+        for turn in 1...2 {
+            desktopKeyboard.tap()
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 10), "the desktop's keyboard did not come up (\(turn))")
+            XCTAssertTrue(desktopKeyboard.waitForNonExistence(timeout: 5), "two bars of the same controls (\(turn))")
+            XCTAssertFalse(terminalKeys.exists, "the terminal's bar with the desktop's keyboard (\(turn))")
+
+            // The on-screen keyboard, or this says nothing of a Duo in the hand: the simulator switches its hardware
+            // keyboard back on by itself, and the test passed with it (2026-12-21).
+            let keyboard = app.keyboards.firstMatch, window = app.windows.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 5) && keyboard.frame.minY < window.frame.maxY - 100,
+                          "no on-screen keyboard: the simulator's hardware keyboard is on")
+            // In the middle of what shows of the terminal above the keyboard. The keyboard slides a terminal up past the
+            // screen's top, and a place told from the terminal's own frame was off the screen.
+            let terminal = try XCTUnwrap(onPage(1, terminals), "the terminal").frame
+            let shows = terminal.intersection(page(1)).intersection(CGRect(x: 0, y: 0, width: window.frame.width,
+                                                                           height: keyboard.frame.minY - 60))
+            XCTAssertGreaterThan(shows.height, 100, "the terminal shows above the keyboard: \(terminal)")
+            window.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: shows.midX - window.frame.minX, dy: shows.midY - window.frame.minY)).tap()
+            XCTAssertTrue(terminalKeys.waitForExistence(timeout: 10), "a tap did not give the terminal the keyboard (\(turn))")
+            XCTAssertTrue(desktopKeyboard.waitForExistence(timeout: 5), "the desktop's status row did not come back (\(turn))")
+            sleep(2)
+            XCTAssertTrue(terminalKeys.exists, "the desktop took the keyboard back (\(turn))")
+            XCTAssertFalse(dismiss.exists, "the desktop's bar over the terminal's keyboard (\(turn))")
+        }
     }
 
     /// With a hardware keyboard, a terminal alone across both halves hides its bars as on one page, and keeps its rows

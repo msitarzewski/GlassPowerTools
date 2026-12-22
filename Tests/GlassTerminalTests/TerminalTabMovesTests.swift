@@ -277,4 +277,77 @@ struct TerminalTabMovesTests {
         #expect(!opened, "nothing was sent to the host")
         #expect(drops.statuses[session.id] == nil)
     }
+
+    // MARK: An agent's tabs go where it goes (the owner, 2026-12-20: "yes, make the kids follow everywhere")
+
+    /// An agent's terminal on tmux session glass-1, and terminals its agent opened, each naming glass-1 its driver, as
+    /// `TerminalWorkerFollower` tells them.
+    private func agent(in manager: SessionManager) -> (lead: TerminalSession, kid: () -> TerminalSession) {
+        let lead = terminal("alpha", in: manager)
+        lead.tmuxSessionName = "glass-1"
+        lead.tmuxSessionCreated = 100
+        var made = 1
+        return (lead, {
+            made += 1
+            let kid = self.terminal("alpha", in: manager)
+            kid.tmuxSessionName = "glass-\(made)"
+            kid.tmuxSessionCreated = 100 + made
+            kid.tmuxDriver = TerminalTmux.Lead(name: "glass-1", created: 100)
+            return kid
+        })
+    }
+
+    @Test("an agent's terminal moved into another window takes the ones its agent opened, after it, and is selected there")
+    func agentsTabsFollowIt() {
+        let manager = SessionManager(loadImmediately: false)
+        let (lead, kid) = agent(in: manager)
+        let k1 = kid(), k2 = kid(), plain = terminal("alpha", in: manager), b = terminal("bravo", in: manager)
+        // One of its tabs above it, as a window can hold them.
+        let left = workgroup("Left", [k1, plain, lead, k2], in: manager)
+        let right = workgroup("Right", [b], in: manager)
+
+        #expect(TerminalTabMoves.move(lead.id, to: right, at: 0, in: manager) == .moved(sourceClosed: false))
+        #expect(manager.workgroup(for: right)?.sessionIDs == [lead.id, k1.id, k2.id, b.id], "the agent first, its tabs after")
+        #expect(manager.selectedSession(inWorkgroup: right) === lead, "the one moved is shown, not its last tab")
+        #expect(manager.workgroup(for: left)?.sessionIDs == [plain.id], "a terminal no agent here opened stays")
+        #expect(manager.sessions.count == 5, "moved, never copied")
+
+        // One its agent opened, moved alone, goes alone.
+        #expect(TerminalTabMoves.move(k2.id, to: left, at: nil, in: manager) == .moved(sourceClosed: false))
+        #expect(manager.workgroup(for: left)?.sessionIDs == [plain.id, k2.id])
+        #expect(manager.workgroup(for: right)?.sessionIDs == [lead.id, k1.id, b.id])
+    }
+
+    @Test("Move Tab to New Window on an agent's terminal takes its tabs; a window too full for them all takes it alone")
+    func agentsTabsToANewWindow() throws {
+        let manager = SessionManager(loadImmediately: false)
+        let (lead, kid) = agent(in: manager)
+        let k1 = kid(), k2 = kid(), plain = terminal("alpha", in: manager)
+        let left = workgroup("Left", [lead, plain, k1, k2], in: manager)
+
+        let created = try #require(TerminalTabMoves.moveToNewWorkgroup(lead.id, in: manager))
+        #expect(manager.workgroup(for: created)?.sessionIDs == [lead.id, k1.id, k2.id])
+        #expect(manager.workgroup(for: left)?.sessionIDs == [plain.id])
+
+        // Room for the agent's terminal and not its two tabs: it goes alone, as before.
+        let others = (0..<(LayoutPreset.maximumSessionCount - 2)).map { _ in terminal("bravo", in: manager) }
+        let full = workgroup("Full", others, in: manager)
+        #expect(TerminalTabMoves.move(lead.id, to: full, at: nil, in: manager) == .moved(sourceClosed: false))
+        #expect(manager.workgroup(for: full)?.sessionIDs.last == lead.id)
+        #expect(manager.workgroup(for: created)?.sessionIDs == [k1.id, k2.id])
+    }
+
+    @Test("windows gathered into one count an agent's tabs once, none left out")
+    func gatheringAnAgent() {
+        let manager = SessionManager(loadImmediately: false)
+        let (lead, kid) = agent(in: manager)
+        let k1 = kid(), b = terminal("bravo", in: manager)
+        let agentWindow = workgroup("Agent", [lead, k1], in: manager)
+        let into = workgroup("Into", [b], in: manager)
+
+        let gathered = TerminalTabMoves.gather([agentWindow], into: into, in: manager)
+        #expect(gathered.moved == 2 && gathered.leftOut.isEmpty)
+        #expect(manager.workgroup(for: into)?.sessionIDs == [b.id, lead.id, k1.id])
+        #expect(manager.workgroup(for: agentWindow) == nil)
+    }
 }

@@ -2848,3 +2848,42 @@ and nothing replaces it. Outside D124, in agent tabs since phase 2: once a tab i
 inside that tab's tmux session (`tmux new-window -t` it) is taken for that tab, and a connection that dribbles bytes
 holds the socket's one queue.
 **Seen:** `tasks/2026-12/2026-12-19_coordination-from-devices.md`.
+
+## D125 — An agent's tabs go where it goes, on every platform — Approved 2026-12-20, implemented (0.4.718, not released)
+**Why.** The owner, 2026-12-20: "If I open a tab with kids in a new window... do the kids follow?!" They didn't: Move
+Tab to New Window and a drag into another window moved only the tabs chosen, on the Mac and elsewhere. Offered: an
+agent's tabs follow it wherever it moves, one of them moved alone still goes alone. "yes, make the kids follow
+everywhere".
+**Decided.** `TerminalAgentFamily.following` (since 0.4.719 `GlassAgentFamily`, in GlassShell, D126): the tabs chosen, every tab an agent among them opened, and theirs, in
+the window's order. Mac (`MacWorkspaceWindowController`): Move Tab to New Window (menu bar, Tab Actions, the
+sidebar's menu) and a drag into another window carry them; the menu counts them ("Move 3 Tabs to New Window"); only
+the dragged tab is selected where it lands. A tab's agent is its role's driver, or for a tab opened from Active or
+another machine, its tmux session's lead (`driverTab(of:)`, moved from the view). Vision Pro, iPad and iPhone
+(`TerminalTabMoves.move`, used by Move Tab to New Window, Move Tab To, drags and Active's gathering): the agent's
+terminal first, the ones it opened after it in their order, the agent selected; a window without room for them all
+takes it alone, as before. Only tabs in the agent's own window come; ones left in another window by an older build
+stay there.
+**Seen:** `tasks/2026-12/2026-12-20_agent-tabs-follow.md`.
+
+## D126 — An agent's tabs collapse under it — Approved 2026-12-20, implemented (0.4.719, not released)
+**Why.** The owner, 2026-12-20: "We should be able to 'turn up' a tab with kids to simplify the tab display. Like a
+disclosure. How would we communicate that?" Asked three things, he chose: "Count + state is fine, but have the count
+replace the down connector when folded. A click on the far left side where status is acts as the click to
+fold/unfold" (his picture circled the line's start under the lead's mark); the count pulses while a hidden tab works;
+and for a hidden tab that needs you, "I like unfold, but only the tab that needs attention maybe?"
+**Decided.** No chevron. `GlassAgentFold` (GlassShell), one model for every sidebar: a collapsed row hides the tabs
+its agent opened and theirs (`GlassAgentFamily`), except one whose agent waits for you (orange), shown under it on its
+own until answered, and the tab in front. The collapsed row draws the number hidden where its line down would start,
+in the line's grey, breathing while one of them works; its bar is the most urgent of its own and theirs; a line to a
+tab still shown starts below the number. A click (Mac), pinch (Vision Pro) or tap (iPhone's tab list) at the row's
+leading edge, where its bar is, or in the column under its mark, collapses and expands (`glassAgentFoldTarget`, a
+clear button over that L-shaped area, never the mark or the words, which select; on the Mac also
+`GlassAgentFoldClicks`, which catches a plain click there before the list, out to the sidebar's edge, since the bar
+sits in the list's margin outside the row's view: 0.4.720, after his "doesn't seem to work?" on 0.4.719); the row's menu says **Collapse the
+Tabs It Opened** / **Expand the Tabs It Opened**, and VoiceOver has both as actions and hears "3 tabs collapsed under
+it". A tab's state is asked only of the tabs a collapsed row hides, so a sidebar with nothing collapsed redraws as
+before. Kept with the agent's tab: the Mac's window record (`collapsesAgentsTabs` on the tab's request and
+descriptor, absent when expanded), the devices' reopen record (`collapsed`); it goes where the tab goes. Collapsing on
+the Mac takes the tabs it hides out of a multi-selection. A drop on the Mac lands before the row shown there, so after
+the tabs collapsed above it. The iPad's tab bar draws no tree, so nothing collapses there.
+**Seen:** `tasks/2026-12/2026-12-20_agent-tabs-fold.md`.

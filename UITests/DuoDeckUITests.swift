@@ -308,5 +308,48 @@ final class DuoDeckUITests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(pad.waitForExistence(timeout: 10), "the trackpad came back")
     }
+
+    /// The desktop's own keys are the size they were after the iPhone's keyboard has been up and away again (the owner,
+    /// 2026-12-21: "Did we change the custom keyboard somehow? It feels smaller?").
+    func testTheKeysKeepTheirSizeAfterTheKeyboard() throws {
+        _ = try launchDesktop()
+        let keys = element("desktop-fold-keys"), toggle = element("glass-fold-deck-keyboard")
+        XCTAssertTrue(keys.waitForExistence(timeout: 10), "the keys")
+        sleep(2)
+        let before = keys.frame
+        print("KEYS before \(before)")
+        for turn in 1...3 {
+            toggle.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard came up")
+            app.keyboards.firstMatch.keys.element(boundBy: 4).tap()
+            toggle.tap()
+            XCTAssertTrue(keys.waitForExistence(timeout: 10), "the keys came back")
+            // To a point: laid out again, they land a third of a point off. Always against the first, so it can't add up.
+            let kept = wait(3) { abs(keys.frame.minY - before.minY) <= 1 && abs(keys.frame.height - before.height) <= 1 }
+            print("KEYS after \(turn) \(keys.frame)")
+            XCTAssertTrue(kept, "the keys came back at \(keys.frame), and were at \(before)")
+        }
+    }
+
+    /// The Magnifier steps aside for the iPhone's keyboard, comes back as the pointer moves, goes again as text is
+    /// typed, and is there when the trackpad is.
+    func testTheMagnifierStepsAsideForTheKeyboard() throws {
+        let pad = try launchDesktop()
+        let lens = element("session.loupe-lens"), toggle = element("glass-fold-deck-keyboard")
+        element("session.loupe").tap()
+        XCTAssertTrue(lens.waitForExistence(timeout: 10), "the Magnifier did not come up")
+        toggle.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard came up")
+        XCTAssertTrue(lens.waitForNonExistence(timeout: 5), "the lens stayed with the keyboard up")
+        let screen = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Remote desktop")).firstMatch
+        screen.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)))
+        XCTAssertTrue(lens.waitForExistence(timeout: 5), "the pointer moved, and the lens did not come back")
+        app.keyboards.firstMatch.keys.element(boundBy: 4).tap()
+        XCTAssertTrue(lens.waitForNonExistence(timeout: 5), "the lens stayed while text was typed")
+        toggle.tap()
+        XCTAssertTrue(pad.waitForExistence(timeout: 10), "the trackpad came back")
+        XCTAssertTrue(lens.waitForExistence(timeout: 5), "the lens did not come back with the trackpad")
+    }
 }
 #endif

@@ -14,6 +14,7 @@
 //
 
 import SwiftUI
+import GlassConnectionUI
 import os
 #if canImport(UIKit)
 import UIKit
@@ -115,6 +116,8 @@ private struct GlassSessionCover<Item: Identifiable, Cover: View>: ViewModifier 
     @Binding var item: Item?
     let onDismiss: (() -> Void)?
     let cover: (Item) -> Cover
+    /// What covers a page that is itself out of sight is out of sight with it.
+    @Environment(\.glassWindowOutOfSight) private var outOfSight
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -122,6 +125,8 @@ private struct GlassSessionCover<Item: Identifiable, Cover: View>: ViewModifier 
         if GlassWindowPresentation.presentsInPages {
             ZStack {
                 content
+                    // Covered, it neither keeps the keyboard nor takes it (2026-12-21).
+                    .environment(\.glassWindowOutOfSight, outOfSight || item != nil)
                     .opacity(item == nil ? 1 : 0)
                     .allowsHitTesting(item == nil)
                     .accessibilityHidden(item != nil)

@@ -115,3 +115,4 @@ Committed `65757dfe` (not pushed). On the headset since 0.4.716 (installed 2026-
 - **Installed** 0.4.717 on the Mac 12:57 (read back; tmux server kept; no crash report) and the headset when it came
   within reach, 13:15 (read back 0.4.717; its one crash report is 2026-12-19 11:26, known). The Duo 13:32 (read back
   0.4.717; its crash reports 2026-12-14, 12-15 and 12-18, all before, none new).
+- **Committed** with the documentation sweep as `c0a4809d` at his word ("go ahead", 2026-12-20); not pushed.

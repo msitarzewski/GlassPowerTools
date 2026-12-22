@@ -100,13 +100,22 @@ struct MacWorkspaceView: View {
     /// The sidebar's tabs. Its own property, so the window's body stays within what the type
     /// checker can solve.
     private var tabList: some View {
-        List(selection: sidebarSelection) {
-            ForEach(windowController.tabs, id: \.workspaceID) { controller in
-                tabRow(controller)
+        // Each agent's tabs collapsed under it where asked (D126): the rows shown, and the tree drawn through them.
+        let fold = windowController.agentFold
+        let shown = Set(fold.shown)
+        let rows = windowController.tabs.filter { shown.contains($0.workspaceID) }
+        let branches = fold.branches(drivers: Dictionary(uniqueKeysWithValues: rows.compactMap { tab in
+            driverTab(of: tab).map { (tab.workspaceID, $0) }
+        }))
+        return List(selection: sidebarSelection) {
+            ForEach(rows, id: \.workspaceID) { controller in
+                tabRow(controller, fold: fold, branch: branches[controller.workspaceID] ?? .none)
             }
             .onInsert(of: [MacWorkspaceTabDrag.type]) { index, providers in
+                // Where among all the window's tabs: before the row shown there, so after the tabs collapsed above it.
+                let at = index < rows.count ? windowController.tabs.firstIndex { $0 === rows[index] } : nil
                 MacWorkspaceTabDrag.load(from: providers) { drags in
-                    windowController.acceptDroppedTabs(drags, at: index)
+                    windowController.acceptDroppedTabs(drags, at: at ?? windowController.tabs.count)
                 }
             }
         }
@@ -185,6 +194,14 @@ struct MacWorkspaceView: View {
                 .labelStyle(.titleAndIcon)
             }
             agentTabItems(for: controller)
+            // The tabs its agent opened, collapsed under it or shown (D126), as a click at its leading edge does.
+            if let folded = windowController.agentFold.folded(controller.workspaceID) {
+                Button(folded ? GlassAgentFoldWords.expand(0) : GlassAgentFoldWords.collapse,
+                       systemImage: folded ? GlassAgentFoldWords.expandSymbol : GlassAgentFoldWords.collapseSymbol) {
+                    withAnimation(.snappy) { windowController.setCollapsesAgentsTabs(!folded, of: controller.workspaceID) }
+                }
+                .labelStyle(.titleAndIcon)
+            }
             Divider()
             Button("Rename Tab…", systemImage: "pencil") { beginRename(controller) }
                 .labelStyle(.titleAndIcon)
@@ -196,7 +213,9 @@ struct MacWorkspaceView: View {
             }
         } else if chosen.count > 1 {
             let chosenIDs = Set(chosen.map(\.workspaceID))
-            Button(MacMoveWorkspaceTabsAction.title(count: chosen.count), systemImage: "macwindow.badge.plus") {
+            // Counted with the tabs their agents opened, which go too.
+            Button(MacMoveWorkspaceTabsAction.title(count: windowController.withAgentsTabs(chosenIDs).count),
+                   systemImage: "macwindow.badge.plus") {
                 moveTabsToNewWindow(chosenIDs)
             }
             .labelStyle(.titleAndIcon)
@@ -244,19 +263,9 @@ struct MacWorkspaceView: View {
         })
     }
 
-    /// Where `controller` sits in the window's tree of agents, as the sidebar orders its tabs.
-    private func treeBranch(of controller: MacWorkspaceController) -> GlassAgentTreeBranch {
-        let tabs = windowController.tabs
-        guard let index = tabs.firstIndex(where: { $0 === controller }) else { return .none }
-        return GlassAgentTreeBranch.of(index, in: tabs.map { ($0.workspaceID, driverTab(of: $0)) })
-    }
-
-    /// The tab whose agent opened `controller`'s: by its role, for one this app's agent opened; else by its session's,
-    /// for one opened from Active or another machine (`MacWorkspaceController.sessionLead`).
+    /// The tab whose agent opened `controller`'s (`MacWorkspaceWindowController.driverTab(of:)`).
     private func driverTab(of controller: MacWorkspaceController) -> UUID? {
-        if let driver = controller.agentRole.driver { return driver }
-        guard let lead = controller.sessionLead else { return nil }
-        return windowController.tabs.first { $0 !== controller && $0.holds(lead) }?.workspaceID
+        windowController.driverTab(of: controller)
     }
 
     /// The name of the tab whose agent drives `controller`.
@@ -312,7 +321,8 @@ struct MacWorkspaceView: View {
     }
 
     @ViewBuilder
-    private func tabRow(_ controller: MacWorkspaceController) -> some View {
+    private func tabRow(_ controller: MacWorkspaceController, fold: GlassAgentFold<UUID>,
+                        branch: GlassAgentTreeBranch) -> some View {
         let tabIdentity = controller.windowIdentity(
             servers: sessionManager.serverManager.servers
         )
@@ -384,12 +394,22 @@ struct MacWorkspaceView: View {
         // A tab an agent opened sits under its driver (the owner's tree, decision 5), joined to it by a line from the
         // driver's mark that turns into its own (2026-11-28).
         .padding(.leading, driverTab(of: controller) != nil ? GlassAgentTreeBranch.indent : 0)
-        // Past each row by the sidebar's spacing between rows, so the parts meet.
-        .glassAgentTreeLines(treeBranch(of: controller), reach: 4)
+        // Past each row by the sidebar's spacing between rows, so the parts meet. Collapsed, the count of the tabs its
+        // agent opened stands where its line starts (D126).
+        .glassAgentTreeLines(branch, reach: 4, collapsed: fold.collapsed[controller.workspaceID])
         // What it wants — an agent waits, stopped with an error or finished out of sight, a bell rang, a person took
         // it over: a bar at the row's leading edge in its colour (`GlassAttention`; the owner, 2026-11-28, mockup E
-        // with full green for done). After the indent, so a worker's bar lines up with the others.
-        .glassAttentionBar(controller.attention)
+        // with full green for done). After the indent, so a worker's bar lines up with the others. Collapsed, the one
+        // that matters most of its own and its hidden tabs'.
+        .glassAttentionBar(fold.attention(of: controller.workspaceID, own: controller.attention))
+        // A click where that bar is, or under the mark, collapses the tabs its agent opened, or expands them (D126).
+        .glassAgentFoldTarget(fold.folded(controller.workspaceID),
+                              hidden: fold.collapsed[controller.workspaceID]?.hidden ?? 0, name: tabIdentity.title,
+                              identifier: "mac-workspace-tab-fold-\(controller.workspaceID.uuidString.lowercased())") {
+            withAnimation(.snappy) {
+                windowController.setCollapsesAgentsTabs(!controller.collapsesAgentsTabs, of: controller.workspaceID)
+            }
+        }
         // Get Info, beside the tab, as Finder's opens beside what it describes (2026-11-19).
         .popover(isPresented: Binding(get: { infoTabID == controller.workspaceID },
                                       set: { if !$0, infoTabID == controller.workspaceID { infoTabID = nil } }),
@@ -406,13 +426,23 @@ struct MacWorkspaceView: View {
             if inside { hoveredTabID = controller.workspaceID } else if hoveredTabID == controller.workspaceID { hoveredTabID = nil }
         }
         .accessibilityAction(named: "Close Tab") { requestCloseTabs([controller.workspaceID]) }
+        .accessibilityActions {
+            if let folded = fold.folded(controller.workspaceID) {
+                Button(folded ? GlassAgentFoldWords.expand(fold.collapsed[controller.workspaceID]?.hidden ?? 0)
+                              : GlassAgentFoldWords.collapse) {
+                    windowController.setCollapsesAgentsTabs(!folded, of: controller.workspaceID)
+                }
+            }
+        }
         .tag(controller.workspaceID)
         .accessibilityLabel(tabIdentity.title)
         // What its agent says first (agent tabs, phase 1): "Needs you: …", "Working", "Done"; idle goes unsaid.
         .accessibilityValue([controller.agentRole.takenOver ? "Taken over" : nil,
                              controller.programActivity.flatMap { $0 == .idle ? nil : $0.description },
                              TerminalTabMark.helpersWords(controller.helpersWorking),
-                             controller.bellUnseen ? GlassBell.accessibilityWord : nil, tabIdentity.subtitle]
+                             controller.bellUnseen ? GlassBell.accessibilityWord : nil,
+                             fold.collapsed[controller.workspaceID].map { GlassAgentFoldWords.hiddenWords($0.hidden) },
+                             tabIdentity.subtitle]
             .compactMap { $0 }.joined(separator: ", "))
         .accessibilityIdentifier(
             "mac-workspace-tab-\(controller.workspaceID.uuidString.lowercased())"
@@ -836,7 +866,7 @@ struct MacWorkspaceView: View {
             if windowController.canTransferSelectedTab {
                 ToolbarItem(id: MacTerminalToolbarItemID.tabActions) {
                     Menu("Tab Actions", systemImage: "ellipsis.circle") {
-                        Button(MacMoveWorkspaceTabsAction.title(count: windowController.selectedTabIDs.count),
+                        Button(MacMoveWorkspaceTabsAction.title(count: windowController.movingSelectedTabCount),
                                systemImage: "macwindow.badge.plus") {
                             moveSelectedTabToNewWindow()
                         }
@@ -932,7 +962,7 @@ struct MacWorkspaceView: View {
     /// The menu bar's Move Tab to New Window, for the selected tabs.
     private var moveTabsAction: MacMoveWorkspaceTabsAction {
         MacMoveWorkspaceTabsAction(
-            count: windowController.selectedTabIDs.count,
+            count: windowController.movingSelectedTabCount,
             isEnabled: windowController.canTransferSelectedTab,
             moveSelectedTabToNewWindow
         )

@@ -413,6 +413,9 @@ struct MacWorkspaceTabRequest: Codable, Hashable, Sendable, Identifiable {
     var paneStartupTicketIDs: [UUID: UUID]? = nil
     /// Agent tabs (phase 2): whether it may coordinate, or which tab drives it.
     var agentRole: MacAgentTabRole? = nil
+    /// The tabs its agent opened collapsed under it in the sidebar (D126); nil when they show. Absent from records
+    /// saved before it, which an earlier version reading ignores.
+    var collapsesAgentsTabs: Bool? = nil
 
     init(
         workspaceID: UUID = UUID(),
@@ -459,6 +462,7 @@ struct MacWorkspaceTabRequest: Codable, Hashable, Sendable, Identifiable {
         initialState = try container.decodeIfPresent(MacWorkspaceRestorationState.self, forKey: .initialState)?.validated(for: workspaceID)
         paneStartupTicketIDs = try container.decodeIfPresent([UUID: UUID].self, forKey: .paneStartupTicketIDs)
         agentRole = try container.decodeIfPresent(MacAgentTabRole.self, forKey: .agentRole)
+        collapsesAgentsTabs = try container.decodeIfPresent(Bool.self, forKey: .collapsesAgentsTabs)
     }
 
     private static func normalizedDisplayText(_ value: String?) -> String? {
@@ -596,6 +600,8 @@ struct MacWorkspaceTabDescriptor: Codable, Hashable, Sendable, Identifiable {
     let tabLabel: String?
     /// Agent tabs (phase 2); absent from records saved before it, and for a tab with no part in it.
     let agentRole: MacAgentTabRole?
+    /// The tabs its agent opened collapsed under it (D126); absent when they show, and from records saved before it.
+    let collapsesAgentsTabs: Bool?
 
     init(_ request: MacWorkspaceTabRequest) {
         id = request.workspaceID
@@ -604,6 +610,7 @@ struct MacWorkspaceTabDescriptor: Codable, Hashable, Sendable, Identifiable {
         workgroupColor = request.workgroupColor
         tabLabel = request.tabLabel
         agentRole = request.agentRole
+        collapsesAgentsTabs = request.collapsesAgentsTabs
     }
 
     var request: MacWorkspaceTabRequest {
@@ -615,6 +622,7 @@ struct MacWorkspaceTabDescriptor: Codable, Hashable, Sendable, Identifiable {
             tabLabel: tabLabel
         )
         request.agentRole = agentRole
+        request.collapsesAgentsTabs = collapsesAgentsTabs
         return request
     }
 }

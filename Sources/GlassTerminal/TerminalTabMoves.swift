@@ -15,6 +15,7 @@ import Foundation
 import CoreTransferable
 import SwiftUI
 import UniformTypeIdentifiers
+import GlassShell
 
 /// Takes tabs dragged onto a terminal — a Vision Pro window showing one terminal, which is
 /// "anywhere on it" for the owner's drag. Nil where nothing takes them: the drop is refused.
@@ -158,12 +159,34 @@ enum TerminalTabMoves {
             return manager.moveSession(sessionID, inWorkgroup: destination, to: position) ? .reordered : .refused
         }
         let position = min(max(0, index ?? target.sessionIDs.count), target.sessionIDs.count)
+        // The tabs its agent opened go with it, after it, when the window has room for them all
+        // (`GlassAgentFamily`); otherwise it goes alone, as before.
+        let kids = agentsTabs(of: sessionID, in: source, manager: manager)
+        let moving = target.sessionIDs.count + 1 + kids.count <= LayoutPreset.maximumSessionCount
+            ? [sessionID] + kids : [sessionID]
         guard manager.transferSession(sessionID, fromWorkgroup: source.id, toWorkgroup: destination, at: position) else {
             return .refused
         }
+        var at = position + 1
+        for kid in moving.dropFirst()
+        where manager.transferSession(kid, fromWorkgroup: source.id, toWorkgroup: destination, at: at) {
+            at += 1
+        }
+        // Selected there is the one moved, not the last of its agent's tabs.
+        if moving.count > 1 { _ = manager.selectSession(sessionID, inWorkgroup: destination) }
         let emptied = manager.workgroup(for: source.id)?.sessionIDs.isEmpty == true
         if emptied { manager.discardWorkgroupIfEmpty(source.id) }
         return .moved(sourceClosed: emptied)
+    }
+
+    /// The terminals in `workgroup` that `sessionID`'s agent opened, and theirs, in its order: they go where it goes (the
+    /// owner, 2026-12-20: "yes, make the kids follow everywhere"). A terminal knows its agent's by its tmux session's
+    /// driver (`TerminalWorkerFollower`).
+    static func agentsTabs(of sessionID: UUID, in workgroup: TerminalWorkgroup, manager: SessionManager) -> [UUID] {
+        let sessions = manager.sessions(inWorkgroup: workgroup.id)
+        let family = GlassAgentFamily.following([sessionID],
+                                                   in: sessions.map { ($0.id, $0.driver(in: sessions)?.id) })
+        return family.filter { $0 != sessionID }
     }
 
     /// The dragged tabs that come from another window. Dropped on a terminal, one already in
@@ -216,9 +239,12 @@ enum TerminalTabMoves {
         }
         for source in sources where source != destination {
             for sessionID in manager.workgroup(for: source)?.sessionIDs ?? [] {
-                guard let session = manager.session(for: sessionID) else { continue }
+                guard let session = manager.session(for: sessionID),
+                      // Brought already, with its agent (`agentsTabs`).
+                      workgroup(holding: sessionID, in: manager)?.id != destination else { continue }
+                let held = manager.workgroup(for: destination)?.sessionIDs.count ?? 0
                 if case .moved = move(sessionID, to: destination, at: nil, in: manager) {
-                    gathered.moved += 1
+                    gathered.moved += (manager.workgroup(for: destination)?.sessionIDs.count ?? held) - held
                 } else {
                     gathered.leftOut.append(TerminalWorkgroupOpening.label(session, on: .active))
                 }

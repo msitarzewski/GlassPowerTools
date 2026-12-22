@@ -182,12 +182,8 @@ struct DesktopWindowSettingsView: View {
     @ViewBuilder private var remoteDesktop: some View {
         if session.screens.count > 1 {
             Section {
-                Picker("Show", selection: $viewport.selectedScreenID) {
-                    Text("All Displays").tag(UInt32?.none)
-                    ForEach(session.screens) { screen in
-                        Text("\(screenName(screen)) (\(screen.width) × \(screen.height))").tag(UInt32?.some(screen.id))
-                    }
-                }.accessibilityIdentifier("display.screen")
+                DesktopShownDisplayPicker(session: session, viewport: viewport)
+                    .accessibilityIdentifier("display.screen")
                 // Opening a display in a window of its own was the toolbar's Displays menu until the
                 // toolbar was thinned (2026-10-11); it lives here with the choice of what to show.
                 if GlassWindowPresentation.canOpenWindows {
@@ -202,8 +198,10 @@ struct DesktopWindowSettingsView: View {
             } header: {
                 Text("Displays")
             } footer: {
+                // "Open another display…" only where the buttons are.
+                let opens = GlassWindowPresentation.canOpenWindows
                 Text(session.connection.protocol == .vnc
-                     ? "Showing one display fills this window with it, and the computer sends only the displays that have a window on screen: a display whose window is closed or in the background costs nothing. Open another display in a window of its own here."
+                     ? "Showing one display fills this window with it, and the computer sends only the displays that have a window on screen: a display whose window is closed or in the background costs nothing.\(opens ? " Open another display in a window of its own here." : "")"
                      : "Showing one display fills this window with it. The computer still sends every display.")
             }
         }

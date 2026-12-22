@@ -73,7 +73,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 - **Agent tabs, a beta on the Mac, optional and off until you turn it on:** an agent in a tab you allow opens tabs
   beside it with the `glass` command, starts other agents in them and types into them, in the real terminal, where
   you watch. Typing in such a tab takes it over until you hand it back; the tabs an agent opened stay right under
-  it, in its window on the Mac and on every device. Nothing is added to an agent's tools unless you choose **Add**
+  it, in its window on the Mac and on every device, go where it goes, and collapse under it with a click at its row's
+  leading edge, its row then counting them. Nothing is added to an agent's tools unless you choose **Add**
   for it in Settings, which gives that agent glass's tools of its own. An agent waits on its tabs as long as you
   ask, sees a Claude Code tab's permission mode, and is told to have results written to files.
 - **Allow Coordination from Vision Pro, iPad or iPhone:** a terminal kept in tmux on a Mac where the app is open has
@@ -163,6 +164,72 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   "Known and open" in [progress.md](memory-bank/progress.md).
 
 ## Recent builds
+
+### 0.4.725 (21 December 2026)
+- **iPhone and iPad: a larger, clearer Magnifier.** The lens is about a quarter larger, and only its outer edge is glass.
+  It steps aside while you type on the device's own keyboard, and comes back when you move the pointer or put the
+  keyboard away.
+
+### 0.4.724 (21 December 2026)
+- **iPhone and iPad: a Magnifier for remote desktops.** The magnifying glass beside the arrow pad puts a round glass lens
+  on the pointer, which follows it and shows the screen under it two and a half times larger, in the remote computer's
+  own detail. It is in the bar above the keyboard and below an iPhone Duo's fold too.
+- **iPhone Duo: Trackpad in every pose.** With a desktop across both pages, the Duo pressed the remote screen where you
+  touched it, as an iPad does. Dragging now moves the pointer, further the faster you drag, as on one page. A desktop you gave its own
+  Pointer setting keeps it.
+
+### 0.4.723 (21 December 2026)
+- **iPhone and iPhone Duo: a computer's displays one at a time.** A Mac with two displays filled the screen with both,
+  side by side and small. A desktop now starts on the main display.
+- **iPhone and iPhone Duo: a Displays button** beside Settings in the desktop's controls, when the computer has more
+  than one: Main Display, Display 2 or All Displays.
+- **The display you choose is remembered** for that desktop on this device. It went back to all of them at every
+  connection. (With A Window for Each Display, the desktop's own window still starts on the main one.)
+
+### 0.4.722 (21 December 2026)
+- **iPhone Duo: the keyboard belongs to what you see.** A terminal on the page waiting behind a remote desktop kept the
+  keyboard, or took it back: its bar showed under the desktop's own row of the same controls, and what you typed went
+  to the terminal. Out of sight, a terminal, a desktop, a query or a file being edited now has no keyboard.
+- **iPhone Duo, side by side: tap a page and the keyboard goes there and stays.** A desktop whose keyboard was up took
+  it back from a terminal at its next picture.
+- **A remote desktop asks for the keyboard once, when you do.** It asked again at every update of the screen while it
+  didn't have it, which was where the app was when iOS closed it for not answering.
+- **A Mac's screen stays connected when Quality ▸ Automatic makes the picture smaller.** Parts of the picture sent
+  just before the change arrived after it, in the old size; they were taken for an error, and the session ended with
+  "The server sent a rectangle outside the framebuffer."
+
+### 0.4.721 (21 December 2026)
+- **iPhone and iPad: Done on every page of a window's Settings.** Desktop, Terminal, Database and Editor Settings open
+  on a list of pages; a page you open from it had only Back, so closing Settings from This Window took Back, then
+  Done. Every page has Done now, as Settings for the app already did.
+- **iPhone: no Display Windows.** **A Window for Each Display** opens a window per display of a computer, and an
+  iPhone has one window, so the choice did nothing there. It is offered on Mac, Apple Vision Pro and iPad only, in
+  **Desktop Settings** ▸ **Connection** and **Settings** ▸ **Desktops**. **Show**, in **This Window** ▸ **Displays**,
+  still chooses which display a phone's window shows.
+
+### 0.4.720 (20 December 2026)
+- **Collapsing an agent's tabs works.** In 0.4.719 a click at the row's leading edge, or under its mark, did nothing:
+  the click went past the control on every platform, and on the Mac the status bar sits in the sidebar's margin,
+  where the row took no clicks at all. Now a click anywhere from the sidebar's edge to the agent's mark, or under the
+  mark, collapses or expands the tabs it opened, without selecting the row. A click there with ⌘, ⇧ or ⌃ still
+  selects or opens the menu as before.
+
+### 0.4.719 (20 December 2026)
+- **Agent tabs: an agent's tabs collapse under it.** Click at the far left of an agent's row in the sidebar, where its
+  status bar is, or under its mark, and the tabs its agent opened fold away under it; click there again, or choose
+  **Expand the Tabs It Opened** from its menu, to show them. Collapsed, the number of tabs hidden takes the place of
+  the line down from its mark, and pulses while one of them works; the agent's status bar shows what matters most
+  among them, red for an error or green for done. A hidden tab that needs you shows under its agent on its own, and
+  folds away again once answered, and the tab you're in stays in sight. The Mac sidebar, Vision Pro's sidebar and the
+  iPhone's tab list all do this; each window remembers it, and a collapsed agent moved to another window arrives
+  collapsed.
+
+### 0.4.718 (20 December 2026)
+- **Agent tabs: an agent's tabs go where it goes.** Moving a coding agent's tab to another window, with Move Tab to
+  New Window or by dragging it onto another window, takes the tabs its agent opened with it, right after it, on the
+  Mac and on Vision Pro, iPad and iPhone. On the Mac the menu says how many tabs move. A tab the agent opened, moved on
+  its own, still goes alone. On Vision Pro, iPad and iPhone, a window without room for them all takes the agent's
+  terminal alone, as before.
 
 ### 0.4.717 (20 December 2026)
 - **Vision Pro: a pinch gives a terminal the keyboard, and its Keys button turns green as you pinch.** The green Keys

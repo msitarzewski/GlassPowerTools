@@ -68,11 +68,7 @@ public struct GlassSettingsSections<Selection: Hashable, Content: View>: View {
         List {
             ForEach(options, id: \.self) { option in
                 NavigationLink {
-                    content(option)
-                        .navigationTitle(title(option))
-                        #if os(iOS)
-                        .navigationBarTitleDisplayMode(.inline)
-                        #endif
+                    content(option).glassSettingsPage(title(option))
                 } label: {
                     Text(title(option))
                 }

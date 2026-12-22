@@ -59,11 +59,45 @@ struct GPUPresentationTests {
         }
     }
 
-    private func render(mode: TransparencyMode, wallpaper: [UInt8]? = nil, width: Int = 2, height: Int = 2) throws -> [UInt8] {
+    /// The loupe's lens by the desktop's top left corner: only the bottom right of the lens has a picture, the right way up.
+    @Test func aPlacedRegionGoesWhereItIsPut() throws {
+        let output = try render(mode: .original, width: 4, height: 4, placement: CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5))
+        for row in 0..<4 {
+            for column in 0..<4 {
+                let pixel = Array(output[(row * 16 + column * 4)..<(row * 16 + column * 4 + 4)])
+                let expected = row >= 2 && column >= 2
+                    ? Array(pixels[((row - 2) * 8 + (column - 2) * 4)..<((row - 2) * 8 + (column - 2) * 4 + 4)]) : [0, 0, 0, 0]
+                #expect(pixel == expected, "row \(row), column \(column)")
+            }
+        }
+    }
+
+    /// The loupe's rim is blurred and its middle is not.
+    @Test func onlyTheLensRimIsBlurred() throws {
+        let side = 64, whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let sharp = try render(mode: .original, width: side, height: side, placement: whole)
+        let lens = try render(mode: .original, width: side, height: side, placement: whole, rim: 0.2)
+        var changed = 0
+        for row in 0..<side {
+            for column in 0..<side {
+                let x = (Double(column) + 0.5) / Double(side) - 0.5, y = (Double(row) + 0.5) / Double(side) - 0.5
+                let at = (row * side + column) * 4
+                let same = (0..<4).allSatisfy { abs(Int(sharp[at + $0]) - Int(lens[at + $0])) <= 1 }
+                if (x * x + y * y).squareRoot() * 2 < 0.64 { #expect(same, "row \(row), column \(column)") }
+                else if !same { changed += 1 }
+            }
+        }
+        #expect(changed > 200, "\(changed) pixels of the rim were blurred")
+    }
+
+    private func render(mode: TransparencyMode, wallpaper: [UInt8]? = nil, width: Int = 2, height: Int = 2,
+                        placement: CGRect? = nil, rim: Float = 0) throws -> [UInt8] {
         let device = try #require(MTLCreateSystemDefaultDevice(), "A real Metal device is required for shader readback")
         let renderer = try DesktopMetalRenderer(device: device, pixelFormat: .bgra8Unorm) { Issue.record("\($0)") }
         renderer.frame = try GlassRDPFrame(width: 2, height: 2, bytesPerRow: 8, pixels: Data(pixels), sequence: 1)
         renderer.settings.mode = mode
+        renderer.placement = placement
+        renderer.rim = rim
         if let wallpaper {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("gpu-wallpaper-\(UUID().uuidString).png")
             defer { try? FileManager.default.removeItem(at: file) }

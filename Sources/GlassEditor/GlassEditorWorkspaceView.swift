@@ -80,6 +80,7 @@ public struct GlassEditorWorkspaceView: View {
     @State private var settingsProject: GlassEditorProject?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.glassWindowOutOfSight) private var outOfSight
     /// Whether the screen's bars float over the text and hide on their own (`glassAutoHidingBars`, iPhone and iPad).
     @Environment(\.glassBars) private var bars
     // Optional: the scene injects it, and a preview or a test may not.
@@ -769,6 +770,10 @@ public struct GlassEditorWorkspaceView: View {
                             GlassEditorView(model: document.model)
                                 .id(document.id)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                // An iPhone Duo's waiting page: no keys while it is out of sight (2026-12-21).
+                                .onChange(of: outOfSight) { _, outOfSight in
+                                    if outOfSight { document.model.requestKeyboard(false) }
+                                }
                         }
                         if mode == .beside { Divider() }
                         if mode != .text, let kind {

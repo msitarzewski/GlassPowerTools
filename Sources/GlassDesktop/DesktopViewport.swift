@@ -94,6 +94,30 @@ public enum DesktopDisplayWindows: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// The display a person chose for a desktop's own window, as it is kept: "all", "main" (whichever
+/// display is the main one then), or a display's own number.
+enum DesktopDisplayChoice: RawRepresentable, Codable, Hashable, Sendable {
+    case all, main, display(UInt32)
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "all": self = .all
+        case "main": self = .main
+        default:
+            guard let id = UInt32(rawValue) else { return nil }
+            self = .display(id)
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .all: "all"
+        case .main: "main"
+        case .display(let id): String(id)
+        }
+    }
+}
+
 /// One window onto a desktop session.
 @MainActor @Observable
 public final class DesktopViewport: Identifiable {
@@ -108,7 +132,14 @@ public final class DesktopViewport: Identifiable {
     public var presentation = PresentationSettings()
     /// This window's own settings over All Desktops' (W25), kept on this device for this window.
     public var windowSettings: GlassWindowOverrides {
-        didSet { if windowSettings != oldValue { store?.save(windowSettings, for: key) } }
+        didSet {
+            guard windowSettings != oldValue else { return }
+            store?.save(windowSettings, for: key)
+            // Chosen in the window, or gone with Reset This Window.
+            if windowSettings[DesktopWindowSettings.shownDisplay] != oldValue[DesktopWindowSettings.shownDisplay] {
+                session?.applyShownDisplay()
+            }
+        }
     }
     /// How a touch screen drives the pointer in this window.
     public var pointerMode = DesktopPointerMode.trackpad

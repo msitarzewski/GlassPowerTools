@@ -664,6 +664,8 @@ public final class VNCClient: Sendable {
     private func updateLoop(framebuffer: RFBFramebuffer) async throws {
         let decoder = RFBRectangleDecoder()
         let cursors = RFBAppleCursorCache()
+        // The framebuffer before a Mac's last layout made it smaller: pictures it had sent by then are still in that size.
+        var sizeBeforeLayout: (width: Int, height: Int)?
         let apple = planner.serverDialect == .apple
         while true {
             try checkCancelled()
@@ -816,6 +818,7 @@ public final class VNCClient: Sendable {
                         }
                         if let size = layout.framebufferSize, size.width != framebuffer.width || size.height != framebuffer.height {
                             if (try? RFBFramebuffer.validate(width: size.width, height: size.height)) != nil {
+                                sizeBeforeLayout = (framebuffer.width, framebuffer.height)
                                 try framebuffer.resize(width: size.width, height: size.height)
                                 state.setFramebufferSize(width: size.width, height: size.height)
                                 changed = true
@@ -845,6 +848,20 @@ public final class VNCClient: Sendable {
                         VNCDiagnostics.note(Self.logger, .default, category: "client", "event=apple-display-info width=\(info.width) height=\(info.height) flags=\(info.flags) displays=\(info.records.count)")
                         callbacks.appleDisplayMetadata(.displayInfo(info))
                     default:
+                        // A picture the Mac drew before its layout changed the size, arriving after it: read whole, so the
+                        // stream stays in step, and dropped. The layout has asked for all of the picture again. Ending
+                        // the session here cost two on 2026-12-21, as Automatic went to Data Saver's 0.75.
+                        if let before = sizeBeforeLayout, rect.maxX > framebuffer.width || rect.maxY > framebuffer.height,
+                           rect.maxX <= before.width, rect.maxY <= before.height {
+                            VNCDiagnostics.note(Self.logger, .default, category: "client", "event=picture-before-layout rect=\(rect.x),\(rect.y),\(rect.width)x\(rect.height) encoding=\(encoding.rawValue) framebuffer=\(framebuffer.width)x\(framebuffer.height) before=\(before.width)x\(before.height)")
+                            do {
+                                try await decoder.discard(rect, encoding: encoding, from: source, pixels: pixels)
+                            } catch is RFBZRLETrailingData {
+                                // Read in full all the same.
+                            }
+                            state.notePixelRectangle()
+                            continue rectangles
+                        }
                         let validated = try rect.validated(in: framebuffer.width, framebuffer.height)
                         do {
                             try await decoder.decode(validated, encoding: encoding, from: source, into: framebuffer, pixels: pixels)

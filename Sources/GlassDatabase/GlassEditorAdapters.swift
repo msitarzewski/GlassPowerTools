@@ -12,6 +12,7 @@ import SwiftUI
 import GlassEditorCore
 import GlassEditorUI
 import GlassLayers
+import GlassConnectionUI
 
 extension EnvironmentValues {
     /// Identity of the SQL document whose editor should claim the keyboard
@@ -456,6 +457,8 @@ private struct SQLEditorRepresentable: UIViewRepresentable {
     var onModelTextChange: (String) -> Void
     var onModelSelectionChange: (NSRange) -> Void
     @Environment(\.sqlEditorFocusToken) private var focusToken
+    /// An iPhone Duo's waiting page: no keys while it is out of sight (2026-12-21).
+    @Environment(\.glassWindowOutOfSight) private var outOfSight
 
     func makeCoordinator() -> SQLEditorBridgeCoordinator<GlassEditorUIKitEngine> {
         SQLEditorBridgeCoordinator(engine: GlassEditorUIKitEngine(model: model))
@@ -484,6 +487,7 @@ private struct SQLEditorRepresentable: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) {
         context.coordinator.onTextChange = onModelTextChange
         context.coordinator.onSelectionChange = onModelSelectionChange
+        let isActive = isActive && !outOfSight
         context.coordinator.isActive = isActive
 
         // **Focus moves after this update, never inside it** (rule 64). Taking first responder

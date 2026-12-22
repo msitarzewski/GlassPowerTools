@@ -58,6 +58,15 @@ final class RFBRectangleDecoder {
         }
     }
 
+    /// Reads a rectangle and drops its picture: every byte is taken and the compressed streams run through it, as the
+    /// next rectangle needs. It is drawn in a picture of its own size, which goes with it.
+    func discard(_ rect: RFBRectangle, encoding: RFBEncoding, from source: any RFBByteSource, pixels: RFBPixelDecoder) async throws {
+        if encoding == .copyRect { _ = try await source.read(4); return }
+        let scratch = try RFBFramebuffer(width: max(1, rect.width), height: max(1, rect.height))
+        _ = try await decode(RFBRectangle(x: 0, y: 0, width: rect.width, height: rect.height), encoding: encoding,
+                             from: source, into: scratch, pixels: pixels)
+    }
+
     // MARK: RRE
 
     private func decodeRRE(_ rect: RFBRectangle, from source: any RFBByteSource, into framebuffer: RFBFramebuffer,

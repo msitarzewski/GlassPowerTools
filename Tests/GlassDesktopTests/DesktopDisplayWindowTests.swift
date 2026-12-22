@@ -151,14 +151,62 @@ struct DesktopDisplayWindowTests {
         #expect(session.displayWindowRequests.isEmpty)
         session.close()
 
-        // Where a second window cannot open, nothing changes.
+        // Where a second window cannot open, none is asked for, and the window shows the main display.
         let phone = try await fixture.connected(app: await fixture.launch(), displayWindows: .windowPerDisplay, canOpenWindows: false)
-        #expect(phone.primaryViewport.selectedScreenID == nil && phone.displayWindowRequests.isEmpty)
+        #expect(phone.primaryViewport.selectedScreenID == 1 && phone.displayWindowRequests.isEmpty)
         phone.close()
         // And with one window, the window shows every display.
         let one = try await fixture.connected(app: await fixture.launch(), displayWindows: .oneWindow)
         #expect(one.primaryViewport.selectedScreenID == nil && one.displayWindowRequests.isEmpty)
         one.close()
+    }
+
+    @Test("a phone's one window starts on the main display, and keeps the display chosen in it for the next connection")
+    func aPhoneShowsOneDisplay() async throws {
+        let fixture = try Fixture()
+        defer { fixture.clean() }
+        func phone() async throws -> DesktopSessionModel {
+            try await fixture.connected(app: await fixture.launch(), canOpenWindows: false)
+        }
+        // Both of a Mac's displays came side by side in one picture (the owner's Duo, 2026-12-21).
+        var session = try await phone()
+        #expect(session.primaryViewport.selectedScreenID == 1)
+        #expect(session.currentRequestedRegions == [Fixture.main], "the other display is not sent")
+
+        let choices: [(UInt32?, [GlassRemoteRegion]?)] = [(2, [Fixture.second]), (nil, nil), (1, [Fixture.main])]
+        for (chosen, regions) in choices {
+            session.show(display: chosen, in: session.primaryViewport)
+            #expect(session.currentRequestedRegions == regions)
+            // The same layout again, as a Mac sends it, leaves the choice alone.
+            await session.receive(.screens(Fixture.screens), attempt: session.attemptID, connection: fixture.connection)
+            #expect(session.primaryViewport.selectedScreenID == chosen)
+            session.close()
+            session = try await phone()
+            #expect(session.primaryViewport.selectedScreenID == chosen, "the next connection shows it again")
+        }
+
+        // The chosen display unplugged and back; then Reset This Window.
+        session.show(display: 2, in: session.primaryViewport)
+        await session.receive(.screens([Fixture.screens[0]]), attempt: session.attemptID, connection: fixture.connection)
+        #expect(session.primaryViewport.selectedScreenID == nil, "one display is the whole picture")
+        await session.receive(.screens(Fixture.screens), attempt: session.attemptID, connection: fixture.connection)
+        #expect(session.primaryViewport.selectedScreenID == 2)
+        session.primaryViewport.windowSettings = GlassWindowOverrides()
+        #expect(session.primaryViewport.selectedScreenID == 1)
+        session.close()
+    }
+
+    @Test("with a window for each display, the desktop's own starts on the main one whatever it showed last")
+    func aWindowForEachDisplayKeepsNoChoice() async throws {
+        let fixture = try Fixture()
+        defer { fixture.clean() }
+        let first = try await fixture.connected(app: await fixture.launch(), displayWindows: .windowPerDisplay)
+        first.show(display: nil, in: first.primaryViewport)
+        #expect(first.primaryViewport.selectedScreenID == nil)
+        first.close()
+        let next = try await fixture.connected(app: await fixture.launch(), displayWindows: .windowPerDisplay)
+        #expect(next.primaryViewport.selectedScreenID == 1 && next.displayWindowRequests == [2])
+        next.close()
     }
 
     @Test("a display's window keeps its own settings, per display, and they go with the desktop")

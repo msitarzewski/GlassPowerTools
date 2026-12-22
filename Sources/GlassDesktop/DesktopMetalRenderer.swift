@@ -17,6 +17,9 @@ final class DesktopMetalRenderer: NSObject, MTKViewDelegate {
         /// framebuffer covering several. The whole texture is 0,0 with extent 1,1.
         var sourceOrigin: SIMD2<Float> = .zero
         var sourceExtent: SIMD2<Float> = [1, 1]
+        /// The loupe: how far its rim is blurred, as a part of the lens, and the lens across in pixels. 0 blurs nothing.
+        var rim: Float = 0
+        var lens: Float = 1
     }
     private let device: any MTLDevice
     private let queue: any MTLCommandQueue
@@ -26,6 +29,11 @@ final class DesktopMetalRenderer: NSObject, MTKViewDelegate {
     var pointer: DesktopPoint?
     /// The part of the framebuffer to present. Nil draws all of it.
     var region: DesktopRegion?
+    /// Where the region goes in the view, 0…1 from the top left (the loupe's lens by the desktop's edge); nil fits it
+    /// in the middle at its own proportions.
+    var placement: CGRect?
+    /// How far a round lens's rim is blurred, as a part of the lens (`DesktopLoupe`); 0 for a desktop.
+    var rim: Float = 0
     private let slots = DispatchSemaphore(value: 3)
     private var textures: [(any MTLTexture)?] = Array(repeating: nil, count: 3)
     private var cursorTextures: [(any MTLTexture)?] = Array(repeating: nil, count: 3)
@@ -196,6 +204,13 @@ final class DesktopMetalRenderer: NSObject, MTKViewDelegate {
                                     keyColor: settings.keyColor,
                                     sourceOrigin: SIMD2(Float(source.originX), Float(source.originY)),
                                     sourceExtent: SIMD2(Float(source.extentX), Float(source.extentY)))
+            if let placement {
+                let across = Float(placement.width), down = Float(placement.height)
+                uniforms.contentScale = SIMD2(across, down)
+                uniforms.offset = SIMD2(2 * Float(placement.minX) + across - 1, 1 - 2 * Float(placement.minY) - down)
+                uniforms.rim = rim
+                uniforms.lens = min(width, height)
+            }
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
@@ -265,7 +280,7 @@ final class DesktopMetalRenderer: NSObject, MTKViewDelegate {
     static let shader = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Uniforms { float2 contentScale; float threshold; float feather; uint mode; float opacity; float2 offset; float3 keyColor; float2 sourceOrigin; float2 sourceExtent; };
+    struct Uniforms { float2 contentScale; float threshold; float feather; uint mode; float opacity; float2 offset; float3 keyColor; float2 sourceOrigin; float2 sourceExtent; float rim; float lens; };
     struct VertexOut { float4 position [[position]]; float2 uv; };
     vertex VertexOut desktopVertex(uint index [[vertex_id]], constant Uniforms &u [[buffer(0)]]) {
         const float2 points[6] = {float2(-1,-1),float2(1,-1),float2(-1,1),float2(-1,1),float2(1,-1),float2(1,1)};
@@ -278,6 +293,17 @@ final class DesktopMetalRenderer: NSObject, MTKViewDelegate {
         constexpr sampler sampleFilter(filter::linear, address::clamp_to_edge);
         float4 sample = desktop.sample(sampleFilter, in.uv);
         if (u.mode == 3) return sample;
+        if (u.rim > 0) {
+            // Sharp in the middle, blurred more and more toward the rim, as thick glass is.
+            float out = length(in.position.xy / u.lens - 0.5) * 2;
+            float2 reach = u.rim * smoothstep(0.8, 1.0, out) / u.contentScale * u.sourceExtent;
+            float4 sum = sample;
+            for (int i = 1; i < 32; i++) {
+                float angle = i * 2.39996323;
+                sum += desktop.sample(sampleFilter, in.uv + float2(cos(angle), sin(angle)) * sqrt(i / 31.0) * reach);
+            }
+            sample = sum / 32;
+        }
         float3 rgb = sample.rgb;
         float alpha = 1;
         if (u.mode != 0) {

@@ -32,9 +32,10 @@ Open **Desktop Resolution** and choose **1280 × 800**, **1920 × 1080**, **2560
 
 A computer with several displays sends one image covering all of them. When it says where each display sits in that image, a **Displays** section appears in **This Window**:
 
-- **Show** chooses what this window shows: **All Displays**, **Main Display** or another display. A single display fills the window.
+- **Show** chooses what this window shows: **All Displays**, **Main Display** or another display. A single display fills the window, and the desktop shows it again the next time it connects on this device. On iPhone a desktop starts on the main display; elsewhere, until you choose, it shows them all.
+- **On iPhone** (iPhone Duo included), the same choice is one tap away: the **Displays** button beside **Settings** in the desktop's controls. While the keyboard is up, it is in **Tools**.
 - **Open … in a New Window**, one for each display (for example **Open Display 2 in a New Window**), opens that display in a window of its own, on Apple Vision Pro, Mac and iPad. Each window has its own display, zoom and settings, and the pointer and keys go to the display of the window you use. All of a desktop's windows share one connection.
-- **Display Windows**: **A Window for Each Display** opens one window per display whenever the desktop connects; **One Window** keeps them together. It starts as **A Window for Each Display** on Apple Vision Pro and **One Window** elsewhere, and can be set in **Settings** > **Desktops**, or for one desktop in **Desktop Settings** > **Connection**.
+- **Display Windows** (**on Apple Vision Pro, Mac and iPad**): **A Window for Each Display** opens one window per display whenever the desktop connects; **One Window** keeps them together. It starts as **A Window for Each Display** on Apple Vision Pro and **One Window** elsewhere, and can be set in **Settings** > **Desktops**, or for one desktop in **Desktop Settings** > **Connection**.
 
 **Screen Sharing (VNC):** the computer is asked only for the part of its picture that covers the displays with a window on screen; a Mac sending a smaller picture is asked for all of it. A display whose window is closed or in the background is usually left out and costs nothing on the network, and its picture is fetched again when its window returns. Closing a display's window leaves the others connected; closing the last ends the session.
 
@@ -118,4 +119,4 @@ When a new desktop window would open at its smallest size, it opens at the servi
 
 **Actual Size** sets zoom back to 100%. **Reset This Window** returns every setting the window keeps to **All Desktops**' settings. Neither changes the remote resolution.
 
-**Match Window Size**, the display shown, a fixed resolution and **Local Scale** last for the session: each time a desktop opens, it starts with **Match Window Size** on, every display (or, with **A Window for Each Display**, the main display) and 100%. **Quality**, **Retina Displays**, **Mac Screen Sharing**, **Display Windows** and **Keep Display Proportions** are settings, kept like the window's others.
+**Match Window Size**, a fixed resolution and **Local Scale** last for the session: each time a desktop opens, it starts with **Match Window Size** on and 100%. The display shown is kept for the desktop on this device; with **A Window for Each Display**, its own window starts on the main display each time. **Quality**, **Retina Displays**, **Mac Screen Sharing**, **Display Windows** and **Keep Display Proportions** are settings, kept like the window's others.

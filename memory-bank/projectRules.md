@@ -515,6 +515,10 @@ These sit on top of the four core rules in [AGENTS.md](../AGENTS.md) and apply t
     memory the outer layout still used. Every headset "SwiftUI layout over-release" crash since 0.4.288 was this
     (2026-10-09, `32fa481`, found with a simulator stress harness and malloc stack logging). A representable returns
     a plain host view from `makeUIView` and builds anything that touches the keyboard on the next main-queue turn.
+    Focus is the same on every platform with UIKit: a view takes or gives up first responder on the next turn, once for
+    each request, never in `updateUIView` (the remote desktop did, 2026-12-21, and the app stopped answering). And what is
+    out of sight (`glassWindowOutOfSight`: an orb, an iPhone Duo's waiting page, what a session covers) neither
+    holds the keyboard nor takes it.
 65. **Every call to this Mac's tmux goes through `MacLocalTmux.server`, and a stand-in names no real tmux.** A pane's
     attach once took the static `MacLocalTmux.executablePath()` while everything else asked the server: a test window's
     pane ran this Mac's tmux and made six sessions on the owner's server, joining any of his of the same name

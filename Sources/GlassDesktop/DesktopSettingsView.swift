@@ -159,10 +159,12 @@ public struct DesktopSettingsView: View {
                     ForEach(GlassDesktopStreamQuality.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .accessibilityIdentifier("display.stream-quality")
-                Picker("Display Windows", selection: allDesktops.displayWindows) {
-                    ForEach(DesktopDisplayWindows.allCases, id: \.self) { Text($0.title).tag($0) }
+                if DesktopWindowSettings.offersDisplayWindows {
+                    Picker("Display Windows", selection: allDesktops.displayWindows) {
+                        ForEach(DesktopDisplayWindows.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("display.display-windows")
                 }
-                .accessibilityIdentifier("display.display-windows")
                 Picker(DesktopWindowSettings.retina.title, selection: allDesktops.retinaDisplays) {
                     ForEach(GlassDesktopRetinaDisplays.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
@@ -174,7 +176,7 @@ public struct DesktopSettingsView: View {
             } header: {
                 Text("Screen Sharing (VNC)")
             } footer: {
-                Text("\(DesktopConnectionSettingsSections.qualityFooter) Display Windows is for a computer with several displays: one window showing them, or a window for each, opened when it connects. \(DesktopConnectionSettingsSections.retinaFooter) \(DesktopConnectionSettingsSections.macScreenSharingFooter)")
+                Text("\(DesktopConnectionSettingsSections.qualityFooter)\(DesktopWindowSettings.offersDisplayWindows ? " Display Windows is for a computer with several displays: one window showing them, or a window for each, opened when it connects." : "") \(DesktopConnectionSettingsSections.retinaFooter) \(DesktopConnectionSettingsSections.macScreenSharingFooter)")
             }
             if DesktopWindowSettings.offersTouchPointer {
                 Section {
@@ -186,7 +188,7 @@ public struct DesktopSettingsView: View {
                 } header: {
                     Text("Touch")
                 } footer: {
-                    Text("Automatic uses Trackpad on iPhone and in a narrow iPad window, and Direct Touch otherwise.")
+                    Text("Automatic uses Trackpad on iPhone and in a narrow iPad window, and Direct Touch in a wide iPad window.")
                 }
             }
             Section {

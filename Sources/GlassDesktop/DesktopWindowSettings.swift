@@ -46,6 +46,7 @@ import SwiftUI
 import GlassConnectionKit
 import GlassLayers
 import GlassRDPTransport
+import GlassShell
 #if os(macOS)
 import AppKit
 #else
@@ -58,6 +59,7 @@ extension DesktopPointerMode: GlassWindowSettingValue {}
 extension GlassDesktopStreamQuality: GlassWindowSettingValue {}
 extension DesktopDisplayWindows: GlassWindowSettingValue {}
 extension GlassDesktopRetinaDisplays: GlassWindowSettingValue {}
+extension DesktopDisplayChoice: GlassWindowSettingValue {}
 extension GlassDesktopMacScreenSharing: GlassWindowSettingValue {}
 
 // MARK: - The settings a desktop window can keep
@@ -95,6 +97,9 @@ nonisolated enum DesktopWindowSettings {
     static let quality = GlassWindowSetting<GlassDesktopStreamQuality>.choice("desktop.quality", title: "Quality")
     /// A host with several displays: one window, or one each (W30). The desktop's own window's.
     static let displays = GlassWindowSetting<DesktopDisplayWindows>.choice("desktop.displays", title: "Displays")
+    /// The display chosen in the desktop's own window, kept for the next connection (2026-12-21). Unset,
+    /// a phone shows the main display, and every other device all of them.
+    static let shownDisplay = GlassWindowSetting<DesktopDisplayChoice>("desktop.shownDisplay", title: "Show")
     /// A Mac's Retina displays at 1x or at their own pixels (W38). The connection's, like Quality, so
     /// the desktop's own window's.
     static let retina = GlassWindowSetting<GlassDesktopRetinaDisplays>.choice("desktop.retina", title: "Retina Displays")
@@ -108,7 +113,7 @@ nonisolated enum DesktopWindowSettings {
 
     static var keys: Set<String> {
         [opacity.key, frost.key, backgroundRemoval.key, keyColor.key, tolerance.key, edgeSoftness.key,
-         detail.key, pointer.key, quality.key, displays.key, retina.key, keepProportions.key, macScreenSharing.key]
+         detail.key, pointer.key, quality.key, displays.key, shownDisplay.key, retina.key, keepProportions.key, macScreenSharing.key]
     }
 
     /// Where Opacity and Glass apply: a see-through window, on the Mac and the headset.
@@ -131,6 +136,12 @@ nonisolated enum DesktopWindowSettings {
         false
         #endif
     }
+
+    /// Where a display can have a window of its own, so Display Windows means something: the Mac,
+    /// Vision Pro and iPad. An iPhone, the Duo included, has one window: the session opens no
+    /// display windows there (`DesktopSessionModel.applyDisplayWindows`), and the choice was
+    /// offered for nothing until 2026-12-21 (the owner).
+    static var offersDisplayWindows: Bool { GlassWindowPresentation.canOpenWindows }
 
     /// Where touch has a pointer choice: iPad and iPhone.
     static var offersTouchPointer: Bool {

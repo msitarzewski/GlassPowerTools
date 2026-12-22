@@ -80,7 +80,9 @@ public extension EnvironmentValues {
     /// it, what VoiceOver could find and what a pinch could reach.
     @Entry var glassLibraryOutOfSight = false
     /// True while a session window stands as its orb (`glassSessionOrb`, 2026-10-15): its window
-    /// frame's title and controls go with it (`GlassNativeWindowFrame`).
+    /// frame's title and controls go with it (`GlassNativeWindowFrame`). True too for what an iPhone Duo keeps
+    /// open but doesn't show: the page waiting under one across both halves, and what a session covers. Out of
+    /// sight, nothing holds or takes the keyboard (2026-12-21).
     @Entry var glassWindowOutOfSight = false
     /// True inside the library's compact stack — a phone, a folded iPhone Duo, an iPad window as
     /// narrow as one — where a panel's detail is a push away rather than a column beside its list.

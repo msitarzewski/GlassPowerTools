@@ -128,8 +128,7 @@ struct TerminalSessionMark: View {
         // Read first: drawn again as output starts and stops, by then with the title an agent set. An agent's own word
         // for its state comes first where it gives one (agent tabs, phase 1): working pulses.
         let model = session.terminalHostModel
-        let activity = TerminalTabActivity.of([model.programStatus])
-        let working = activity.map { $0 == .working } ?? model.outputActivity.isActive
+        let working = Self.working(session)
         TerminalTabMark(agent: GlassTerminalCapability.agent(of: session), color: color, working: working, size: size,
                         attention: showsAttention ? model.attention : nil,
                         helpers: model.programStatus.helpersWorking)
@@ -137,6 +136,13 @@ struct TerminalSessionMark: View {
 }
 
 extension TerminalSessionMark {
+    /// The mark pulses: an agent's own word for its state where it gives one, else the terminal printing. A collapsed
+    /// row's count asks it of the tabs it hides (D126).
+    static func working(_ session: TerminalSession) -> Bool {
+        let model = session.terminalHostModel
+        return TerminalTabActivity.of([model.programStatus]).map { $0 == .working } ?? model.outputActivity.isActive
+    }
+
     /// Drawn where the shell asks (`GlassSessionMarkPlacement`): alone on an orb's ring, at its side, what it wants
     /// behind it; at the head of a row (Active's), at the row's text size, the row's bar saying what it wants.
     static func placed(_ placement: GlassSessionMarkPlacement, session: TerminalSession, color: Color) -> AnyView {

@@ -386,7 +386,7 @@ layout's listener follow it. A coalescing sync must carry a request made before 
   (a seeded service with a known id), `--demo-try-out`, `--demo-teleport`. A UI test that must cross a relaunch launches
   again under the same `--ui-testing <uuid>`, whose store is kept.
 
-## Agent tabs, windows' order, devices asking the Mac, where typing goes (D113, D123, D124, 2026-12-15 to 20)
+## Agent tabs, windows' order, devices asking the Mac, where typing goes (D113, D123–D126, 2026-12-15 to 20)
 
 - **Agent tabs live on the Mac (beta).** `MacAgentTabs` (`Sources/GlassTerminal/macOS/MacAgentTabs.swift`) listens on a
   same-uid Unix socket (`agent-tabs/control.sock`, folder 0700) only while **Let agents open and drive tabs** is on; the
@@ -400,6 +400,20 @@ layout's listener follow it. A coalescing sync must carry a request made before 
   one before it there (`writing`, 0.4.716): writing only the shown ones left two sessions in one place. The Mac keeps
   each worker right after its lead whatever order arrives, as a drag ends and as a window opens
   (`MacWorkspaceController.keepingAgentsTogether`), and saves a window that came back apart.
+- **An agent's tabs go where it goes (D125, 0.4.718).** One rule, `GlassAgentFamily.following` (GlassShell; the tabs chosen,
+  every tab an agent among them opened, and theirs, in window order), used by every move between windows: the Mac's
+  `transferTabs`/`acceptDroppedTabs` (a tab's agent by `driverTab(of:)`: role, else session lead) and
+  `TerminalTabMoves.move` for Vision Pro, iPad and iPhone (by `TerminalSession.driver(in:)`). A new move path
+  goes through one of these, or it leaves the kids behind.
+- **An agent's tabs collapse under it (D126, 0.4.719).** One pure model, `GlassAgentFold` (`GlassAgentTree.swift`),
+  for the Mac sidebar, Vision Pro's sidebar and the iPhone's tab list: the rows shown (a tab waiting for you and the tab
+  in front never hide), each collapsed row's count, rolled-up bar and whether one works, and the shown rows' branches.
+  A row's attention and working are closures, asked only of hidden tabs, so a sidebar with nothing collapsed tracks
+  nothing new. The count is drawn by `glassAgentTreeLines(_:reach:collapsed:)`; the click by
+  `glassAgentFoldTarget`, an overlay button over the leading strip and the column under the mark, placed outside a
+  row that is itself a button (devices) so the two never nest. The flag lives on the agent's tab (Mac
+  `collapsesAgentsTabs` on request and descriptor; devices `TerminalSession.collapsesAgentsTabs` and the reopen
+  record's `collapsed`). A list that shows the fold's rows maps a drop's index back to the full order.
 - **Another device asks the Mac with a signed grant, never by being on the Mac (D124).** A device can't reach the Mac's
   socket, so it runs `glass device <grant>` over the terminal's own SSH connection (`TerminalCoordinationAsk`). The
   grant (`TerminalCoordinationGrant`, `Sources/GlassTerminal/TerminalCoordinationGrant.swift`) is HMAC-SHA256 with a

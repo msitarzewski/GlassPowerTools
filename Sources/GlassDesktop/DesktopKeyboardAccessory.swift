@@ -52,7 +52,7 @@ final class DesktopKeyboardAccessory: UIInputView {
     }
 }
 
-/// What the bar shows: hide the keyboard; then the tools, the arrow pad and the Keys menu.
+/// What the bar shows: hide the keyboard; then the tools, the Magnifier, the arrow pad and the Keys menu.
 struct DesktopKeyboardBar: View {
     let session: DesktopSessionModel
     let tools: AnyView?
@@ -68,6 +68,7 @@ struct DesktopKeyboardBar: View {
                 Menu { tools } label: { Label("Tools", systemImage: "wrench.and.screwdriver").labelStyle(.iconOnly) }
                     .accessibilityIdentifier("session.keyboard-tools")
             }
+            DesktopLoupeButton(session: session)
             DesktopArrowPad(session: session)
             DesktopKeysMenu(session: session)
                 .labelStyle(.iconOnly)

@@ -465,6 +465,38 @@ struct AppleDisplaysClientTests {
         #expect(encodingsIndex < scaleIndex)
     }
 
+    @Test("a picture the Mac drew before its layout made it smaller is read and dropped, and the session goes on")
+    func pictureFromBeforeTheLayout() async throws {
+        // One solid ZRLE tile; the second rectangle's deflate block follows on the first's stream.
+        let first: [UInt8] = [0x78, 0x9c, 0x62, 0x14, 0x50, 0x30, 0xe0, 0x04, 0x00, 0x00, 0x00, 0xff, 0xff]
+        var mac = MacLayout.greeting(width: 4480, height: 1800)
+        mac += MacLayout.update(MacLayout.mixedPayload)
+        mac += MacLayout.update(MacLayout.halved())
+        // In the old size, outside the new 2240 x 900: compressed, a copy, and raw.
+        mac += [0, 0, 0, 3] + MacLayout.rectangleHeader(4400, 1700, 2, 2, .zrle) + UInt32(first.count).bigEndianBytes + first
+        mac += MacLayout.rectangleHeader(4000, 1000, 8, 8, .copyRect) + [0, 1, 0, 1]
+        mac += MacLayout.rectangleHeader(4479, 1799, 1, 1, .raw) + [9, 9, 9, 0]
+        // The new size's own picture, in step after them.
+        mac += [0, 0, 0, 1] + MacLayout.rectangleHeader(2239, 899, 1, 1, .raw) + [1, 2, 3, 0]
+        let seen = Seen()
+        let client = VNCClient(configuration: VNCConfiguration(host: "mac.example", password: ""), callbacks: seen.callbacks(),
+                               source: MemoryByteSource(mac), sink: MemoryByteSink())
+        await #expect(throws: RFBError.connectionClosed) { try await client.run() }
+        #expect(seen.frames.last == "2240x900", "the picture after them arrived")
+        #expect(client.lastAppleEncoding == nil, "and none of it reads as a layout misread")
+    }
+
+    @Test("a rectangle outside both the picture's sizes still ends the session")
+    func rectangleOutsideEverySize() async throws {
+        var mac = MacLayout.greeting(width: 4480, height: 1800)
+        mac += MacLayout.update(MacLayout.mixedPayload)
+        mac += MacLayout.update(MacLayout.halved())
+        mac += [0, 0, 0, 1] + MacLayout.rectangleHeader(4480, 0, 1, 1, .raw) + [9, 9, 9, 0]
+        let client = VNCClient(configuration: VNCConfiguration(host: "mac.example", password: ""), callbacks: Seen().callbacks(),
+                               source: MemoryByteSource(mac), sink: MemoryByteSink())
+        await #expect(throws: RFBError.protocolViolation("The server sent a rectangle outside the framebuffer.")) { try await client.run() }
+    }
+
     @Test("a Mac's status message is read and the session goes on (the user session changing, sent to every viewer)")
     func appleStatus() async throws {
         var mac = MacLayout.greeting(width: 4480, height: 1800)

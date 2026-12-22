@@ -502,6 +502,9 @@ class TerminalSession: Identifiable, Hashable {
     /// (`TerminalTmux.driverOption`, `TerminalWorkerFollower`): a sidebar draws it under that one's terminal when its
     /// window holds it (2026-11-28).
     var tmuxDriver: TerminalTmux.Lead?
+    /// The terminals its agent opened collapsed under it in its window's sidebar (D126). Kept with the window's record
+    /// (`TerminalWorkgroupReopenRecord`), and goes where the terminal goes.
+    var collapsesAgentsTabs = false
     /// Which tab of the shared layout this terminal is (2026-11-22): kept across relaunches with its workgroup's record,
     /// so it stays the same tab on every device. `id` is made new each launch.
     @ObservationIgnored var layoutTabID = UUID()

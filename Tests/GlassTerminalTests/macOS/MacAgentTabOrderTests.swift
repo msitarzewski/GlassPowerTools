@@ -8,8 +8,10 @@
 //
 
 #if os(macOS)
+import AppKit
 import Foundation
 import Testing
+import GlassShell
 @testable import GlassTerminal
 
 @MainActor
@@ -136,6 +138,115 @@ struct MacAgentTabOrderTests {
             #expect(window.moveTab(ids[1], to: 0))
             #expect(window.tabs.map(\.workspaceID) == [ids[0], ids[1], ids[2], ids[5], ids[3], ids[4]])
             #expect(savedOrder(defaults, window.windowID) == window.tabs.map(\.workspaceID))
+        }
+    }
+
+    // MARK: An agent's tabs go where it goes (the owner, 2026-12-20: "yes, make the kids follow everywhere")
+
+    @Test("Move Tab to New Window on an agent's tab takes the tabs its agent opened; one of those goes alone")
+    func agentsTabsToANewWindow() throws {
+        try withDefaults { defaults in
+            // 0 plain, 1 lead, 2 worker of 1, 3 plain, 4 worker of 1: kept together as 0, 1, 2, 4, 3.
+            let tabs = requests([nil, nil, 1, nil, 1], leads: [1])
+            let ids = tabs.map(\.workspaceID)
+            let window = Window(request: MacWorkspaceLaunchRequest(windowID: UUID(), tabs: tabs), defaults: defaults)
+            #expect(window.withAgentsTabs([ids[1]]) == [ids[1], ids[2], ids[4]])
+            #expect(window.withAgentsTabs([ids[2]]) == [ids[2]], "a tab its agent opened, moved alone, goes alone")
+            #expect(window.withAgentsTabs([ids[0]]) == [ids[0]])
+            window.select(ids[1])
+            #expect(window.movingSelectedTabCount == 3, "the menu says Move 3 Tabs to New Window")
+            let request = try #require(window.transferTabs([ids[1]]))
+            #expect(request.tabs.map(\.workspaceID) == [ids[1], ids[2], ids[4]], "in the window's order")
+            #expect(request.initialSelectedTabID == ids[1], "the agent's tab shown there")
+        }
+    }
+
+    @Test("an agent's tab dragged into another window brings the tabs its agent opened, and only it is selected there")
+    func agentsTabsDragged() throws {
+        try withDefaults { defaults in
+            let tabs = requests([nil, nil, 1, nil, 1], leads: [1])
+            let ids = tabs.map(\.workspaceID)
+            let source = Window(request: MacWorkspaceLaunchRequest(windowID: UUID(), tabs: tabs), defaults: defaults)
+            let destination = Window(request: MacWorkspaceLaunchRequest(windowID: UUID(), tabs: requests([nil], leads: [])),
+                                     defaults: defaults)
+            let there = try #require(destination.tabs.first).workspaceID
+            // A drag comes from a window on screen: the registry knows the controller it shows.
+            let shown = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
+                                 backing: .buffered, defer: false)
+            shown.isReleasedWhenClosed = false
+            MacWorkspacePreviewRegistry.shared.register(source, window: shown)
+            defer { MacWorkspacePreviewRegistry.shared.remove(source.windowID) }
+
+            #expect(destination.acceptDroppedTabs([MacWorkspaceTabDrag(windowID: source.windowID, workspaceID: ids[1])], at: 1))
+            #expect(destination.tabs.map(\.workspaceID) == [there, ids[1], ids[2], ids[4]])
+            #expect(destination.selectedTabIDs == [ids[1]] && destination.selectedTabID == ids[1])
+            #expect(source.tabs.map(\.workspaceID) == [ids[0], ids[3]])
+            withExtendedLifetime(shown) {}
+        }
+    }
+
+    // MARK: An agent's tabs collapsed under it (D126; the owner, 2026-12-20: "'turn up' a tab with kids")
+
+    private func savedCollapse(_ defaults: UserDefaults, _ windowID: UUID) -> [Bool?]? {
+        defaults.data(forKey: "\(UserDefaultsKeys.macWorkspaceRestoration).window.\(windowID.uuidString.lowercased())")
+            .flatMap { try? JSONDecoder().decode(MacWorkspaceWindowRestorationState.self, from: $0) }
+            .map { $0.tabs.map(\.request.collapsesAgentsTabs) }
+    }
+
+    @Test("an agent's tabs collapsed under it stay collapsed when the window comes back, and expand again")
+    func collapsedSavedAndRestored() throws {
+        try withDefaults { defaults in
+            // 0 lead, 1 and 2 its workers, 3 plain.
+            let tabs = requests([nil, 0, 0, nil], leads: [0])
+            let ids = tabs.map(\.workspaceID)
+            let windowID = UUID()
+            let window = Window(request: MacWorkspaceLaunchRequest(windowID: windowID, tabs: tabs), defaults: defaults)
+            window.windowDidOpen()
+            #expect(window.agentFold.shown == ids && window.agentFold.folded(ids[0]) == false)
+            window.setCollapsesAgentsTabs(true, of: ids[0])
+            #expect(window.agentFold.shown == [ids[0], ids[3]])
+            #expect(window.agentFold.collapsed[ids[0]]?.hidden == 2)
+            #expect(savedCollapse(defaults, windowID) == [true, nil, nil, nil], "saved with the agent's tab")
+
+            let again = Window(request: MacWorkspaceLaunchRequest(windowID: windowID, tabs: []), defaults: defaults)
+            #expect(again.agentFold.shown == [ids[0], ids[3]], "it comes back collapsed")
+            again.setCollapsesAgentsTabs(false, of: ids[0])
+            #expect(again.agentFold.shown == ids)
+            #expect(savedCollapse(defaults, windowID) == [nil, nil, nil, nil])
+        }
+    }
+
+    @Test("collapsing takes the tabs it hides out of the selection, and leaves the tab shown in sight")
+    func collapsingAndTheSelection() throws {
+        try withDefaults { defaults in
+            let tabs = requests([nil, 0, 0, nil], leads: [0])
+            let ids = tabs.map(\.workspaceID)
+            let window = Window(request: MacWorkspaceLaunchRequest(windowID: UUID(), tabs: tabs), defaults: defaults)
+            window.select(ids[1])
+            window.updateSelection([ids[1], ids[2]])
+            #expect(window.selectedTabID == ids[2])
+            window.setCollapsesAgentsTabs(true, of: ids[0])
+            #expect(window.selectedTabIDs == [ids[2]], "the hidden worker leaves the selection")
+            #expect(window.selectedTabID == ids[2])
+            #expect(window.agentFold.shown == [ids[0], ids[2], ids[3]], "the worker shown stays in sight under its agent")
+            #expect(window.agentFold.collapsed[ids[0]]?.hidden == 1)
+        }
+    }
+
+    @Test("an agent's tab moved to a new window arrives with its tabs still collapsed under it")
+    func collapsedMoves() throws {
+        try withDefaults { defaults in
+            let tabs = requests([nil, nil, 1, 1], leads: [1])
+            let ids = tabs.map(\.workspaceID)
+            let window = Window(request: MacWorkspaceLaunchRequest(windowID: UUID(), tabs: tabs), defaults: defaults)
+            window.select(ids[1])
+            window.setCollapsesAgentsTabs(true, of: ids[1])
+            let request = try #require(window.transferTabs([ids[1]]))
+            #expect(request.tabs.map(\.workspaceID) == [ids[1], ids[2], ids[3]])
+            let moved = Window(request: request, defaults: defaults)
+            #expect(moved.tabs.map(\.workspaceID) == [ids[1], ids[2], ids[3]])
+            #expect(moved.agentFold.shown == [ids[1]], "still collapsed there")
+            #expect(moved.agentFold.collapsed[ids[1]]?.hidden == 2)
         }
     }
 }

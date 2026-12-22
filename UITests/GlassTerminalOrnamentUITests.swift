@@ -345,5 +345,51 @@ final class GlassTerminalOrnamentUITests: XCTestCase {
                                              object: elements(closed).firstMatch)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 15), .completed, "the closed terminal's row is gone")
     }
+
+    /// An agent's terminals collapse under it (D126; the owner, 2026-12-20: "'turn up' a tab with kids"): a pinch at its
+    /// row's leading edge, where its bar is, hides the two the demo's agent opened, its row then counting them; another
+    /// shows them again. The press goes to that edge: the target's middle is the agent's mark, which only selects.
+    func testAnAgentsTerminalsCollapseUnderIt() {
+        launch("agent-tree")
+        let rows = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'vision-terminal-sidebar-row-'"))
+        let four = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 4"), object: rows)
+        if XCTWaiter().wait(for: [four], timeout: 40) != .completed { attachTree("rows") }
+        XCTAssertEqual(rows.count, 4, "the window's four terminals")
+        let folds = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vision-terminal-sidebar-fold-'"))
+        let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: folds)
+        if XCTWaiter().wait(for: [one], timeout: 20) != .completed { attachTree("folds") }
+        XCTAssertEqual(folds.count, 1, "only the agent's row can collapse")
+        let fold = folds.firstMatch
+        XCTAssertEqual(fold.label, "Collapse the Tabs It Opened")
+        // Once, as VoiceOver finds it: a wrapper visionOS put around it for its help was named too (the first UI run).
+        let collapses = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Collapse the Tabs It Opened"))
+        if collapses.count != 1 { attachTree("collapses") }
+        XCTAssertEqual(collapses.count, 1, "one Collapse for the agent's row")
+        let agent = rows.element(boundBy: 0).identifier, alone = rows.element(boundBy: 3).identifier
+        // The terminal on its own in front, so no tab the agent opened stays in sight for being the one shown.
+        rows.element(boundBy: 3).tap()
+        sleep(2)
+
+        fold.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+        let two = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: rows)
+        if XCTWaiter().wait(for: [two], timeout: 10) != .completed { attachTree("collapsed") }
+        XCTAssertEqual(rows.count, 2, "collapsed, the tabs its agent opened still show")
+        XCTAssertEqual(rows.element(boundBy: 0).identifier, agent)
+        XCTAssertEqual(rows.element(boundBy: 1).identifier, alone)
+        XCTAssertEqual(fold.label, "Expand the 2 Tabs It Opened")
+        XCTAssertTrue(((elements(agent).firstMatch.value as? String) ?? "").contains("2 tabs collapsed under it"),
+                      "the agent's row doesn't say what it hides: \(elements(agent).firstMatch.value ?? "")")
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.name = "collapsed"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        fold.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+        let fourAgain = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 4"), object: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [fourAgain], timeout: 10), .completed, "expanded, all four show again")
+        XCTAssertEqual(fold.label, "Collapse the Tabs It Opened")
+    }
 }
 #endif

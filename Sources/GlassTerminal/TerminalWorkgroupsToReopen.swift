@@ -52,6 +52,8 @@ nonisolated struct TerminalWorkgroupReopenRecord: Codable, Equatable, Sendable {
         var tmuxSessionCreated: Int? = nil
         /// Which tab of the shared layout it is (2026-11-22), so it stays that tab. Absent from lists written before.
         var layoutID: UUID? = nil
+        /// The terminals its agent opened collapsed under it (D126); absent when they show, and from lists written before.
+        var collapsed: Bool? = nil
     }
 
     var id: UUID
@@ -292,7 +294,8 @@ final class TerminalWorkgroupsToReopen {
                     name: terminal.givenName,
                     withoutTmux: terminal.withoutTmux ? true : nil,
                     tmuxSessionCreated: terminal.survivesClose ? terminal.tmuxSessionCreated : nil,
-                    layoutID: terminal.layoutTabID)
+                    layoutID: terminal.layoutTabID,
+                    collapsed: terminal.collapsesAgentsTabs ? true : nil)
             }
             guard terminals.contains(where: { $0.tmuxSession != nil }) else { return nil }
             return TerminalWorkgroupReopenRecord(
@@ -420,6 +423,7 @@ extension TerminalWorkgroupOpening {
                             joinsOnly: true)
                     session.tmuxSessionCreated = terminal.tmuxSessionCreated
                     if let layoutID = terminal.layoutID { session.layoutTabID = layoutID }
+                    session.collapsesAgentsTabs = terminal.collapsed == true
                     session.isWorkgroupSlot = true
                     session.connectsWhenShown = connectsWhenShown
                     if let name = terminal.name { session.rename(to: name) }

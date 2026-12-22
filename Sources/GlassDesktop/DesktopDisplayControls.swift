@@ -85,6 +85,26 @@ enum DesktopLinkReadout {
 }
 
 
+// MARK: - The display shown
+
+/// Which of the host's displays a window shows, or all of them: Show in Desktop Settings ▸ This Window, and
+/// the Displays button on a phone.
+struct DesktopShownDisplayPicker: View {
+    let session: DesktopSessionModel
+    let viewport: DesktopViewport
+
+    var body: some View {
+        Picker("Show", selection: Binding(get: { viewport.selectedScreenID },
+                                          set: { session.show(display: $0, in: viewport) })) {
+            Text("All Displays").tag(UInt32?.none)
+            ForEach(session.screens) { screen in
+                Text("\(DesktopDisplayLayout.name(of: screen.id, in: session.screens)) (\(screen.width) × \(screen.height))")
+                    .tag(UInt32?.some(screen.id))
+            }
+        }
+    }
+}
+
 // MARK: - Desktop Settings ▸ Connection
 
 /// Desktop Settings ▸ **Connection** (W30): what belongs to the desktop's connection rather than to
@@ -94,8 +114,9 @@ struct DesktopConnectionSettingsView: View {
     let session: DesktopSessionModel
     let defaults: DesktopDefaults
 
+    /// VNC's Quality, or Display Windows: an RDP desktop on an iPhone has neither, and no page.
     static func isOffered(for session: DesktopSessionModel) -> Bool {
-        session.connection.protocol == .vnc || session.screens.count > 1
+        session.connection.protocol == .vnc || (session.screens.count > 1 && DesktopWindowSettings.offersDisplayWindows)
     }
 
     var body: some View {
@@ -194,7 +215,7 @@ struct DesktopConnectionSettingsSections: View {
                 Text("Each window's picture as it arrives: its size in pixels, and at what scale of the Mac's own points.")
             }
         }
-        if session.screens.count > 1 {
+        if session.screens.count > 1, DesktopWindowSettings.offersDisplayWindows {
             Section {
                 GlassWindowSettingRow(DesktopWindowSettings.displays, overrides: $primary.windowSettings,
                                       global: defaults.resolvedDisplays,

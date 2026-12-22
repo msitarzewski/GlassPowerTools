@@ -44,7 +44,7 @@ A connected trackpad or mouse also works, with its own clicks, right-click and s
 
 **On iPad and iPhone:** choose how touch works in **Desktop Settings** > **This Window** > **Touch** > **Pointer**:
 
-- **Trackpad** — the default on iPhone and in a narrow iPad window. Drag anywhere to move the pointer, tap to click where it sits, and tap with two fingers to right-click. Tap, then drag, to move something. If the remote computer does not draw a pointer, the app draws one so you can see where it is.
+- **Trackpad** — the default on iPhone, iPhone Duo included whichever way it is held, and in a narrow iPad window. The faster you drag, the further the pointer goes. Drag anywhere to move the pointer, tap to click where it sits, and tap with two fingers to right-click. Tap, then drag, to move something. If the remote computer does not draw a pointer, the app draws one so you can see where it is.
 - **Direct Touch** — the default in a full-width iPad window. Touching the screen presses the button at that point, which suits a large screen or Apple Pencil. A two-finger tap does not right-click here; use **Trackpad**, or a connected mouse or trackpad.
 
 **On iPhone Duo, half open and standing like a small laptop**, the remote screen has the top half's full width, from just below the screen's rounded corners down to the fold, and the bottom half has a keyboard and a trackpad at once. There is no status bar; the toolbar's controls are small, in the band above the remote screen: the back button, the desktop's name, **Settings**, **Clipboard** and ⚡. Folding it half open brings them up. A desktop that can change its size, such as Windows and most Linux desktops, is resized to fill the half. A Mac's screen keeps its own shape, so it has black above and below.
@@ -53,9 +53,13 @@ A connected trackpad or mouse also works, with its own clicks, right-click and s
 - **The shortcut buttons** beside the trackpad start as Copy, Undo and Select All (Ctrl+C, Ctrl+Z and Ctrl+A on a PC; ⌘C, ⌘Z and ⌘A on a Mac). To change one, touch and hold it until it says **Type…**, then type the keys you want on the keyboard, for example **ctrl**, **⇧** and **t**. Shortcuts are kept on this device, apart for PCs and Macs. **esc** is beside them.
 - **The trackpad:** one finger moves the pointer, a tap clicks, tap then drag drags, two fingers scroll, and a two-finger tap right-clicks; each click is felt.
 
-Between the fold and the keys, a strip shows the connection's state, **Keys** and the arrow pad. **Show Keyboard**, at the strip's start, brings up the iPhone's own keyboard for typing text, with its dictation; **Keys and Trackpad** goes back.
+Between the fold and the keys, a strip shows the connection's state, **Keys**, **Magnifier** and the arrow pad. **Show Keyboard**, at the strip's start, brings up the iPhone's own keyboard for typing text, with its dictation; **Keys and Trackpad** goes back.
 
 In both modes, two fingers scroll the remote desktop, and a connected trackpad or mouse moves the pointer when you hover. The choice is this desktop window's, kept on this device. To choose for every desktop window, use **Pointer** in **All Desktops** (the same as **Settings** > **Desktops**), where **Automatic** chooses as described above. See [Give a desktop window its own settings](desktop-sessions.md#give-a-desktop-window-its-own-settings).
+
+### Magnify what is under the pointer
+
+**On iPad and iPhone:** tap **Magnifier** (the magnifying glass), beside the arrow pad below the remote screen, above the keyboard, or in the strip below an iPhone Duo's fold. A round lens stays on the pointer and follows it, showing the remote screen two and a half times larger, in the remote computer's own detail. Clicks go where the pointer is, in the middle of the lens. With **Direct Touch** the lens sits above your finger. While you type on the device's own keyboard the lens steps aside, and it comes back when you move the pointer or put the keyboard away. Tap **Magnifier** again to put it away.
 
 ## Share the clipboard
 

@@ -407,6 +407,10 @@ struct TerminalWindowView: View {
             .onChange(of: isTerminalActive) { _, _ in
                 updateTerminalFocusOwnership(competingControlPresented: !isTerminalActive)
             }
+            // An iPhone Duo's waiting page, or an orb: the keys go with the window (2026-12-21).
+            .onChange(of: windowOutOfSight) { _, outOfSight in
+                updateTerminalFocusOwnership(competingControlPresented: outOfSight)
+            }
             .onChange(of: session.state) { oldState, newState in
                 handleSessionStateNotification(from: oldState, to: newState)
             }
@@ -1395,6 +1399,7 @@ struct TerminalWindowView: View {
 
     private var terminalCanOwnFocus: Bool {
         isTerminalActive
+            && !windowOutOfSight
             && !find.isPresented
             && !showingTerminalSettings
             && !showingCloseConfirmation
@@ -2617,18 +2622,18 @@ struct TerminalSettingsSheet: View {
                     NavigationLink("This Window") {
                         TerminalOverridesSettingsView(settings: windowSettings)
                             .environment(settingsManager)
-                            .navigationTitle("This Window")
+                            .glassSettingsPage("This Window")
                     }
                 }
                 NavigationLink("All Terminals") {
                     TerminalSettingsView()
                         .environment(settingsManager)
-                        .navigationTitle("All Terminals")
+                        .glassSettingsPage("All Terminals")
                 }
                 if let session {
                     NavigationLink("Port Forwarding") {
                         TerminalPortForwardingSettingsView(session: session)
-                            .navigationTitle("Port Forwarding")
+                            .glassSettingsPage("Port Forwarding")
                     }
                 }
             }

@@ -229,6 +229,9 @@ private struct VisionTerminalSidebarRow: View {
     /// In the iPhone's list, its place in the window: named as the switcher names it ("Terminal N · server" with no
     /// name of its own), so a row reads as the title above it does.
     var switcherPosition: Int?
+    /// The terminals its agent opened, collapsed under it (D126): counted under its mark, and what matters most among
+    /// them on its bar.
+    var collapsed: GlassAgentCollapsed?
 
     var body: some View {
         let name = switcherPosition.map { TerminalWorkgroupOpening.slotTitle(session, position: $0) }
@@ -249,12 +252,13 @@ private struct VisionTerminalSidebarRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, isWorker ? GlassAgentTreeBranch.indent : 0)
         // Past each row by its padding and half the rows' spacing, so the parts meet.
-        .glassAgentTreeLines(branch, reach: 10)
-        .glassAttentionBar(wants)
+        .glassAgentTreeLines(branch, reach: 10, collapsed: collapsed)
+        .glassAttentionBar(GlassAttention.first([wants, collapsed?.attention]))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(name)
-        .accessibilityValue([driverName.map { "worker of \($0)" }, wants?.word,
+        .accessibilityValue([driverName.map { "worker of \($0)" }, GlassAttention.first([wants, collapsed?.attention])?.word,
                              TerminalTabMark.helpersWords(session.terminalHostModel.programStatus.helpersWorking),
+                             collapsed.map { GlassAgentFoldWords.hiddenWords($0.hidden) },
                              whereItIs].compactMap { $0 }.joined(separator: ", "))
     }
 
@@ -705,6 +709,45 @@ struct VisionTerminalWorkgroupView: View {
         }
     }
 
+    // MARK: An agent's terminals collapsed under it (D126)
+
+    /// Which of the window's terminals its sidebar or tab list shows, with each agent's collapsed under it where asked;
+    /// and the terminal whose agent opened each, by id.
+    private func agentFold(_ sessions: [TerminalSession]) -> (GlassAgentFold<UUID>, [UUID: UUID]) {
+        let drivers = Dictionary(sessions.compactMap { session in session.driver(in: sessions).map { (session.id, $0.id) } },
+                                 uniquingKeysWith: { first, _ in first })
+        let fold = GlassAgentFold(sessions.map { session in
+            GlassAgentFold.Row(id: session.id, driver: drivers[session.id], inFront: session.id == selectedSessionID,
+                               attention: { session.terminalHostModel.attention },
+                               working: { TerminalSessionMark.working(session) })
+        }, collapsing: Set(sessions.lazy.filter(\.collapsesAgentsTabs).map(\.id)))
+        return (fold, drivers)
+    }
+
+    /// The rows shown, each with its place among all the window's terminals, which a drop on it goes by.
+    private static func shownRows(_ sessions: [TerminalSession],
+                                  _ fold: GlassAgentFold<UUID>) -> [(offset: Int, element: TerminalSession)] {
+        let shown = Set(fold.shown)
+        return sessions.enumerated().filter { shown.contains($0.element.id) }
+    }
+
+    /// Collapses the terminals `session`'s agent opened under it, or shows them again (D126; the owner, 2026-12-20: "We
+    /// should be able to 'turn up' a tab with kids to simplify the tab display"). Kept with the window's record.
+    private func toggleFold(_ session: TerminalSession) {
+        withAnimation(.snappy) { session.collapsesAgentsTabs.toggle() }
+    }
+
+    /// Collapse or Expand in a row's menu, for a terminal whose agent opened others here.
+    @ViewBuilder
+    private func foldAction(for session: TerminalSession, in fold: GlassAgentFold<UUID>) -> some View {
+        if let folded = fold.folded(session.id) {
+            Button(folded ? GlassAgentFoldWords.expand(0) : GlassAgentFoldWords.collapse,
+                   systemImage: folded ? GlassAgentFoldWords.expandSymbol : GlassAgentFoldWords.collapseSymbol) {
+                toggleFold(session)
+            }
+        }
+    }
+
     // MARK: Moving tabs (W15, 2026-10-09)
     //
     // The owner, on the Vision Pro: "We also have no way to move tabs from one window to another."
@@ -787,7 +830,10 @@ struct VisionTerminalWorkgroupView: View {
     private func acceptDroppedTabs(_ tabs: [TerminalTabTransfer], at index: Int?) -> Bool {
         var moved = false
         var position = index
-        for tab in tabs {
+        // An agent's tabs come with it (`TerminalTabMoves.agentsTabs`): one of them dropped too is here already.
+        var carried = Set<UUID>()
+        for tab in tabs where !carried.contains(tab.sessionID) {
+            let before = Set(sessionManager.workgroup(for: workgroupID)?.sessionIDs ?? [])
             switch TerminalTabMoves.move(tab.sessionID, to: workgroupID, at: position, in: sessionManager) {
             case .refused:
                 continue
@@ -795,7 +841,9 @@ struct VisionTerminalWorkgroupView: View {
                 moved = true
             case .moved:
                 moved = true
-                position = position.map { $0 + 1 }
+                let arrived = Set(sessionManager.workgroup(for: workgroupID)?.sessionIDs ?? []).subtracting(before)
+                carried.formUnion(arrived)
+                position = position.map { $0 + arrived.count }
             }
         }
         if moved { synchronizeSelection() }
@@ -987,10 +1035,14 @@ struct VisionTerminalWorkgroupView: View {
         // moved), as others have found on iOS (Apple's forums, "dropDestination does not work
         // inside List"). Each row is a button, highlighted when looked at and tinted when shown, as
         // the family's own tab rows are (`GlassWorkspaceTabBar`).
-        ScrollView {
+        // Each agent's terminals collapsed under it where asked (D126), as on a Mac's sidebar.
+        let (fold, drivers) = agentFold(sessions)
+        let branches = fold.branches(drivers: drivers)
+        let rows = Self.shownRows(sessions, fold)
+        return ScrollView {
             VStack(spacing: 2) {
                 VStack(spacing: 2) {
-                ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
+                ForEach(rows, id: \.element.id) { index, session in
                     let shown = selectedSessionID == session.id
                     let shape = RoundedRectangle(cornerRadius: Self.sidebarRowCornerRadius, style: .continuous)
                     Button {
@@ -998,13 +1050,13 @@ struct VisionTerminalWorkgroupView: View {
                     } label: {
                         // A worker under its driver, joined by the tree's line, as on a Mac's sidebar (agent tabs,
                         // 2026-11-28: the owner's Vision Pro "main tab didn't spawn its kids").
-                        let drivers = sessions.map { (id: $0.id, driver: $0.driver(in: sessions)?.id) }
                         VisionTerminalSidebarRow(session: session, color: windowLook.tintColor ?? workgroup.colorTag.color,
-                                                 branch: GlassAgentTreeBranch.of(index, in: drivers),
-                                                 isWorker: drivers[index].driver != nil,
-                                                 driverName: drivers[index].driver
+                                                 branch: branches[session.id] ?? .none,
+                                                 isWorker: drivers[session.id] != nil,
+                                                 driverName: drivers[session.id]
                                                     .flatMap { id in sessions.first { $0.id == id } }
-                                                    .map { TerminalWorkgroupOpening.label($0, on: .tabBar) })
+                                                    .map { TerminalWorkgroupOpening.label($0, on: .tabBar) },
+                                                 collapsed: fold.collapsed[session.id])
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
@@ -1014,7 +1066,21 @@ struct VisionTerminalWorkgroupView: View {
                     }
                     .buttonStyle(.plain)
                     .hoverEffect(.highlight)
-                    .contextMenu { tabActions(for: session) }
+                    // The row's own, before the fold target: after it, they named and marked its button too, a fifth
+                    // "row" selected with the row (2026-12-20, the first UI run).
+                    .accessibilityAddTraits(shown ? .isSelected : [])
+                    .accessibilityIdentifier("vision-terminal-sidebar-row-\(session.id.uuidString)")
+                    // A pinch at its leading edge, where its bar is, or on the count under its mark collapses the
+                    // terminals its agent opened, or expands them (D126). Over the row's padding, which its bar is in.
+                    .glassAgentFoldTarget(fold.folded(session.id), hidden: fold.collapsed[session.id]?.hidden ?? 0,
+                                          name: TerminalWorkgroupOpening.label(session, on: .tabBar), outset: 0,
+                                          identifier: "vision-terminal-sidebar-fold-\(session.id.uuidString)") {
+                        toggleFold(session)
+                    }
+                    .contextMenu {
+                        foldAction(for: session, in: fold)
+                        tabActions(for: session)
+                    }
                     .onDrag {
                         TerminalTabDrag.itemProvider(TerminalTabTransfer(workgroupID: workgroupID, sessionID: session.id))
                     }
@@ -1023,8 +1089,6 @@ struct VisionTerminalWorkgroupView: View {
                     .dropDestination(for: TerminalTabTransfer.self) { tabs, _ in
                         acceptDroppedTabs(tabs, at: index)
                     }
-                    .accessibilityAddTraits(shown ? .isSelected : [])
-                    .accessibilityIdentifier("vision-terminal-sidebar-row-\(session.id.uuidString)")
                 }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sidebarRowsHeight = $0 }
@@ -1340,7 +1404,10 @@ struct VisionTerminalWorkgroupView: View {
     /// joined by the tree's lines, where each is under its name, the bar of what it wants; the one on screen tinted. A
     /// tap shows that tab; a hold offers its menu. Either closes the list.
     private func phoneTabList(sessions: [TerminalSession]) -> some View {
-        let drivers = sessions.map { (id: $0.id, driver: $0.driver(in: sessions)?.id) }
+        // Each agent's terminals collapsed under it where asked (D126), as in the sidebar.
+        let (fold, drivers) = agentFold(sessions)
+        let branches = fold.branches(drivers: drivers)
+        let rows = Self.shownRows(sessions, fold)
         let workgroup = sessionManager.workgroup(for: workgroupID)
         // The mark's colour with no agent's own, as the sidebar's: the window's tint, else its workgroup's.
         let color = TerminalLook.resolved(workgroup?.windowSettings ?? GlassWindowOverrides(), settings: settingsManager)
@@ -1349,17 +1416,18 @@ struct VisionTerminalWorkgroupView: View {
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 2) {
-                    ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
+                    ForEach(rows, id: \.element.id) { index, session in
                         let shown = selectedSessionID == session.id
                         Button {
                             selectedSessionID = session.id
                             showingTabList = false
                         } label: {
                             VisionTerminalSidebarRow(session: session, color: color,
-                                                     branch: GlassAgentTreeBranch.of(index, in: drivers),
-                                                     isWorker: drivers[index].driver != nil,
-                                                     driverName: phoneDriverName(of: index, drivers: drivers, in: sessions),
-                                                     switcherPosition: index)
+                                                     branch: branches[session.id] ?? .none,
+                                                     isWorker: drivers[session.id] != nil,
+                                                     driverName: phoneDriverName(of: session, drivers: drivers, in: sessions),
+                                                     switcherPosition: index,
+                                                     collapsed: fold.collapsed[session.id])
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(shown ? AnyShapeStyle(Color.primary.opacity(0.12)) : AnyShapeStyle(Color.clear),
@@ -1369,7 +1437,15 @@ struct VisionTerminalWorkgroupView: View {
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(shown ? .isSelected : [])
                         .accessibilityIdentifier("terminal-tab-list-row-\(index)")
+                        // A tap at its leading edge, where its bar is, or on the count under its mark collapses the
+                        // terminals its agent opened, or expands them (D126), the list staying open.
+                        .glassAgentFoldTarget(fold.folded(session.id), hidden: fold.collapsed[session.id]?.hidden ?? 0,
+                                              name: TerminalWorkgroupOpening.slotTitle(session, position: index), outset: 0,
+                                              identifier: "terminal-tab-list-fold-\(index)") {
+                            toggleFold(session)
+                        }
                         .contextMenu {
+                            foldAction(for: session, in: fold)
                             tabActions(for: session) { action in
                                 action()
                                 showingTabList = false
@@ -1405,8 +1481,8 @@ struct VisionTerminalWorkgroupView: View {
 
     /// The name of the driver a worker in the iPhone's tab list is set in under, for VoiceOver, which can't see the
     /// indent.
-    private func phoneDriverName(of index: Int, drivers: [(id: UUID, driver: UUID?)], in sessions: [TerminalSession]) -> String? {
-        guard let driver = drivers[index].driver, let position = sessions.firstIndex(where: { $0.id == driver }) else { return nil }
+    private func phoneDriverName(of session: TerminalSession, drivers: [UUID: UUID], in sessions: [TerminalSession]) -> String? {
+        guard let driver = drivers[session.id], let position = sessions.firstIndex(where: { $0.id == driver }) else { return nil }
         return TerminalWorkgroupOpening.slotTitle(sessions[position], position: position)
     }
 

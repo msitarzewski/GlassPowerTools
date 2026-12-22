@@ -247,7 +247,32 @@ public final class DesktopSessionModel {
     private var displayScale: Double = 1
     /// Whether the software keyboard has been asked for. Neither protocol reports remote text focus,
     /// so this is always the user's explicit choice rather than something detected.
-    public var wantsKeyboard = false
+    public var wantsKeyboard = false {
+        didSet {
+            if wantsKeyboard, !oldValue { keyboardRequests += 1 }
+            if wantsKeyboard != oldValue { loupeRests = wantsKeyboard }
+        }
+    }
+    /// The Magnifier is on: a lens on the pointer (`DesktopLoupe`), for this session.
+    var showsLoupe = false
+    /// The lens steps aside while text is typed on the device's own keyboard: the pointer stays where it was, and neither
+    /// protocol says where the text goes, so the lens only covered something (the owner, 2026-12-21: "either hide the
+    /// lupe or figure out how to follow the cursor"). The pointer moving, or the keyboard put away, brings it back.
+    private(set) var loupeRests = false
+    /// The lens is on the pointer now.
+    var loupeVisible: Bool { showsLoupe && !loupeRests }
+    /// The Magnifier button: puts away a lens that shows, and brings up one that doesn't.
+    func toggleLoupe() {
+        showsLoupe = !loupeVisible
+        loupeRests = false
+    }
+    /// Text typed on the device's own keyboard.
+    func loupeTyped() { if loupeVisible { loupeRests = true } }
+    /// A finger is pressing the screen itself (Direct Touch), so the lens keeps clear of it.
+    var loupeClearsFinger = false
+    /// How many times the keyboard has been asked for. The surface takes the keys once for each
+    /// (`DesktopMTKView`), so a request made while the last still stood is a new one.
+    private(set) var keyboardRequests = 0
     /// The bar above the software keyboard is on screen (iPhone, iPad): it carries the keys, the
     /// arrow pad and the tools, so the window's status bar steps aside, as a terminal's does.
     public var keyboardAccessoryShown = false
@@ -318,6 +343,38 @@ public final class DesktopSessionModel {
     private func reconcileSelectedScreen() {
         guard let id = primaryViewport.selectedScreenID else { return }
         if !screens.contains(where: { $0.id == id }) { primaryViewport.selectedScreenID = nil }
+    }
+
+    /// Whether a second window can open here.
+    private var opensDisplayWindows: Bool { canOpenDisplayWindows ?? GlassWindowPresentation.canOpenWindows }
+
+    /// Whether the desktop's own window keeps the display chosen in it. With a window for each display it
+    /// starts on the main one every time, the others in theirs.
+    private var keepsShownDisplay: Bool { !(displayWindows == .windowPerDisplay && opensDisplayWindows) }
+
+    /// Shows a display in a window, nil for all of them. The desktop's own window keeps the choice for the
+    /// next connection.
+    public func show(display id: UInt32?, in viewport: DesktopViewport) {
+        guard viewport.isPrimary, keepsShownDisplay else { viewport.selectedScreenID = id; return }
+        let choice: DesktopDisplayChoice = if let id {
+            id == DesktopDisplayLayout.mainScreen(screens)?.id ? .main : .display(id)
+        } else { .all }
+        viewport.windowSettings[DesktopWindowSettings.shownDisplay] = choice
+        viewport.selectedScreenID = id
+    }
+
+    /// Puts the desktop's own window on the display chosen for it, when the host's layout arrives or the choice
+    /// changes. With none, a phone shows the main display: it has one window, and a Mac's two displays side by
+    /// side in it were too small to use (the owner, 2026-12-21: "both screens showing at once").
+    func applyShownDisplay() {
+        guard screens.count > 1, keepsShownDisplay else { return }
+        let main = DesktopDisplayLayout.mainScreen(screens)?.id
+        switch primaryViewport.windowSettings[DesktopWindowSettings.shownDisplay] {
+        case .all: primaryViewport.selectedScreenID = nil
+        case .main: primaryViewport.selectedScreenID = main
+        case .display(let id) where screens.contains(where: { $0.id == id }): primaryViewport.selectedScreenID = id
+        case .display, nil: if !opensDisplayWindows { primaryViewport.selectedScreenID = main }
+        }
     }
 
     // MARK: Windows onto this session (W30)
@@ -517,6 +574,7 @@ public final class DesktopSessionModel {
     /// A window's pointer moved to `point` in its picture (`pictureRegion(for:)`): the session's
     /// pointer, in the desktop's framebuffer.
     public func movePointer(to point: DesktopPoint, in viewport: DesktopViewport) {
+        if loupeRests { loupeRests = false }
         if let connection = ownConnection(for: viewport) {
             if let mapped = desktopPoint(point, from: connection) { pointerPosition = mapped }
         } else {
@@ -602,7 +660,7 @@ public final class DesktopSessionModel {
     /// hand. Only where a second window can open.
     private func applyDisplayWindows() {
         guard !appliedDisplayWindows, screens.count > 1, displayWindows == .windowPerDisplay,
-              canOpenDisplayWindows ?? GlassWindowPresentation.canOpenWindows else { return }
+              opensDisplayWindows else { return }
         appliedDisplayWindows = true
         guard let main = DesktopDisplayLayout.mainScreen(screens) else { return }
         if primaryViewport.selectedScreenID == nil { primaryViewport.selectedScreenID = main.id }
@@ -1350,6 +1408,7 @@ public final class DesktopSessionModel {
             guard state == .connecting || isConnected else { return }
             screens = value
             reconcileSelectedScreen()
+            applyShownDisplay()
             applyDisplayWindows()
             updateDisplayConnections()
         case .linkStatistics(let value):

@@ -378,6 +378,9 @@ public struct GlassLibraryPages<Page: View>: View {
                 .frame(width: frame.width, height: frame.height)
                 .offset(x: frame.minX, y: frame.minY)
                 // The page waiting while there is room for one keeps its size and its sessions.
+                // Nor does it hold the keyboard, or take it back as the app comes to the front: a terminal waiting
+                // under a desktop did, and what was typed at the desktop went to it (the owner, 2026-12-21).
+                .environment(\.glassWindowOutOfSight, !shown)
                 .opacity(shown ? 1 : 0)
                 .allowsHitTesting(shown)
                 .accessibilityHidden(!shown)

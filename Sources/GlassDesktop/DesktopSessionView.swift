@@ -64,6 +64,8 @@ public struct DesktopSessionView: View {
     /// The picture's area, for holding a Mac window to the picture's shape (W38).
     @State private var canvasSize = CGSize.zero
     @Environment(\.scenePhase) private var scenePhase
+    /// An iPhone Duo's waiting page, or an orb: no input, and no keyboard, until it is seen again.
+    @Environment(\.glassWindowOutOfSight) private var outOfSight
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
@@ -137,7 +139,7 @@ public struct DesktopSessionView: View {
     /// What this window draws and drives with: its own settings over All Desktops' (W25).
     private var profile: DesktopWindowProfile {
         DesktopWindowProfile(window: viewport.windowSettings, defaults: allDesktops.defaults,
-                             compactScreen: compactScreen, reduceTransparency: reduceTransparency)
+                             compactScreen: trackpadScreen, reduceTransparency: reduceTransparency)
     }
 
     /// The window that answers for the session: credentials, trust, display windows to open.
@@ -163,6 +165,17 @@ public struct DesktopSessionView: View {
         session.frame == nil || viewport.presentation.mode == .original
     }
     #endif
+
+    /// Where touch starts as a trackpad: a narrow window, and an iPhone in every pose. A desktop across both
+    /// halves of an opened iPhone Duo is as wide as an iPad's, and a finger pressed the screen there instead of moving the
+    /// pointer (the owner, 2026-12-21: "make Trackpad the Duo default for Desktop").
+    private var trackpadScreen: Bool {
+        #if os(iOS)
+        compactScreen || UIDevice.current.userInterfaceIdiom == .phone
+        #else
+        false
+        #endif
+    }
 
     private var compactScreen: Bool {
         #if os(iOS)
@@ -470,7 +483,7 @@ public struct DesktopSessionView: View {
     }
 
     private var remoteInputEnabled: Bool {
-        !showDisplayOptions && !showTextInput && !chooseWallpaper && !session.needsCredentials && alerts.active == nil
+        !outOfSight && !showDisplayOptions && !showTextInput && !chooseWallpaper && !session.needsCredentials && alerts.active == nil
     }
 
     #if os(visionOS)
@@ -523,6 +536,11 @@ public struct DesktopSessionView: View {
                 ZStack {
                     surface
                     cursor(in: shown)
+                    #if os(iOS)
+                    if session.loupeVisible, session.isConnected, pointerIsShown {
+                        DesktopLoupe(session: session, viewport: viewport, size: shown)
+                    }
+                    #endif
                 }
                 .frame(width: shown.width, height: shown.height)
                 #if os(visionOS)
@@ -626,6 +644,7 @@ public struct DesktopSessionView: View {
             Text(session.status).font(.caption).lineLimit(1)
             Spacer(minLength: 4)
             DesktopKeysMenu(session: session).labelStyle(.iconOnly).glassBarItem()
+            DesktopLoupeButton(session: session)
             DesktopArrowPad(session: session).glassBarItem()
         }
     }
@@ -710,6 +729,7 @@ public struct DesktopSessionView: View {
                     .glassBarItem()
                 #endif
                 #if os(iOS)
+                DesktopLoupeButton(session: session)
                 DesktopArrowPad(session: session).glassBarItem()
                 // Asked for again, even when it was asked for before and put away since: the keyboard's
                 // own bar hides it, and this bar steps aside while that one is up.
@@ -757,6 +777,19 @@ public struct DesktopSessionView: View {
                     .help("Settings")
                     .accessibilityIdentifier("session.display")
                     .accessibilityValue(showDisplayOptions ? "Open" : "Closed")
+
+                // A phone has one window, so the way from one of the host's displays to another is here
+                // (the owner, 2026-12-21, with both of a Mac's in one picture on the Duo).
+                if session.screens.count > 1, !GlassWindowPresentation.canOpenWindows {
+                    Menu("Displays", systemImage: "display.2") {
+                        DesktopShownDisplayPicker(session: session, viewport: viewport)
+                            .pickerStyle(.inline).labelsHidden()
+                    }
+                    .help("Displays")
+                    .accessibilityIdentifier("session.displays")
+                    // In the label: a toolbar drops the value of what is in it, so VoiceOver would not hear it.
+                    .accessibilityLabel("Displays, \(DesktopDisplayLayout.name(of: viewport.selectedScreenID, in: session.screens))")
+                }
 
                 Menu("Clipboard", systemImage: "document.on.clipboard") {
                     if !session.connection.clipboardEnabled {
@@ -864,7 +897,7 @@ public struct DesktopSessionView: View {
             List {
                 ForEach(DesktopSessionSettingsSection.offered(for: session), id: \.self) { section in
                     NavigationLink(section.title) {
-                        settingsForm(section).navigationTitle(section.title)
+                        settingsForm(section).glassSettingsPage(section.title)
                     }
                 }
             }
@@ -881,7 +914,7 @@ public struct DesktopSessionView: View {
     @ViewBuilder private func settingsForm(_ section: DesktopSessionSettingsSection) -> some View {
         switch section {
         case .thisWindow:
-            DesktopWindowSettingsView(session: session, viewport: viewport, defaults: allDesktops.defaults, compactScreen: compactScreen) {
+            DesktopWindowSettingsView(session: session, viewport: viewport, defaults: allDesktops.defaults, compactScreen: trackpadScreen) {
                 requestWallpaperAfterDisplay = true
                 showDisplayOptions = false
             }

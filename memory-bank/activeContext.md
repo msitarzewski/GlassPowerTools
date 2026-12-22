@@ -31,7 +31,75 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-20 — RESUME HERE: a pinch takes the keys on Vision Pro (0.4.717)
+## 2026-12-21 (night) — RESUME HERE: the Magnifier, and Trackpad on the Duo in every pose (0.4.724–0.4.725)
+
+- **His words:** "yes, make Trackpad the Duo default for Desktop ... I'd LOVE a Lupe icon that I can tap that puts a
+  magnifier under the mouse cursor as I move it. blur the edges like glass (on iPhone/iPad)."
+- Task note: `tasks/2026-12/2026-12-21_desktop-magnifier.md`.
+- **His verdict:** "I like it. I'd like a little less glass on the lupe, and a little larger. When switching to the built
+  in keyboard, we should either hide the lupe or figure out how to follow the cursor." Done in 0.4.725.
+- **Committed** 2026-12-21 at his word ("yes, commit them all"): 0.4.718–0.4.725, not pushed.
+
+## 2026-12-21 (night): a phone shows one of a computer's displays (0.4.723)
+
+- **His words:** "fails... both screens showing at once." A phone starts on the main display, a Displays button switches,
+  and the choice is kept. Task note: `tasks/2026-12/2026-12-21_phone-one-display.md`.
+- **Answered:** Trackpad as the Duo's default pointer in every pose: yes (0.4.724).
+
+## 2026-12-21 (evening): the Duo's keyboard under a desktop, and a hang (0.4.722)
+
+- **His words:** "It's a regression - the double keyboard/tools row is one example. The app crashed on device."
+- **Found:** the lower bar was a terminal's, waiting on the Duo's other page and holding the keyboard; the desktop took
+  the keys inside every SwiftUI update; and a Mac's picture made smaller by Automatic ended the session (twice that
+  day in the Duo's diagnostics file). Task note: `tasks/2026-12/2026-12-21_duo-keyboard-owner.md`.
+- **Not reproduced:** the hang itself (watchdog 0x8BADF00D, in the desktop's taking of the keys inside an update). That
+  call no longer runs in an update; watch the Duo's crash reports.
+- **Installed:** the Mac and the Duo 17:07; the headset when reachable. Every test passes (task note).
+- **Committed** 2026-12-21 with 0.4.718–0.4.725.
+
+## 2026-12-21: Done on every Settings page; Display Windows only where windows open (0.4.721)
+
+- **His words:** after the display-switching check (`tasks/2026-12/2026-12-21_desktop-displays-ios.md`), asked
+  whether to fix the two things found on the way: "Both, yes."
+- **Changed:** `GlassSettingsSheet` (Done in the environment; `glassSettingsPage(_:)` on every page),
+  `GlassSettingsSections.pushList`, the iOS page lists of the Desktop, Database and Terminal sheets;
+  `DesktopWindowSettings.offersDisplayWindows` hides Display Windows on the Connection page and All Desktops on a
+  phone, and the Connection page with it for an RDP desktop. Help (`desktop-sessions.md`,
+  `desktop-display-and-scaling.md`), release notes 0.4.721. `UITests/DesktopDisplaysOnIOSUITests.swift` gains the
+  second test.
+- **Found:** on the Duo's folded outer screen a page's title and Done are a top bar that scrolls away with the page
+  (Back stays in the column beside the time); scrolled back up, Done returns. The system's layout there.
+- **Verified:** both tests pass on iPhone, iPad and the Duo folded and open; six breaks caught
+  (`<work>/kb-green/displays-breaks2.zsh`). 0.4.721 built for all three platforms; on the Mac and the Duo 15:54 (read
+  back, no new crash report); the headset waiting to be reachable (`<work>/install-721-devices.zsh`).
+- **Next:** his try on the Duo; the headset install. Committed 2026-12-21.
+
+## 2026-12-20 (evening): an agent's tabs collapse under it (0.4.719–0.4.720, D126)
+
+- **His words:** "We should be able to 'turn up' a tab with kids to simplify the tab display. Like a disclosure." His
+  answers: count in place of the line down from the mark, a click at the far left where the status bar is; the count
+  pulses; a hidden tab that needs you shows on its own. Task note `tasks/2026-12/2026-12-20_agent-tabs-fold.md`.
+- **Changed:** `GlassAgentFold` and friends in `GlassAgentTree.swift` (the family rule moved there as
+  `GlassAgentFamily`); the Mac sidebar, Vision Pro's sidebar and the iPhone's tab list; saved with the tab on the Mac
+  and in the devices' reopen record.
+- **0.4.719 didn't work** (his "doesn't seem to work?", on the Mac): the press never reached the button anywhere; on the
+  Mac the bar is outside the row's view; the row's words and Selected also named the fold control (Vision Pro: six
+  rows for four). 0.4.720 fixes all three (`GlassAgentFoldClicks` on the Mac). Simulator UI fold tests pass on Vision Pro
+  and iPhone; the Mac's click tested in a real offscreen list; breaks caught (16 + 5); `GlassShellTests` 528.
+- **Installed:** 0.4.720 on the Mac 17:46 and the Duo 17:47 (read back, no new crash report); the headset was out of
+  reach for six hours and is still on an older build.
+- **Next:** his try of the click; the headset when in reach (`<work>/install-720-devices.zsh`). Committed 2026-12-21.
+
+## 2026-12-20 (later): an agent's tabs go where it goes (0.4.718, D125)
+
+- **His words:** "If I open a tab with kids in a new window... do the kids follow?!" (they didn't), then "yes, make the
+  kids follow everywhere". Task note `tasks/2026-12/2026-12-20_agent-tabs-follow.md`.
+- **Changed:** `TerminalAgentFamily`; the Mac's Move Tab to New Window and drags; `TerminalTabMoves.move` and `gather`
+  for Vision Pro, iPad and iPhone. 1,738 unit tests; nine breaks caught.
+- **Done:** iPhone move UI tests 2 of 2 (iPhone 18 Pro, iOS 27.2); 0.4.718 built for all three, the Mac installed 15:44
+  (read back, tmux kept); the Duo (read back). The headset out of reach; its installer waits. Committed 2026-12-21.
+
+## 2026-12-20: a pinch takes the keys on Vision Pro (0.4.717)
 
 - **His words, on the headset:** the green Keys button "doesn't actually light up until I type in a window - which is
   what started the whole feature"; offered a pinch that takes the keys: "On pinch is a great sub". D123 amended.
@@ -39,8 +107,9 @@ use the disposable test VM only).
   Unit tests 10 of 10 (four breaks caught), `GlassTerminalTests` 1,732, simulator ornament 15 and selection 8 pass.
 - **Open:** the headset decides the two-window case (the runner can't pinch a second window). Read its file after use:
   "pinch takes the keys", "window became key", "key arrived where the keys weren't known to go". The copy loop
-  `<work>/kb-green/copy-headset-log.zsh` waits for the headset. Docs sweep and 0.4.717 uncommitted; asked whether to
-  commit the docs.
+  `<work>/kb-green/copy-headset-log.zsh` copies it (run again; it waits for the headset). 0.4.717 on all three (the
+  Mac 12:57, the headset 13:15, the Duo 13:32). Committed with the docs sweep as `c0a4809d` at his "go ahead"
+  (2026-12-20); not pushed.
 
 ## 2026-12-19 (night, later): agent tabs scattered after a relaunch (0.4.716)
 

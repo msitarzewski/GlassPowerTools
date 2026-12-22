@@ -149,8 +149,36 @@
   tabs after it. 1,730 unit tests; eleven breaks caught. On all three. Committed `b1ac90f1` (not pushed).
 - 2026-12-20 — Documentation brought to 0.4.716 (his "update all of our documentation, help files, etc."): the release
   notes' overview, README, the site's home and Terminal pages, help index and sync page, SECURITY, PRIVACY, the App
-  Store description (not uploaded) and systemPatterns. Site build passes; not published. Uncommitted.
+  Store description (not uploaded) and systemPatterns. Site build passes; not published. Committed `c0a4809d` (not pushed).
 - 2026-12-20 — 0.4.717: a pinch takes the keys on Vision Pro, so Keys turns green at the pinch, not the first key (his
   "it doesn't actually light up until I type in a window"; "On pinch is a great sub"). D123 amended. Unit and simulator
-  tests pass; two windows not provable in the runner, so the headset decides. Uncommitted. Note:
+  tests pass; two windows not provable in the runner, so the headset decides. On all three; committed `c0a4809d`
+  with the documentation (not pushed). Note:
   [2026-12-19_vision-keyboard-green.md](2026-12-19_vision-keyboard-green.md).
+- 2026-12-20 — 0.4.718: an agent's tabs go where it goes (D125; his "do the kids follow?!", then "yes, make the kids
+  follow everywhere"): Move Tab to New Window and drags on the Mac, and every move on Vision Pro, iPad and iPhone,
+  carry the tabs its agent opened. 1,738 unit tests; nine breaks caught. Committed 2026-12-21, not pushed. Note:
+  [2026-12-20_agent-tabs-follow.md](2026-12-20_agent-tabs-follow.md).
+- 2026-12-20 — 0.4.719: an agent's tabs collapse under it (D126; his "'turn up' a tab with kids … Like a disclosure"):
+  a click at the row's leading edge, where its bar is, or under its mark; the count of hidden tabs in place of the line,
+  pulsing while one works; the bar the most urgent of them; a tab that needs you stays shown. Mac sidebar, Vision Pro's
+  sidebar, the iPhone's tab list. 0.4.719's click reached nothing (his "doesn't seem to work?"); 0.4.720 fixes it (the
+  Mac's `GlassAgentFoldClicks`), simulator fold tests pass, the Mac's click tested in a real list; on the Mac 17:46, the Duo 17:47; the
+  headset out of reach. Committed 2026-12-21, not pushed. Note: [2026-12-20_agent-tabs-fold.md](2026-12-20_agent-tabs-fold.md).
+- 2026-12-21 — A desktop's displays on iPhone, Duo and iPad (his "didn't we build in a multiple screen feature", then
+  "Verify the display switching UI on iPhone and Duo/iPad?"): Desktop Settings ▸ This Window ▸ Displays ▸ Show passes
+  a new UI test on the iPhone, the Duo folded and open in landscape, and the iPad (which also offers a window per
+  display). Then both things found on the way fixed at his "Both, yes." (0.4.721): Done on every page of a window's
+  Settings on iPhone and iPad, and Display Windows offered only where a display's window can open. Committed 2026-12-21, not pushed.
+  Note: [2026-12-21_desktop-displays-ios.md](2026-12-21_desktop-displays-ios.md).
+- 2026-12-21 — The Duo's keyboard under a desktop, a hang and a lost Mac session (his "It's a regression - the double
+  keyboard/tools row is one example. The app crashed on device."): a terminal out of sight held the keyboard; the desktop
+  took the keys inside every update; a picture made smaller by Automatic ended the session. Fixed in 0.4.722; the hang
+  itself not reproduced. Committed 2026-12-21, not pushed. Note: [2026-12-21_duo-keyboard-owner.md](2026-12-21_duo-keyboard-owner.md).
+- 2026-12-21 — A phone shows one of a computer's displays at a time (his "fails... both screens showing at once."): the main
+  display first, a Displays button, the choice kept. 0.4.723. Committed 2026-12-21, not pushed. Note:
+  [2026-12-21_phone-one-display.md](2026-12-21_phone-one-display.md).
+- **2026-12-21 (0.4.724): a Magnifier for remote desktops on iPhone and iPad, and Trackpad on the Duo in every pose.** A
+  round glass lens on the pointer, 2.5 times larger, from the remote's own pixels; 0.4.725: larger, less glass, and out of
+  the way while text is typed on the device's keyboard. Committed 2026-12-21, not pushed. Note:
+  [2026-12-21_desktop-magnifier.md](2026-12-21_desktop-magnifier.md).

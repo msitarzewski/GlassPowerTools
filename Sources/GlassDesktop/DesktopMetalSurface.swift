@@ -94,6 +94,38 @@ final class DesktopMTKView: MTKView {
         }
     }
 
+    /// The request for the keyboard (`DesktopSessionModel.keyboardRequests`) this view has taken the keys for; nil
+    /// while none stands.
+    private var keyboardRequestAnswered: Int?
+
+    /// Takes the keys after SwiftUI's update, never inside it (rule 64), and once for each request. It took them
+    /// inside every update that found it without them: each taking changed SwiftUI's focus and brought the next
+    /// update, and with a terminal on an iPhone Duo's other page after the same keys the app stopped answering
+    /// until iOS ended it (the owner, 2026-12-21).
+    private func takeKeysNextTurn() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, wantsSoftwareKeyboard, inputEnabled, window != nil, !isFirstResponder else { return }
+            _ = becomeFirstResponder()
+        }
+    }
+
+    private func giveUpKeysNextTurn() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !keepsKeysWithoutKeyboard, !wantsSoftwareKeyboard, isFirstResponder else { return }
+            _ = resignFirstResponder()
+        }
+    }
+
+    /// Something else has taken the keys while the keyboard was asked for here: the request is over, so the status
+    /// row and its Keyboard button come back, and nothing here takes them again until it is pressed.
+    private func keysTakenAway() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, wantsSoftwareKeyboard, inputEnabled, window != nil, !isFirstResponder,
+                  let session, session.wantsKeyboard, keyboardRequestAnswered == session.keyboardRequests else { return }
+            session.wantsKeyboard = false
+        }
+    }
+
     /// The keyboard's bar (`DesktopKeyboardAccessory`) is up exactly while the software keyboard is
     /// asked for and this view has the keys; the session is told so, a turn later rather than inside
     /// SwiftUI's update, and the window's status bar steps aside meanwhile (the owner, 2026-10-15,
@@ -238,7 +270,11 @@ final class DesktopMTKView: MTKView {
             input?.send(.release)
         }
         wantsSoftwareKeyboard = session.wantsKeyboard && inputEnabled
-        if wantsSoftwareKeyboard, !isFirstResponder { becomeFirstResponder() }
+        if !wantsSoftwareKeyboard { keyboardRequestAnswered = nil }
+        else if keyboardRequestAnswered != session.keyboardRequests, window != nil {
+            keyboardRequestAnswered = session.keyboardRequests
+            takeKeysNextTurn()
+        }
         if accessoryWithheld != session.keyboardAccessoryWithheld {
             accessoryWithheld = session.keyboardAccessoryWithheld
             if isFirstResponder { reloadInputViews() }
@@ -246,7 +282,7 @@ final class DesktopMTKView: MTKView {
         }
         // Stood like a laptop with the keyboard put away, the keys' empty stand-in would still hold
         // the whole lower half, over the trackpad (D93): the surface lets go of the keys instead.
-        if !keepsKeysWithoutKeyboard, !wantsSoftwareKeyboard, isFirstResponder { resignFirstResponder() }
+        if !keepsKeysWithoutKeyboard, !wantsSoftwareKeyboard, isFirstResponder { giveUpKeysNextTurn() }
         // The deck's trackpad steers the desktop's own window (D93).
         if shown.isPrimary { session.padTarget = self }
         #endif
@@ -292,7 +328,11 @@ final class DesktopMTKView: MTKView {
         #if os(macOS)
         if window?.firstResponder === self { window?.makeFirstResponder(nil) }
         #else
-        if isFirstResponder { _ = resignFirstResponder() }
+        // After SwiftUI's update, never inside it (rule 64): it runs in one (`update`).
+        guard isFirstResponder else { return }
+        DispatchQueue.main.async {
+            if !self.inputEnabled, self.isFirstResponder { _ = self.resignFirstResponder() }
+        }
         #endif
     }
 
@@ -463,6 +503,7 @@ final class DesktopMTKView: MTKView {
         let resigned = super.resignFirstResponder()
         #if os(iOS)
         reportKeyboardBar()
+        if resigned { keysTakenAway() }
         #endif
         return resigned
     }
@@ -471,6 +512,13 @@ final class DesktopMTKView: MTKView {
         NotificationCenter.default.removeObserver(self, name: UIApplication.willResignActiveNotification, object: nil)
         if window != nil { NotificationCenter.default.addObserver(self, selector: #selector(applicationLostFocus(_:)), name: UIApplication.willResignActiveNotification, object: nil) }
         if window == nil { releaseFocusState() }
+        #if os(iOS)
+        // The keyboard asked for before the view was on screen.
+        if window != nil, wantsSoftwareKeyboard, keyboardRequestAnswered == nil {
+            keyboardRequestAnswered = session?.keyboardRequests
+            takeKeysNextTurn()
+        }
+        #endif
     }
     @objc private func applicationLostFocus(_ notification: Notification) { releaseFocusState() }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -495,6 +543,9 @@ final class DesktopMTKView: MTKView {
         }
         #endif
         guard let point = point(touch.location(in: self)) else { return }
+        #if os(iOS)
+        loupeClears(finger: touch.type == .direct)
+        #endif
         activeButton = event?.buttonMask.contains(.secondary) == true ? .right : .left
         input?.send(.button(activeButton, true, point))
     }
@@ -507,7 +558,12 @@ final class DesktopMTKView: MTKView {
             return
         }
         #endif
-        if let point = point(touch.location(in: self), clamp: true) { input?.send(.move(point)) }
+        if let point = point(touch.location(in: self), clamp: true) {
+            #if os(iOS)
+            loupeClears(finger: touch.type == .direct)
+            #endif
+            input?.send(.move(point))
+        }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard inputEnabled else { return }
@@ -653,6 +709,11 @@ final class DesktopMTKView: MTKView {
     #if os(iOS)
     override var inputView: UIView? { wantsSoftwareKeyboard ? nil : suppressedKeyboard }
 
+    /// Whether a finger is on the pointer, so the lens keeps clear of it (Direct Touch), or not (a connected mouse).
+    private func loupeClears(finger: Bool) {
+        if let session, session.loupeClearsFinger != finger { session.loupeClearsFinger = finger }
+    }
+
     /// Drops the pointing finger and releases anything it was dragging.
     private func endTrackpadInteraction() {
         guard primaryTouch != nil || trackpad?.isDragging == true else { return }
@@ -675,6 +736,7 @@ final class DesktopMTKView: MTKView {
                                                  position: session.flatMap { session in shown.flatMap { session.pointerInPicture(for: $0) } })
         }
         guard var controller = trackpad else { return [] }
+        if let session, session.loupeClearsFinger { session.loupeClearsFinger = false }
         controller.update(region: region, viewSize: bounds.size)
         let actions = body(&controller)
         trackpad = controller
@@ -752,7 +814,12 @@ final class DesktopMTKView: MTKView {
         default: break
         }
         #endif
-        if let point = point(gesture.location(in: self)) { input?.send(.move(point)) }
+        if let point = point(gesture.location(in: self)) {
+            #if os(iOS)
+            loupeClears(finger: false)
+            #endif
+            input?.send(.move(point))
+        }
     }
     @objc private func scrollGesture(_ gesture: UIPanGestureRecognizer) {
         guard inputEnabled else { return }
@@ -943,6 +1010,9 @@ extension DesktopMTKView: UIKeyInput {
     var hasText: Bool { true } // Backspace remains available even though the remote document is not locally inspectable.
     func insertText(_ text: String) {
         guard inputEnabled, session?.isConnected == true else { return }
+        #if os(iOS)
+        if wantsSoftwareKeyboard { session?.loupeTyped() }
+        #endif
         let named: DesktopKey? = text == "\n" ? DesktopKey(0x1c) : text == "\t" ? DesktopKey(0x0f) : nil
         // With a modifier armed, a letter or digit goes as its key, so Command-C is a shortcut and not
         // a C typed with Command held, which a Windows server would not take as one.
@@ -957,6 +1027,9 @@ extension DesktopMTKView: UIKeyInput {
     }
     func deleteBackward() {
         guard inputEnabled, session?.isConnected == true else { return }
+        #if os(iOS)
+        if wantsSoftwareKeyboard { session?.loupeTyped() }
+        #endif
         typed { input in input.send(.key(0x0e, false, true, false)); input.send(.key(0x0e, false, false, false)) }
     }
 }

@@ -9,6 +9,11 @@
 //  (top-trailing on Vision Pro and iPad, the sheet's bottom bar on the Mac), and one size per
 //  platform. Anything else a sheet offers belongs on its pages.
 //
+//  On iPhone and iPad the sheet is a list of pages, each pushed onto its stack. A pushed page
+//  showed only Back, so leaving Settings from This Window took Back, then Done (the owner,
+//  2026-12-21). Each page carries the sheet's Done now, as Settings ▸ the app's pages already did
+//  (`GlassShellSettingsView`): a page is `glassSettingsPage(_:)`.
+//
 
 import SwiftUI
 
@@ -32,18 +37,10 @@ public struct GlassSettingsSheet<Content: View>: View {
 
     public var body: some View {
         NavigationStack {
-            content
-                .navigationTitle(title)
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", action: done)
-                            .accessibilityIdentifier(doneIdentifier)
-                    }
-                }
+            content.glassSettingsPage(title)
         }
+        // On the stack, so the pages it pushes have it too.
+        .environment(\.glassSettingsDone, GlassSettingsDone(identifier: doneIdentifier, action: done))
         #if os(iOS)
         .presentationDetents([.large])
         #else
@@ -65,5 +62,45 @@ public struct GlassSettingsSheet<Content: View>: View {
         #else
         CGSize(width: 760, height: 560)
         #endif
+    }
+}
+
+/// The Done of the Settings sheet a page is in.
+struct GlassSettingsDone {
+    /// The button's accessibility identifier: the same on every page, for UI tests.
+    let identifier: String
+    let action: () -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var glassSettingsDone: GlassSettingsDone? = nil
+}
+
+extension View {
+    /// A page of a Settings sheet, its root or one it pushes: `title`, inline on iPhone and iPad,
+    /// and the sheet's Done. Outside a `GlassSettingsSheet` it is only the title.
+    public func glassSettingsPage(_ title: String) -> some View {
+        modifier(GlassSettingsPage(title: title))
+    }
+}
+
+private struct GlassSettingsPage: ViewModifier {
+    let title: String
+    @Environment(\.glassSettingsDone) private var done
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                if let done {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", action: done.action)
+                            .accessibilityIdentifier(done.identifier)
+                    }
+                }
+            }
     }
 }

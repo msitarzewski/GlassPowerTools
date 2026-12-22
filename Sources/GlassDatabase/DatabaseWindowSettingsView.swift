@@ -85,10 +85,10 @@ struct DatabaseSettingsSheet: View {
                 NavigationLink("This Window") {
                     DatabaseWindowSettingsView(settings: windowSettings)
                         .environment(settingsManager)
-                        .navigationTitle("This Window")
+                        .glassSettingsPage("This Window")
                 }
                 NavigationLink("All Databases") {
-                    allDatabases.navigationTitle("All Databases")
+                    allDatabases.glassSettingsPage("All Databases")
                 }
             }
         } else {

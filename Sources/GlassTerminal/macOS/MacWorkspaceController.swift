@@ -66,6 +66,9 @@ final class MacWorkspaceController {
     /// Agent tabs (phase 2): whether an agent here may open and drive tabs, or which tab drives this one. Saved with
     /// the window; changed through it (`MacWorkspaceWindowController.setAgentRole`).
     var agentRole = MacAgentTabRole()
+    /// The tabs its agent opened collapsed under it in the sidebar (D126). Saved with the window, and goes where the tab
+    /// goes; changed through it (`MacWorkspaceWindowController.setCollapsesAgentsTabs`).
+    var collapsesAgentsTabs = false
     /// Told when this tab changes its own role (a person typed in a worker tab), so its window saves it.
     @ObservationIgnored var agentRoleChanged: (() -> Void)?
     /// Agent tabs (phase 3): a pane's notice the person dismissed (`MacGlassToolsNotice`), until its program starts
@@ -155,6 +158,7 @@ final class MacWorkspaceController {
         self.workgroupColor = request.workgroupColor
         self.tabLabel = request.tabLabel
         self.agentRole = request.agentRole ?? MacAgentTabRole()
+        self.collapsesAgentsTabs = request.collapsesAgentsTabs == true
         let loaded = Self.load(
             workspaceID: request.workspaceID,
             startsEmptyIfUnrestored: request.startsEmpty,
@@ -238,6 +242,7 @@ final class MacWorkspaceController {
             tabLabel: tabLabel
         )
         request.agentRole = agentRole == MacAgentTabRole() ? nil : agentRole
+        request.collapsesAgentsTabs = collapsesAgentsTabs ? true : nil
         return MacWorkspaceTabDescriptor(request)
     }
     var focusedPaneID: UUID? { state.focusedPaneID }
@@ -2377,11 +2382,16 @@ final class MacWorkspaceWindowController {
     var canTransferSelectedTab: Bool {
         canTransferTabs(selectedTabIDs)
     }
+    /// How many tabs Move Tab to New Window takes: those selected, and the tabs their agents opened.
+    var movingSelectedTabCount: Int {
+        withAgentsTabs(selectedTabIDs).count
+    }
 
     /// Whether these tabs can go to a new window together: each still here, none already on its
     /// way. A window's only tab stays, since a window holding just it changes nothing; two or more
     /// may be every tab, and this window then closes (W8).
     func canTransferTabs(_ ids: Set<UUID>) -> Bool {
+        let ids = withAgentsTabs(ids)
         let moving = tabs.filter { ids.contains($0.workspaceID) }
         return !closesAfterLastTabLeft && !moving.isEmpty && moving.count == ids.count
             && (moving.count > 1 || tabs.count > 1)
@@ -2483,6 +2493,20 @@ final class MacWorkspaceWindowController {
     /// comes: whatever order arrives, a tab an agent opened is never shown under another agent. The owner, 2026-12-19,
     /// of a window whose order came from tmux places held twice, each agent's tabs under another: "Why are these all
     /// jacked now?!" A tab whose agent isn't in the window, or is itself an agent's tab, stays where it comes.
+    /// The tab whose agent opened `tab`'s: by its role, for one this app's agent opened; else by its session's, for one
+    /// opened from Active or another machine (`MacWorkspaceController.sessionLead`). Nil when it isn't in this window.
+    func driverTab(of tab: MacWorkspaceController) -> UUID? {
+        if let driver = tab.agentRole.driver { return driver }
+        guard let lead = tab.sessionLead else { return nil }
+        return tabs.first { $0 !== tab && $0.holds(lead) }?.workspaceID
+    }
+
+    /// `ids` and every tab here that an agent among them opened, and theirs: what moves when they move to another
+    /// window (the owner, 2026-12-20: "yes, make the kids follow everywhere"; `GlassAgentFamily`).
+    func withAgentsTabs(_ ids: Set<UUID>) -> Set<UUID> {
+        ids.union(GlassAgentFamily.following(ids, in: tabs.map { ($0.workspaceID, driverTab(of: $0)) }))
+    }
+
     static func keepingAgentsTogether(_ tabs: [MacWorkspaceController]) -> [MacWorkspaceController] {
         keepingAgentsTogether(tabs, id: \.workspaceID, driver: \.agentRole.driver)
     }
@@ -2558,6 +2582,32 @@ final class MacWorkspaceWindowController {
         persist()
         // Shown on the person's other devices, which allow it from there too (D124).
         if coordinationChanged { Self.coordinationChanged?(tab) }
+    }
+
+    /// The sidebar's tabs, each agent's collapsed under it where asked (D126): which rows show, and what a collapsed
+    /// row says of the tabs it hides. A tab is asked what it wants and whether it works only while hidden.
+    var agentFold: GlassAgentFold<UUID> {
+        GlassAgentFold(tabs.map { tab in
+            GlassAgentFold.Row(id: tab.workspaceID, driver: driverTab(of: tab), inFront: tab.workspaceID == selectedTabID,
+                               attention: { tab.attention }, working: { tab.isWorking })
+        }, collapsing: Set(tabs.lazy.filter(\.collapsesAgentsTabs).map(\.workspaceID)))
+    }
+
+    /// Collapses the tabs `workspaceID`'s agent opened under it, or shows them again (D126; the owner, 2026-12-20: "We
+    /// should be able to 'turn up' a tab with kids to simplify the tab display"). Kept with the tab. Tabs it hides
+    /// leave the selection; the tab shown stays in sight (`GlassAgentFold`).
+    func setCollapsesAgentsTabs(_ collapsed: Bool, of workspaceID: UUID) {
+        guard let tab = tabs.first(where: { $0.workspaceID == workspaceID }), tab.collapsesAgentsTabs != collapsed else { return }
+        tab.collapsesAgentsTabs = collapsed
+        if collapsed {
+            let shown = Set(agentFold.shown)
+            let kept = selectedTabIDs.filter(shown.contains)
+            if kept != selectedTabIDs {
+                selectedTabIDs = kept
+                selectionOrder = selectionOrder.filter(kept.contains)
+            }
+        }
+        persist()
     }
 
     /// Told when a tab's Allow Coordination changes, to write it on its tmux session (D124). Set by the app as it
@@ -2671,11 +2721,13 @@ final class MacWorkspaceWindowController {
             return moveTabs(ids, to: index)
         }
         guard restorationFailure == nil,
-              tabs.count + Set(ids).count <= MacWorkspaceWindowRestorationState.maximumTabCount,
               let source = MacWorkspacePreviewRegistry.shared.shownController(windowID: sourceID) else { return false }
-        let moving = source.detachTabsForMove(ids)
+        // An agent's tabs come with it (`GlassAgentFamily`), all of them or none, as for the rows dragged.
+        let carried = source.withAgentsTabs(Set(ids))
+        guard tabs.count + carried.count <= MacWorkspaceWindowRestorationState.maximumTabCount else { return false }
+        let moving = source.detachTabsForMove(Array(carried))
         guard !moving.isEmpty else { return false }
-        adoptTabs(moving, at: index)
+        adoptTabs(moving, at: index, selecting: Set(ids))
         return true
     }
 
@@ -2751,12 +2803,14 @@ final class MacWorkspaceWindowController {
 
     /// Takes in tabs another window let go of, at `index` in their order, selects them all and
     /// shows the first.
-    func adoptTabs(_ controllers: [MacWorkspaceController], at index: Int) {
-        guard let first = controllers.first else { return }
+    /// `selecting`: the tabs dragged, when an agent's tabs came with them; nil selects every tab that came.
+    func adoptTabs(_ controllers: [MacWorkspaceController], at index: Int, selecting: Set<UUID>? = nil) {
+        let chosen = selecting.map { ids in controllers.filter { ids.contains($0.workspaceID) } } ?? controllers
+        guard let first = chosen.first ?? controllers.first else { return }
         tabs.insert(contentsOf: controllers, at: min(max(index, 0), tabs.count))
         selectedTabID = first.workspaceID
-        selectedTabIDs = Set(controllers.map(\.workspaceID))
-        selectionOrder = controllers.reversed().map(\.workspaceID)
+        selectedTabIDs = Set((chosen.isEmpty ? controllers : chosen).map(\.workspaceID))
+        selectionOrder = (chosen.isEmpty ? controllers : chosen).reversed().map(\.workspaceID)
         saveNamesTakenFromSessions()
         persist()
     }
@@ -2770,6 +2824,8 @@ final class MacWorkspaceWindowController {
     /// still running, showing the one picked last. Nothing leaves this window until that window
     /// claims them; then this one saves the tabs left, or closes when none is (W8, W7b).
     func transferTabs(_ ids: Set<UUID>) -> MacWorkspaceLaunchRequest? {
+        // An agent's tabs go with it (`GlassAgentFamily`).
+        let ids = withAgentsTabs(ids)
         guard canTransferTabs(ids) else { return nil }
         let moving = tabs.filter { ids.contains($0.workspaceID) }
         let movingIDs = moving.map(\.workspaceID)
