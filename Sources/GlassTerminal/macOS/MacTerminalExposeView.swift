@@ -30,8 +30,9 @@ struct MacTerminalExposeView: View {
 
     private var windows: [MacWorkspacePreviewRegistry.ShownWindow] { expose.registry.shownWindows }
 
-    /// Read in the body, so titles, tabs and windows follow the app while it is open.
-    private var groups: [MacTerminalExposeGroup] {
+    /// Everything open that matches what was typed, before Needs You or Finished narrows it. Read in the body, so
+    /// titles, tabs and windows follow the app while it is open.
+    private var found: [MacTerminalExposeGroup] {
         let windowGroups = MacTerminalExposeModel.groups(windows: windows.map(\.controller),
                                                          servers: sessionManager.serverManager.servers)
         let unshown = MacTerminalExposeModel.notInAWindowGroup(expose.unshownSessions).map { [$0] } ?? []
@@ -40,13 +41,20 @@ struct MacTerminalExposeView: View {
     }
 
     var body: some View {
-        let groups = self.groups
+        let found = self.found
+        let groups = MacTerminalExposeModel.filtered(found, by: expose.attentionFilter)
         let visible = appeared && !expose.isClosing
         ZStack {
             MacTerminalExposeBackdrop { expose.close() }
             VStack(spacing: 14) {
                 MacTerminalExposeHeader(filter: expose.filter,
-                                        matches: groups.reduce(0) { $0 + $1.tiles.count })
+                                        matches: groups.reduce(0) { $0 + $1.tiles.count },
+                                        hint: Self.hint)
+                GlassAttentionFilterPicker(filter: Binding(get: { expose.attentionFilter },
+                                                           set: { expose.attentionFilter = $0 }),
+                                           attentions: found.flatMap { $0.tiles.map(\.attention) })
+                    // The keys stay with the overlay: arrows, Return and typing work after a click here.
+                    .focusable(false)
                 GeometryReader { proxy in
                     arrangement(groups, in: proxy.size)
                 }
@@ -88,13 +96,17 @@ struct MacTerminalExposeView: View {
         .accessibilityIdentifier("terminal-expose")
     }
 
+    private static let backTab = KeyEquivalent("\u{19}")
+    private static let hint = "Arrows to move · Return to open · Tab for Needs You and Finished · "
+        + "drag a terminal onto another window to move it · Esc to close"
+
     // MARK: Arrangement
 
     @ViewBuilder
     private func arrangement(_ groups: [MacTerminalExposeGroup], in size: CGSize) -> some View {
         let layout = MacTerminalExposeLayout(tileCounts: groups.map(\.tiles.count), in: size)
         if groups.isEmpty {
-            MacTerminalExposeEmpty(filter: expose.filter)
+            MacTerminalExposeEmpty(filter: expose.filter, attentionFilter: expose.attentionFilter)
                 .frame(width: size.width, height: size.height)
         } else if layout.scrolls {
             ScrollView {
@@ -206,7 +218,7 @@ struct MacTerminalExposeView: View {
 
     // MARK: Keys
 
-    /// Arrows move, Return opens, Escape closes, Delete and typing edit the filter. Anything with
+    /// Arrows move, Return opens, Escape closes, Tab goes through All, Needs You and Finished, Delete and typing edit the filter. Anything with
     /// ⌘ or ⌃ is left for the menu bar, so ⇧⌘\ closes it again.
     private func handle(_ press: KeyPress, groups: [MacTerminalExposeGroup]) -> Bool {
         guard press.modifiers.isDisjoint(with: [.command, .control]) else { return false }
@@ -217,6 +229,9 @@ struct MacTerminalExposeView: View {
             if let selection = expose.selection, groups.contains(where: { $0.tiles.contains { $0.id == selection } }) {
                 expose.choose(selection)
             }
+        case .tab: expose.attentionFilter = expose.attentionFilter.next(backward: press.modifiers.contains(.shift))
+        // Shift-Tab arrives as AppKit's back-tab character, not as Tab.
+        case Self.backTab: expose.attentionFilter = expose.attentionFilter.next(backward: true)
         case .leftArrow: navigate(.left, groups)
         case .rightArrow: navigate(.right, groups)
         case .upArrow: navigate(.up, groups)
@@ -573,12 +588,21 @@ struct MacTerminalExposeHeader: View {
 
 struct MacTerminalExposeEmpty: View {
     let filter: String
+    var attentionFilter = GlassAttentionFilter.all
 
     var body: some View {
-        ContentUnavailableView {
-            Label(filter.isEmpty ? "No Terminal Windows" : "No Matches", systemImage: "rectangle.3.group")
-        } description: {
-            Text(filter.isEmpty ? "Open a terminal to see it here." : "No terminal's name or folder contains “\(filter)”.")
+        // What was typed is said first: with both, clearing it is the nearer way to something.
+        if filter.isEmpty, let title = attentionFilter.emptyTitle {
+            ContentUnavailableView(title, systemImage: attentionFilter.emptySymbolName,
+                                   description: Text(attentionFilter.emptyDescription))
+        } else {
+            ContentUnavailableView {
+                Label(filter.isEmpty ? "No Terminal Windows" : "No Matches", systemImage: "rectangle.3.group")
+            } description: {
+                Text(filter.isEmpty ? "Open a terminal to see it here."
+                     : attentionFilter == .all ? "No terminal's name or folder contains “\(filter)”."
+                     : "Nothing in \(attentionFilter.title) has a name or folder containing “\(filter)”.")
+            }
         }
     }
 }

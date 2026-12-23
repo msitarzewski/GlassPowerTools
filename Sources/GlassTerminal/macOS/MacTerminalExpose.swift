@@ -53,6 +53,8 @@ struct MacTerminalExposeTile: Identifiable, Equatable {
     /// The AI agent the tab's focused pane, or the tmux session, is running: its logo sits in the
     /// middle of the tile (2026-10-14).
     var agent: TerminalAgent? = nil
+    /// What it wants of the person, as its bar shows it: what Needs You and Finished filter by.
+    var attention: GlassAttention? = nil
 
     /// The line under the name: the repository's, else the folder.
     var location: String? { repository ?? folder }
@@ -99,7 +101,8 @@ enum MacTerminalExposeModel {
                               folder: folder(of: tab, home: home),
                               repository: repositoryLocation(of: tab, home: home),
                               isBusy: tab.isProducingOutput,
-                              agent: tab.focusedAgent)
+                              agent: tab.focusedAgent,
+                              attention: tab.attention)
     }
 
     /// The focused pane's folder. A local one under the home folder is written `~/…`; a remote
@@ -162,7 +165,7 @@ enum MacTerminalExposeModel {
 
     static func tile(for session: GlassOpenSession) -> MacTerminalExposeTile {
         MacTerminalExposeTile(id: .session(session.id), title: session.title, detail: session.subtitle,
-                              symbolName: session.symbolName)
+                              symbolName: session.symbolName, attention: session.wants)
     }
 
     /// The selection, kept while its tile is shown; else the first tile shown. Typing or a window
@@ -181,6 +184,17 @@ enum MacTerminalExposeModel {
         return groups.compactMap { group in
             var narrowed = group
             narrowed.tiles = group.tiles.filter { $0.matches(query) }
+            return narrowed.tiles.isEmpty ? nil : narrowed
+        }
+    }
+
+    /// The tiles whose terminals want what `filter` says, in the same groups and order. A group with nothing left is
+    /// not drawn.
+    static func filtered(_ groups: [MacTerminalExposeGroup], by filter: GlassAttentionFilter) -> [MacTerminalExposeGroup] {
+        guard filter != .all else { return groups }
+        return groups.compactMap { group in
+            var narrowed = group
+            narrowed.tiles = group.tiles.filter { filter.includes($0.attention) }
             return narrowed.tiles.isEmpty ? nil : narrowed
         }
     }
@@ -303,6 +317,8 @@ final class MacTerminalExpose {
     private(set) var isClosing = false
     /// What has been typed. Tiles whose name or folder do not contain it are hidden.
     var filter = ""
+    /// All, Needs You or Finished, on top of what has been typed. All each time it opens.
+    var attentionFilter = GlassAttentionFilter.all
     var selection: MacTerminalExposeItemID?
     /// This Mac's tmux sessions that no tab shows, read as the overlay opens.
     private(set) var unshownSessions: [TerminalTmux.Session] = []
@@ -358,6 +374,7 @@ final class MacTerminalExpose {
         guard let screen = keyWindow?.screen ?? NSScreen.main else { return }
         self.context = context
         filter = ""
+        attentionFilter = .all
         selection = initialSelection(keyWindow: keyWindow)
         isClosing = false
         isShown = true

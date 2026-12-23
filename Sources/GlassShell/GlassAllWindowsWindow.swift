@@ -36,12 +36,15 @@ public struct GlassAllWindowsWindow: View {
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
+    /// Needs You or Finished as it was chosen in the arc this window came back from; All otherwise.
+    @State private var filter = GlassAllWindowsAround.takeCarriedFilter()
+
     public init(model: GlassShellModel) {
         self.model = model
     }
 
     public var body: some View {
-        GlassShowAllWindowsOverview(model: model, done: leave, open: { chosen in
+        GlassShowAllWindowsOverview(model: model, filter: filter, done: leave, open: { chosen in
             chosen()
             // After what was chosen has been carried out — by this window's bootstrap when no
             // Connections window is open — so the window it asked for comes forward first.
@@ -57,13 +60,14 @@ public struct GlassAllWindowsWindow: View {
             let arguments = ProcessInfo.processInfo.arguments
             guard arguments.contains("--ui-testing"), arguments.contains("--demo-all-windows-around") else { return }
             try? await Task.sleep(for: .seconds(2))
-            goAround()
+            goAround(.all)
         }
         #endif
     }
 
     /// The same cards around the person; this window gives way to them.
-    private func goAround() {
+    private func goAround(_ filter: GlassAttentionFilter) {
+        GlassAllWindowsAround.carriedFilter = filter
         leave()
         Task { await GlassAllWindowsAround.goAround(open: openImmersiveSpace, dismiss: dismissImmersiveSpace) }
     }

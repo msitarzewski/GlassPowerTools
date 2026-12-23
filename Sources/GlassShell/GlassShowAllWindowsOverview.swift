@@ -36,22 +36,34 @@ struct GlassShowAllWindowsOverview: View {
     /// Closes the overview, leaves the screen it was opened from, then runs what was chosen.
     let open: @MainActor (_ chosen: @escaping @MainActor () -> Void) -> Void
     /// Vision Pro: the same cards around the person (`GlassAllWindowsAround`).
-    var around: (@MainActor () -> Void)? = nil
+    var around: (@MainActor (GlassAttentionFilter) -> Void)? = nil
     @State private var search = ""
+    /// All, Needs You or Finished, on top of the search.
+    @State private var filter: GlassAttentionFilter
+
+    init(model: GlassShellModel, filter: GlassAttentionFilter = .all, done: @escaping @MainActor () -> Void,
+         open: @escaping @MainActor (_ chosen: @escaping @MainActor () -> Void) -> Void,
+         around: (@MainActor (GlassAttentionFilter) -> Void)? = nil) {
+        self.model = model
+        self.done = done
+        self.open = open
+        self.around = around
+        _filter = State(initialValue: filter)
+    }
 
     var body: some View {
-        let machines = Self.filtered(model.allWindowsMachines(), by: search)
+        let found = Self.filtered(model.allWindowsMachines(), by: search)
+        let machines = GlassAttentionFilter.machines(found, by: filter)
         NavigationStack {
-            GeometryReader { proxy in
-                if machines.isEmpty {
-                    ContentUnavailableView(search.isEmpty ? "Nothing Is Open" : "No Matches",
-                                           systemImage: search.isEmpty ? "bolt.slash" : "magnifyingglass",
-                                           description: Text(search.isEmpty
-                                                             ? "Connect to a machine and its session appears here."
-                                                             : "Nothing open is called “\(search)”."))
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                } else {
-                    GlassAllWindowsArrangement(machines: machines, size: proxy.size, open: open)
+            VStack(spacing: 12) {
+                GlassAttentionFilterPicker(filter: $filter, attentions: found.flatMap { $0.sessions.map(\.wants) })
+                GeometryReader { proxy in
+                    if machines.isEmpty {
+                        empty
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                    } else {
+                        GlassAllWindowsArrangement(machines: machines, size: proxy.size, open: open)
+                    }
                 }
             }
             .padding(Self.margin)
@@ -65,7 +77,7 @@ struct GlassShowAllWindowsOverview: View {
                 if let around {
                     ToolbarItem(placement: .primaryAction) {
                         // Its words as well as its symbol: a toolbar shows a symbol alone.
-                        Button(action: around) {
+                        Button { around(filter) } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "pano")
                                 Text("Around You")
@@ -82,6 +94,21 @@ struct GlassShowAllWindowsOverview: View {
             }
         }
         .accessibilityIdentifier("all-windows")
+    }
+
+    /// What was typed is said first: with both, clearing it is the nearer way to something.
+    @ViewBuilder
+    private var empty: some View {
+        if !search.isEmpty {
+            ContentUnavailableView("No Matches", systemImage: "magnifyingglass",
+                                   description: Text(filter == .all ? "Nothing open is called “\(search)”."
+                                                     : "Nothing in \(filter.title) is called “\(search)”."))
+        } else if let title = filter.emptyTitle {
+            ContentUnavailableView(title, systemImage: filter.emptySymbolName, description: Text(filter.emptyDescription))
+        } else {
+            ContentUnavailableView("Nothing Is Open", systemImage: "bolt.slash",
+                                   description: Text("Connect to a machine and its session appears here."))
+        }
     }
 
     /// The space around the groups: the phone's side gutter, more in a window on the headset.

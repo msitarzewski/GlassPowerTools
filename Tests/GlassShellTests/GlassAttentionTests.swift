@@ -25,6 +25,24 @@ struct GlassAttentionTests {
         #expect(GlassAttention.allCases.sorted() == [.needsYou, .error, .bell, .done, .takenOver])
     }
 
+    @Test("each state is in one filter besides All, a taken-over or quiet tab in none")
+    func filters() {
+        let states: [GlassAttention?] = GlassAttention.allCases + [nil]
+        #expect(states.filter { GlassAttentionFilter.all.includes($0) } == states)
+        #expect(states.filter { GlassAttentionFilter.needsYou.includes($0) } == [.needsYou, .error, .bell])
+        #expect(states.filter { GlassAttentionFilter.finished.includes($0) } == [.done])
+        #expect(GlassAttentionFilter.needsYou.label(count: 4) == "Needs You 4")
+        #expect(GlassAttentionFilter.needsYou.label(count: 0) == "Needs You")
+    }
+
+    @Test("Tab goes round the filters, Shift-Tab back")
+    func filterKeys() {
+        #expect(GlassAttentionFilter.all.next() == .needsYou)
+        #expect(GlassAttentionFilter.finished.next() == .all)
+        #expect(GlassAttentionFilter.all.next(backward: true) == .finished)
+        #expect(GlassAttentionFilter.finished.next(backward: true) == .needsYou)
+    }
+
     @Test("a window wants the most urgent of its own and its tabs'")
     func window() {
         func session(_ id: String, wants: GlassAttention?, tabs: [GlassOpenSession] = []) -> GlassOpenSession {

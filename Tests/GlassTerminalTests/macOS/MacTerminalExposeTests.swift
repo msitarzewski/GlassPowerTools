@@ -213,6 +213,44 @@ struct MacTerminalExposeTests {
         #expect(MacTerminalExposeModel.selection(claude, shown: []) == nil)
     }
 
+    /// The owner (2026-12-22): Show All Windows filtered to what wants him.
+    @Test("Needs You and Finished keep the tiles whose bars say so, in their groups and order, with what is typed")
+    func attentionFiltering() {
+        func tile(_ title: String, _ attention: GlassAttention?) -> MacTerminalExposeTile {
+            MacTerminalExposeTile(id: .tab(UUID()), title: title, attention: attention)
+        }
+        let groups = [
+            MacTerminalExposeGroup(id: .window(UUID()), title: "Work", tiles: [
+                tile("asks", .needsYou), tile("quiet", nil), tile("failed", .error), tile("over", .done)]),
+            MacTerminalExposeGroup(id: .window(UUID()), title: "Idle", tiles: [tile("still", nil), tile("mine", .takenOver)]),
+            MacTerminalExposeGroup(id: .window(UUID()), title: "Shop", tiles: [tile("rang", .bell), tile("ended", .done)]),
+        ]
+        func shown(_ filter: GlassAttentionFilter, typed: String = "") -> [String: [String]] {
+            let found = MacTerminalExposeModel.filtered(groups, by: typed)
+            return Dictionary(uniqueKeysWithValues: MacTerminalExposeModel.filtered(found, by: filter)
+                .map { ($0.title, $0.tiles.map(\.title)) })
+        }
+        #expect(MacTerminalExposeModel.filtered(groups, by: GlassAttentionFilter.all) == groups)
+        #expect(shown(.needsYou) == ["Work": ["asks", "failed"], "Shop": ["rang"]])
+        #expect(shown(.finished) == ["Work": ["over"], "Shop": ["ended"]])
+        #expect(shown(.needsYou, typed: "ask") == ["Work": ["asks"]])
+        #expect(shown(.finished, typed: "ask").isEmpty)
+    }
+
+    @Test("a tab's tile and another window's carry what they want")
+    func tilesCarryAttention() async throws {
+        try await withDefaults { defaults in
+            let tab = MacWorkspaceController(request: MacWorkspaceTabRequest(startsEmpty: false, initialPaneIntent: .local),
+                                             defaults: defaults)
+            #expect(MacTerminalExposeModel.tile(for: tab, servers: []).attention == nil)
+            tab.agentRole.takenOver = true
+            #expect(MacTerminalExposeModel.tile(for: tab, servers: []).attention == .takenOver)
+            let desktop = GlassOpenSession(id: "desktop:1", title: "Shop", symbolName: "display", activate: {}, close: {},
+                                           attention: { .bell })
+            #expect(MacTerminalExposeModel.tile(for: desktop).attention == .bell)
+        }
+    }
+
     @Test("a tab's tile is named as its sidebar row is, with the folder its pane is in")
     func tabTiles() async throws {
         try await withDefaults { defaults in

@@ -169,6 +169,9 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 ## Recent builds
 
 ### Next (not built yet)
+- **Show All Windows: see only what needs you.** Choose **All**, **Needs You** or **Finished** at the top, each with its
+  count. Needs You keeps the terminals waiting for you: an agent's question, an error or a bell. Finished keeps the ones
+  whose agent is done. On Mac, iPhone, iPad and Vision Pro, Around You included; on Mac, Tab switches between them.
 - **Remote desktops: no black blink as a Mac's desktop appears.** Just after connecting, the app asks a Mac with a
   Retina display for a smaller picture, and showed that picture blank until the Mac had painted it. Now the last
   picture stays up until the new one is whole. The same goes for any later change of size over VNC, on every device.

@@ -2887,3 +2887,17 @@ descriptor, absent when expanded), the devices' reopen record (`collapsed`); it 
 the Mac takes the tabs it hides out of a multi-selection. A drop on the Mac lands before the row shown there, so after
 the tabs collapsed above it. The iPad's tab bar draws no tree, so nothing collapses there.
 **Seen:** `tasks/2026-12/2026-12-20_agent-tabs-fold.md`.
+
+## D127 — Show All Windows filters to what needs you, on every platform — Approved 2026-12-22, implemented (not built)
+**Why.** He brought a suggestion for an "attention-only view" that collapses what is going well, with a picture of his
+Show All Windows: 56 terminals, four of them waiting for him, one cut off at the bottom. Offered large cards with the
+question readable and the rest folded into a line, he chose less: "Seems more like a filter, right? Make the same filter
+available everywhere this view is available."
+**Decided.** All, Needs You and Finished, each with its count (`GlassAttentionFilter`, `GlassAttentionFilterPicker` in
+GlassShell): one segmented control on the Mac's overlay, the pane on iPhone and iPad, and Vision Pro's window and Around
+You. Cards, groups and order don't change; a group with nothing left isn't drawn. It reads the state the card's bar
+shows (`GlassAttention`). Needs You takes an error and a bell as well as a waiting agent, so it never hides a failed
+agent; a tab taken over by a person is only in All. It combines with typing or searching, and the counts follow the
+search. All each time it opens; Vision Pro carries the choice between its window and the arc.
+**Not included:** a window's own overview (Grid, Carousel); conflicting changes and failed tests, which Glass doesn't detect.
+**Seen:** `tasks/2026-12/2026-12-22_show-all-windows-filter.md`.

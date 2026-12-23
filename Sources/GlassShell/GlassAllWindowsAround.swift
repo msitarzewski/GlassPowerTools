@@ -83,6 +83,14 @@ public enum GlassAllWindowsAround {
     static var openSpace: String?
     /// The one that stepped aside for the arc, to bring back after it.
     static var restoreSpace: String?
+    /// All, Needs You or Finished, carried between the window and the arc as the person switches between them.
+    static var carriedFilter: GlassAttentionFilter?
+
+    /// What was carried, once: opened any other way, each begins at All.
+    static func takeCarriedFilter() -> GlassAttentionFilter {
+        defer { carriedFilter = nil }
+        return carriedFilter ?? .all
+    }
 
     /// Every window where Settings ▸ Appearance ▸ Show All Windows ▸ Opens says: in its window, or
     /// around the person (`around`).
@@ -144,6 +152,7 @@ public struct GlassAllWindowsAroundView: View {
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @State private var steps = GlassPinchSteps()
     @State private var asking: GlassOpenSession?
+    @State private var filter = GlassAttentionFilter.all
 
     /// The arc's radius, and its rows' height against the person's eyes, in metres.
     static let radius: Float = 1.25
@@ -156,7 +165,8 @@ public struct GlassAllWindowsAroundView: View {
     }
 
     public var body: some View {
-        let machines = GlassShowAllWindowsOverview.filtered(model.allWindowsMachines(), by: "")
+        let found = GlassShowAllWindowsOverview.filtered(model.allWindowsMachines(), by: "")
+        let machines = GlassAttentionFilter.machines(found, by: filter)
         RealityView { content, attachments in
             // Where the person's head was as the arc opened, kept: the arc stays put as they look
             // along it.
@@ -177,7 +187,7 @@ public struct GlassAllWindowsAroundView: View {
                 }
             }
             Attachment(id: Self.controlsID) {
-                controls(isEmpty: machines.isEmpty)
+                controls(isEmpty: machines.isEmpty, attentions: found.flatMap { $0.sessions.map(\.wants) })
                     .simultaneousGesture(pinch)
                     .glassAskingBeforeClosing($asking)
             }
@@ -185,6 +195,7 @@ public struct GlassAllWindowsAroundView: View {
         // The room dimmed around the cards, as the system's own immersive views dim it: our windows
         // stay in it (visionOS lets no app hide them), and the cards stand out in front.
         .preferredSurroundingsEffect(.systemDark)
+        .onAppear { filter = GlassAllWindowsAround.takeCarriedFilter() }
         #if DEBUG
         // Screenshots only: `--demo-all-windows-around-back` in a `--ui-testing` run goes back to the
         // window a few seconds in, as In a Window does.
@@ -206,6 +217,12 @@ public struct GlassAllWindowsAroundView: View {
     /// controls below the middle.
     private static func arrange(_ ids: [String], in head: Entity, _ attachments: RealityViewAttachments) {
         let groups = ids.compactMap { attachments.entity(for: $0) }
+        // A machine the filter leaves out, or whose last session closed, leaves the arc: its entity stays a child
+        // of the head's until it is taken out.
+        let controls = attachments.entity(for: controlsID)
+        for child in Array(head.children) where child !== controls && !groups.contains(where: { $0 === child }) {
+            child.removeFromParent()
+        }
         let widths = groups.map { max(0.2, $0.visualBounds(relativeTo: $0).extents.x) }
         let total = widths.reduce(0, +) + gap * Float(max(0, widths.count - 1))
         var start = -(total / radius) / 2
@@ -216,20 +233,21 @@ public struct GlassAllWindowsAroundView: View {
             if group.parent !== head { head.addChild(group) }
             start += (width + gap) / radius
         }
-        if let controls = attachments.entity(for: controlsID) {
+        if let controls {
             controls.position = SIMD3(0, drop - 0.42, -(radius - 0.15))
             if controls.parent !== head { head.addChild(controls) }
         }
     }
 
-    private func controls(isEmpty: Bool) -> some View {
+    private func controls(isEmpty: Bool, attentions: [GlassAttention?]) -> some View {
         VStack(spacing: 14) {
             if isEmpty {
-                Text("Nothing Is Open")
+                Text(filter.emptyTitle ?? "Nothing Is Open")
                     .font(.title2.weight(.semibold))
-                Text("Connect to a machine and its session appears here.")
+                Text(filter == .all ? "Connect to a machine and its session appears here." : filter.emptyDescription)
                     .foregroundStyle(.secondary)
             }
+            GlassAttentionFilterPicker(filter: $filter, attentions: attentions)
             HStack(spacing: 12) {
                 Button("In a Window", systemImage: "macwindow") { leave(toWindow: true) }
                     .accessibilityIdentifier("all-windows-around-window")
@@ -263,6 +281,7 @@ public struct GlassAllWindowsAroundView: View {
     }
 
     private func leave(toWindow: Bool) {
+        GlassAllWindowsAround.carriedFilter = toWindow ? filter : nil
         Task {
             await GlassAllWindowsAround.leave(toWindow: toWindow, openWindow: openWindow, open: openImmersiveSpace,
                                               dismiss: dismissImmersiveSpace)

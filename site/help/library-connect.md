@@ -132,6 +132,16 @@ To open it:
 - **On Vision Pro:** pinch and hold ⚡, in Connections or in a terminal's, database's, desktop's or editor's bar. It opens as a window of its own, which you can make as large as the work needs; the pictures grow with it, or around you if you've chosen that (see [Around you on Vision Pro](#around-you-on-vision-pro)). A pinch with both hands on a window resizes it: that gesture is visionOS's own.
 - **With Siri or Shortcuts**, on any device: say "Show all windows in Glass Power Tools", or use the **Show All Windows** action.
 
+### Show only what needs you
+
+At the top, on every device, choose what to show. Each choice says how many it has:
+
+- **All**: everything open.
+- **Needs You**: only terminals that are waiting for you: an agent with a question, a permission or a login (an orange bar), one that stopped with an error (red), or a terminal that rang its bell.
+- **Finished**: only terminals whose agent finished while you weren't looking (a green bar).
+
+The pictures stay in their groups and in the same order. They come and go as their terminals change, and a terminal leaves once you've looked at it. Searching works within your choice. It starts at **All** each time you open it; on Vision Pro your choice comes with you between the window and Around You.
+
 ### On Mac
 
 The screen dims, and the windows are laid out the way Mission Control shows them. Each terminal window becomes a group, named like its window, with a live picture of each tab. Busy tabs show the same sweep of light as in the sidebar. The other windows follow in a group for each kind, **Files**, **Databases**, **Desktops** and **Editor**, each window with its picture, or its symbol when it has none.
@@ -140,6 +150,7 @@ In it:
 
 - Click a picture, or select it and press Return, to bring its window forward, on that tab for a terminal.
 - Use the arrow keys to move between pictures, across groups.
+- Press Tab to go through **All**, **Needs You** and **Finished**, and Shift-Tab to go back.
 - Type to show only those whose name, folder, repository or branch contains what you type. Delete removes the last letter.
 - Hover over a terminal to see its name and where it is: its repository and branch, or its folder.
 - Drag a terminal onto another window's group to move that tab there. Its terminals keep running, and a window whose last tab leaves closes.

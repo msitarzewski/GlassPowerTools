@@ -63,6 +63,26 @@ struct GlassShowAllWindowsOverviewTests {
         #expect(shownTabs.first?.sessions.map(\.title) == ["api", "logs"])
     }
 
+    /// The owner (2026-12-22): "Make the same filter available everywhere this view is available."
+    @Test("Needs You and Finished keep the cards whose bars say so; a machine left with none is not listed")
+    func attentionFilter() {
+        func card(_ title: String, _ wants: GlassAttention?) -> GlassOpenSession {
+            GlassOpenSession(id: "terminal-tab:\(title)", title: title, symbolName: "terminal", activate: {}, close: {},
+                             attention: { wants })
+        }
+        let machines = [
+            GlassActiveMachine(id: "a", name: "alpha", sessions: [card("asks", .needsYou), card("over", .done), card("failed", .error)]),
+            GlassActiveMachine(id: "b", name: "bravo", sessions: [card("quiet", nil), card("mine", .takenOver)]),
+            GlassActiveMachine(id: "c", name: "charlie", sessions: [card("rang", .bell)]),
+        ]
+        func shown(_ filter: GlassAttentionFilter) -> [String] {
+            GlassAttentionFilter.machines(machines, by: filter).map { "\($0.name): \($0.sessions.map(\.title).joined(separator: ","))" }
+        }
+        #expect(shown(.all) == ["alpha: asks,over,failed", "bravo: quiet,mine", "charlie: rang"])
+        #expect(shown(.needsYou) == ["alpha: asks,failed", "charlie: rang"])
+        #expect(shown(.finished) == ["alpha: over"])
+    }
+
     @Test("a search keeps a whole machine by its name, or the sessions whose title or kind match")
     func search() {
         #expect(GlassShowAllWindowsOverview.filtered(machines, by: "alpha").map(\.sessions.count) == [1])

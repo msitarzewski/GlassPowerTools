@@ -188,3 +188,5 @@
   blank before the Mac had painted it; now the last one stays until the new one is whole. Tested, committed 2026-12-22, in no build yet.
 - 2026-12-22 — [Documentation and pictures brought to 0.4.725](2026-12-22_documentation-0.4.725.md): README, release notes,
   site pages, the App Store description and the memory bank; three pictures taken again. Not published.
+- 2026-12-22 — [Show All Windows: All, Needs You, Finished](2026-12-22_show-all-windows-filter.md): his "Seems more like a filter,
+  right?"; one filter with counts on the Mac, iPhone, iPad and Vision Pro, Around You included (D127). Tested, in no build yet.

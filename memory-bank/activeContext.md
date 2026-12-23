@@ -37,6 +37,9 @@ use the disposable test VM only).
   latest release is 0.4.700.
 - **Committed, in no build yet:** the terminal host kept when terminals open together (`c3f5db7c`, pushed) and no black
   blink as a Mac's desktop appears (`7d921f3c`, pushed 2026-12-22). The first matters most before his Mac next restarts.
+- **Committed, in no build yet:** Show All Windows filters to All, Needs You or Finished on every platform (D127, his
+  "Seems more like a filter, right?"): task note `tasks/2026-12/2026-12-22_show-all-windows-filter.md`. Look at it on
+  each device once builds resume, Around You and the Mac's Tab key above all.
 - **Documentation** (his "let's take a minute to update all documentation, the readme, and any screen shots that need
   it"): task note `tasks/2026-12/2026-12-22_documentation-0.4.725.md`. The site is not published.
 

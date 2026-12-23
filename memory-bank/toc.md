@@ -195,6 +195,7 @@ source applications are obsolete and no longer compile.
 | [The terminal host stops when terminals open together](tasks/2026-12/2026-12-21_terminal-host-race.md) | The race, reproduced in VMs, and the turns that end it (in no build yet) |
 | [A black blink as a Mac's desktop appears](tasks/2026-12/2026-12-22_desktop-first-flash.md) | A resized picture held until it is painted (in no build yet) |
 | [Documentation and pictures to 0.4.725](tasks/2026-12/2026-12-22_documentation-0.4.725.md) | What was checked, corrected and photographed again, and what was left |
+| [Show All Windows: All, Needs You, Finished](tasks/2026-12/2026-12-22_show-all-windows-filter.md) | One filter on every platform's Show All Windows (D127; in no build yet) |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future
