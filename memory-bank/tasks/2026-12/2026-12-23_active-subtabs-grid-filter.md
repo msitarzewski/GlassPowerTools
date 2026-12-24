@@ -2,7 +2,7 @@
 
 **Asked:** 2026-12-23, from the Duo on 0.4.726: "the Active view doesn't reliably show sub tabs. It does in the terminal tab
 list, but not in the active view", then "And there's no filter in the grid view."
-**State:** implemented, tested and committed 2026-12-23, in 0.4.727. The filter amends D127.
+**State:** implemented, tested and committed 2026-12-23, in 0.4.727 on the Mac, Duo and headset (read back). The filter amends D127.
 
 ## Cause
 Active lists a window's tabs as running rows (sessions its machine lists that aren't open here) or open rows (what is open

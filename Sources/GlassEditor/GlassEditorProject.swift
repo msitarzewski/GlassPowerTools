@@ -245,6 +245,19 @@ public final class GlassEditorProjectNode: Identifiable {
         return children ?? []
     }
 
+    /// Takes out an entry that was deleted, leaving the rest as they are, open folders included.
+    func removeChild(_ id: UUID) { children?.removeAll { $0.id == id } }
+
+    /// Reads the folder again, keeping the entries still there, so folders open in it stay open.
+    func reload(using access: any GlassEditorFileAccess) async {
+        guard isDirectory, let now = try? await access.contents(ofDirectory: path) else { return }
+        let known = Dictionary((children ?? []).map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        children = now.map { entry in
+            if let kept = known[entry.path], kept.isDirectory == entry.isDirectory { kept } else { entry }
+        }
+        loadError = nil
+    }
+
     /// Forgets what was read, so the next expansion sees the folder as it is now.
     public func invalidate() {
         children = nil

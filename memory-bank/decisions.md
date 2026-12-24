@@ -2903,3 +2903,13 @@ search. All each time it opens; Vision Pro carries the choice between its window
 overview has it too, Grid and Carousel on iPhone, iPad and Vision Pro and the Mac's Terminal Overview.
 **Not included:** conflicting changes and failed tests, which Glass doesn't detect.
 **Seen:** `tasks/2026-12/2026-12-22_show-all-windows-filter.md`.
+
+## D128 — The Editor's file list picks several files, and deletes them as the Finder does — Asked for 2026-12-23, implemented (0.4.728)
+**Why.** "The Editor needs the full Apple UX patterns for file selection (command-click, shift-click to multiselect,
+etc.). Use case... I want to delete (move to trash?) two files in the project view."
+**Decided.** The system's list picks, with no gesture of ours on a row; Select by touch. A Mac's files go to the Trash at
+once, with ⌘Z, as in the Finder; where there is no Trash (servers, iPhone, iPad, Vision Pro, some disks) it asks and says
+it can't be undone. Unsaved edits are always asked about. ⌘⌫ is the File menu's only while the file list has the
+keyboard, so it stays the text's and the terminal's elsewhere. Nothing hidden stays selected, and a project's own folder
+is never deleted.
+**Seen:** `tasks/2026-12/2026-12-23_editor-file-selection.md`.

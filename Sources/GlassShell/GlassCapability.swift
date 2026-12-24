@@ -155,6 +155,9 @@ public protocol GlassHostDirectoryLister: AnyObject, Sendable {
     /// Size and modification time, or nil when they could not be read. **Nil means "not
     /// observed", never "unchanged"** — the difference a conflict check is built on.
     func stat(_ path: String) async throws -> GlassHostFileStamp?
+    /// Deletes a file, or a folder with everything in it, for good (2026-12-23); a link itself, never what it points
+    /// to. What is already gone is no error. Default: this lister cannot delete.
+    func remove(_ path: String) async throws
     /// The path a relative one is resolved against — the account's home directory, usually.
     func realPath(_ path: String) async throws -> String
     /// Runs a command on the machine, over the same connection, and answers with how it ended and
@@ -166,6 +169,8 @@ public protocol GlassHostDirectoryLister: AnyObject, Sendable {
 }
 
 public extension GlassHostDirectoryLister {
+    func remove(_ path: String) async throws { throw GlassPortForwardError.unavailable }
+
     func runCommand(_ command: String, timeLimit: Duration) async throws -> GlassHostCommandOutput {
         throw GlassPortForwardError.unavailable
     }

@@ -197,6 +197,7 @@ source applications are obsolete and no longer compile.
 | [Documentation and pictures to 0.4.725](tasks/2026-12/2026-12-22_documentation-0.4.725.md) | What was checked, corrected and photographed again, and what was left |
 | [Show All Windows: All, Needs You, Finished](tasks/2026-12/2026-12-22_show-all-windows-filter.md) | One filter on every platform's Show All Windows (D127; 0.4.726) |
 | [Active's sub-tabs, and the filter in a window's overview](tasks/2026-12/2026-12-23_active-subtabs-grid-filter.md) | An agent's tabs under it in this device's own windows; All, Needs You, Finished in Grid and Carousel (0.4.727) |
+| [Choosing several files in the Editor, and deleting them](tasks/2026-12/2026-12-23_editor-file-selection.md) | ⌘- and ⇧-click, Select, Move to Trash with undo, deleting on servers (D128) |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

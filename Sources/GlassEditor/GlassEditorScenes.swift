@@ -1075,8 +1075,16 @@ struct GlassEditorCommands: Commands {
     let runtime: GlassEditorRuntime
     @Environment(\.openWindow) private var openWindow
     @FocusedValue(\.glassEditorActions) private var actions
+    @FocusedValue(\.glassEditorFileDeletion) private var fileDeletion
 
     var body: some Commands {
+        // The Finder's item and key (2026-12-23). The key is on it only while a project's file list has the keyboard, so
+        // ⌘⌫ in text, a terminal or a desktop stays theirs.
+        CommandGroup(after: .saveItem) {
+            Button(fileDeletion?.label ?? "Move to Trash") { fileDeletion?.perform() }
+                .keyboardShortcut(fileDeletion == nil ? nil : KeyboardShortcut(.delete, modifiers: .command))
+                .disabled(fileDeletion == nil)
+        }
         CommandGroup(after: .newItem) {
             // A new id is a new workspace, so ⇧⌘E is a fresh editor rather than a second view of
             // the documents already open — and it opens **on a new, empty document**, ready to
@@ -1421,6 +1429,23 @@ public struct GlassEditorGitMenuActions {
     /// For the file in front, when it is in the repository.
     let blame: (() -> Void)?
     let fileHistory: (() -> Void)?
+}
+
+/// Deleting what is selected in the focused file list, in the menu's words.
+struct GlassEditorFileDeletionAction {
+    let label: String
+    let perform: () -> Void
+}
+
+private struct GlassEditorFileDeletionKey: FocusedValueKey {
+    typealias Value = GlassEditorFileDeletionAction
+}
+
+extension FocusedValues {
+    var glassEditorFileDeletion: GlassEditorFileDeletionAction? {
+        get { self[GlassEditorFileDeletionKey.self] }
+        set { self[GlassEditorFileDeletionKey.self] = newValue }
+    }
 }
 
 private struct GlassEditorActionsKey: FocusedValueKey {

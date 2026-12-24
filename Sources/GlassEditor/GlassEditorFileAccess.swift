@@ -53,6 +53,13 @@ public protocol GlassEditorFileAccess {
     /// "not observed", never "unchanged"** — `ConflictDetector` reports `.indeterminate` for it
     /// rather than guessing, and that distinction is the whole reason this returns an optional.
     func stat(_ path: String) async throws -> RemoteStat?
+    /// Whether deleted files go to a Trash they can be brought back from: a Mac's own files (2026-12-23).
+    var hasTrash: Bool { get }
+    /// Moves a file, or a folder with what is in it, to the Trash, and says where it is there. Throws
+    /// `CocoaError.featureUnsupported` for a disk that keeps no Trash.
+    func moveToTrash(_ path: String) async throws -> URL?
+    /// Deletes a file, or a folder with what is in it, for good. A link is deleted, never what it points to.
+    func delete(_ path: String) async throws
     /// Drops whatever this is holding open. A disk holds nothing; an SFTP session is a connection.
     func close() async
     /// How to run `git` on the machine the files are on (2026-10-23), or nil where there is none:
@@ -67,6 +74,9 @@ public protocol GlassEditorFileAccess {
 
 public extension GlassEditorFileAccess {
     func close() async {}
+    var hasTrash: Bool { false }
+    func moveToTrash(_ path: String) async throws -> URL? { throw CocoaError(.featureUnsupported) }
+    func delete(_ path: String) async throws { throw CocoaError(.featureUnsupported) }
     var gitRunner: (any GlassEditorGitRunner)? { nil }
     func homeFolder() async throws -> String? { nil }
     func run(_ commandLine: String, timeLimit: Duration) async throws -> GlassEditorCommandOutput? { nil }
@@ -102,6 +112,22 @@ public struct GlassEditorLocalFileAccess: GlassEditorFileAccess {
     /// Vision Pro simulators, which run on a Mac and can start its own. Nil everywhere else.
     public static var demoGitRunner: (any GlassEditorGitRunner)?
     #endif
+
+    #if os(macOS)
+    public var hasTrash: Bool { true }
+
+    public func moveToTrash(_ path: String) async throws -> URL? {
+        try await Task.detached(priority: .userInitiated) {
+            var place: NSURL?
+            try FileManager.default.trashItem(at: URL(filePath: path), resultingItemURL: &place)
+            return place as URL?
+        }.value
+    }
+    #endif
+
+    public func delete(_ path: String) async throws {
+        try await Task.detached(priority: .userInitiated) { try FileManager.default.removeItem(atPath: path) }.value
+    }
 
     public func contents(ofDirectory path: String) async throws -> [GlassEditorProjectNode] {
         let url = URL(filePath: GlassEditorProject.normalized(path), directoryHint: .isDirectory)
@@ -240,11 +266,14 @@ public struct GlassEditorRemoteFileAccess: GlassEditorFileAccess {
     public typealias Read = @MainActor (String) async throws -> Data
     public typealias Write = @MainActor (Data, String, RemoteStat?) async throws -> RemoteStat?
     public typealias Stat = @MainActor (String) async throws -> RemoteStat?
+    public typealias Delete = @MainActor (String) async throws -> Void
 
     private let listing: Listing
     private let reader: Read
     private let writer: Write
     private let stater: Stat
+    /// Nil where the connection cannot delete.
+    private let deleter: Delete?
     private let onClose: @MainActor () async -> Void
     /// A command on the machine, over the same connection: what `git` runs through. Nil where the
     /// connection cannot run one.
@@ -258,6 +287,7 @@ public struct GlassEditorRemoteFileAccess: GlassEditorFileAccess {
                 read: @escaping Read,
                 write: @escaping Write,
                 stat: @escaping Stat,
+                delete: Delete? = nil,
                 command: GlassEditorRemoteGit.Command? = nil,
                 realPath: RealPath? = nil,
                 onClose: @escaping @MainActor () async -> Void = {}) {
@@ -265,6 +295,7 @@ public struct GlassEditorRemoteFileAccess: GlassEditorFileAccess {
         self.reader = read
         self.writer = write
         self.stater = stat
+        self.deleter = delete
         self.command = command
         self.resolver = realPath
         self.onClose = onClose
@@ -297,6 +328,10 @@ public struct GlassEditorRemoteFileAccess: GlassEditorFileAccess {
         try await writer(data, path, expecting)
     }
     public func stat(_ path: String) async throws -> RemoteStat? { try await stater(path) }
+    public func delete(_ path: String) async throws {
+        guard let deleter else { throw CocoaError(.featureUnsupported) }
+        try await deleter(path)
+    }
     public func close() async { await onClose() }
 }
 

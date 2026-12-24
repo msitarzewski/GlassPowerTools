@@ -279,11 +279,11 @@ extension EditorOnIPhoneUITests {
         toggle.tap()
         let preview = app.descendants(matching: .any).matching(identifier: "editor-preview").firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 10), "Preview did not appear")
-        // The page itself, not only its frame: the table's header, and a node of the diagram,
-        // which exists as its own text only once Mermaid has drawn it (the fence is one string).
+        // The page itself, not only its frame: the table's header, and the diagram, a picture beside the logo once
+        // Mermaid has drawn it (since Mermaid 13 its words aren't text of their own).
         let page = app.webViews.firstMatch
         XCTAssertTrue(page.staticTexts["Machine"].waitForExistence(timeout: 15), "the preview page drew no table")
-        XCTAssertTrue(page.staticTexts["Library"].waitForExistence(timeout: 15), "Mermaid did not draw the diagram")
+        XCTAssertTrue(page.images.element(boundBy: 1).waitForExistence(timeout: 15), "Mermaid did not draw the diagram")
         shoot(app, "21-markdown-preview")
         #if os(visionOS)
         // Room beside the text: beside, then alone, then gone.
@@ -507,3 +507,121 @@ extension EditorOnIPhoneUITests {
     }
 }
 
+#if os(iOS)
+extension EditorOnIPhoneUITests {
+    /// Two files chosen with Select and deleted from a phone's file list (the owner, 2026-12-23: "I want to delete (move
+    /// to trash?) two files in the project view."). Asked first, since a phone has no Trash the app can use.
+    func testTwoFilesAreSelectedAndDeleted() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing", UUID().uuidString, "--ui-testing-seed-project"]
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        openDemoProject(app)
+
+        // The rows, not the project's overview beside them, which names the README too.
+        func row(_ name: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: "editor-file-" + name).firstMatch }
+        let readme = row("README.md"), logo = row("logo.png")
+        XCTAssertTrue(readme.waitForExistence(timeout: 15), "the project's files are not listed")
+        let select = app.buttons["editor-files-select"].firstMatch
+        XCTAssertTrue(select.waitForExistence(timeout: 10), "no Select under the files")
+        select.tap()
+        let delete = app.buttons["editor-files-delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "no Delete while selecting")
+        XCTAssertFalse(delete.isEnabled, "nothing is chosen yet, the folder itself included")
+        readme.tap()
+        logo.tap()
+        XCTAssertTrue(app.staticTexts["2 Selected"].waitForExistence(timeout: 5), "a tap while selecting did not choose")
+        shoot(app, "60-two-selected")
+        delete.tap()
+
+        let alert = app.alerts["Delete 2 Items?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "nothing asked before deleting for good")
+        shoot(app, "61-delete-question")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(readme.exists && logo.exists, "Cancel deleted them")
+        delete.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["Delete"].tap()
+        XCTAssertTrue(readme.waitForNonExistence(timeout: 10) && logo.waitForNonExistence(timeout: 5), "the files are still listed")
+        XCTAssertTrue(row("PREVIEW.md").exists, "a file that was not chosen went too")
+        XCTAssertTrue(select.waitForExistence(timeout: 5), "still selecting after the files are gone")
+        shoot(app, "62-deleted")
+    }
+}
+
+extension EditorOnIPhoneUITests {
+    /// The list beside the text, on an iPad: one tap shows a file in the provisional tab, two at once keep it. Its taps
+    /// are the list's own (2026-12-23), which picks several rows by ⌘ and ⇧; that can't be tested here, since in the
+    /// iPadOS 27.2 simulator not even a bare SwiftUI list picks a second row by them.
+    func testOneTapShowsAFileAndTwoKeepIt() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing", UUID().uuidString, "--ui-testing-seed-project"]
+        app.launch()
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "a phone's list is a screen of its own")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        openDemoProject(app)
+        func row(_ name: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: "editor-file-" + name).firstMatch }
+        func close(_ name: String) -> XCUIElement { app.buttons["Close " + name].firstMatch }
+        XCTAssertTrue(row("README.md").waitForExistence(timeout: 15), "the project's files are not listed")
+        row("logo.png").tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "editor-viewer-image").firstMatch
+            .waitForExistence(timeout: 10), "one tap did not show the picture")
+        row("README.md").doubleTap()
+        XCTAssertTrue(app.buttons["editor-position"].waitForExistence(timeout: 10), "a double tap did not open the file")
+        row("PREVIEW.md").tap()
+        XCTAssertTrue(close("PREVIEW.md").waitForExistence(timeout: 10), "no tab for the file shown")
+        XCTAssertTrue(close("README.md").exists, "the file opened by a double tap was not kept")
+        XCTAssertFalse(close("logo.png").exists, "the file only shown kept a tab")
+        shoot(app, "63-kept")
+    }
+
+    private func openDemoProject(_ app: XCUIApplication) {
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        let projects = projectsRow(in: app)
+        XCTAssertTrue(projects.waitForExistence(timeout: 15), "the Projects panel is not in the library")
+        projects.tap()
+        let project = app.staticTexts["DemoProject"].firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 10), "the seeded project is not listed")
+        project.tap()
+        let open = app.buttons["project-open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 15), "the project's detail never appeared")
+        open.tap()
+    }
+}
+#endif
+
+#if os(visionOS)
+extension EditorOnIPhoneUITests {
+    /// The same on Vision Pro: a tap shows a file, Select picks two, and deleting them asks first.
+    func testFilesAreShownSelectedAndDeletedOnVisionPro() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing", UUID().uuidString, "--demo-open", "editor-project"]
+        app.launch()
+        func row(_ name: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: "editor-file-" + name).firstMatch }
+        let readme = row("README.md"), compose = row("compose.yaml")
+        XCTAssertTrue(readme.waitForExistence(timeout: 30), "the project's files are not listed")
+        readme.tap()
+        XCTAssertTrue(app.buttons["editor-position"].waitForExistence(timeout: 10), "a tap did not show the file")
+        app.buttons["editor-files-select"].firstMatch.tap()
+        let delete = app.buttons["editor-files-delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "no Delete while selecting")
+        XCTAssertFalse(delete.isEnabled, "nothing is chosen yet")
+        readme.tap()
+        compose.tap()
+        XCTAssertTrue(app.staticTexts["2 Selected"].waitForExistence(timeout: 5), "a tap while selecting did not choose")
+        shoot(app, "64-vision-selected")
+        delete.tap()
+        let alert = app.alerts["Delete 2 Items?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "nothing asked before deleting for good")
+        alert.buttons["Delete"].tap()
+        XCTAssertTrue(readme.waitForNonExistence(timeout: 10) && compose.waitForNonExistence(timeout: 5), "the files are still listed")
+        XCTAssertTrue(row("Sources").exists, "a folder that was not chosen went too")
+    }
+}
+#endif

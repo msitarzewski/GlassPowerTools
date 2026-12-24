@@ -77,6 +77,16 @@ public struct GlassEditorWorkspaceView: View {
     @State private var showsChangedOnly = false
     /// Folders closed while the tree shows changed files only, by path; every other one is open.
     @State private var closedWhileChangedOnly: Set<String> = []
+    #if !os(macOS)
+    /// Select, on a touch screen and in the headset: a circle on each row, and the footer says how many and deletes them.
+    @State private var fileListEditMode = EditMode.inactive
+    @State private var lastTap: (row: UUID, at: ContinuousClock.Instant)?
+    private var isSelectingFiles: Bool {
+        get { fileListEditMode.isEditing }
+        nonmutating set { fileListEditMode = newValue ? .active : .inactive }
+    }
+    #endif
+    @Environment(\.undoManager) private var undoManager
     @State private var settingsProject: GlassEditorProject?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openWindow) private var openWindow
@@ -458,6 +468,7 @@ public struct GlassEditorWorkspaceView: View {
     private func compactFolder(_ node: GlassEditorProjectNode) -> some View {
         GlassEditorFolderList(workspace: workspace, folder: node, filter: filter,
                               changedOnly: changedOnly,
+                              isSelecting: isSelectingFiles, select: beginSelecting,
                               open: { openFromFolderList($0, asPreview: false) },
                               preview: { openFromFolderList($0, asPreview: true) })
             // The shared header, the same one the Files browser shows: this folder's name, and
@@ -477,6 +488,12 @@ public struct GlassEditorWorkspaceView: View {
                 // project was opened with — the same call the disclosure triangle makes.
                 workspace.setExpanded(true, for: node.id)
                 // Where you are is what "here" means to New and to the project footer.
+                isSelectingFiles = false
+                workspace.sidebarSelection = .node(node.id)
+            }
+            .onChange(of: isSelectingFiles) { _, selecting in
+                // The screen in front only; the folders under it in the stack hear of it too.
+                guard !selecting, compactPath.last == .folder(node.id) || compactPath.isEmpty else { return }
                 workspace.sidebarSelection = .node(node.id)
             }
     }
@@ -513,13 +530,14 @@ public struct GlassEditorWorkspaceView: View {
     // MARK: Sidebar
 
     private var sidebar: some View {
-        List(selection: $workspace.sidebarSelection) {
+        List(selection: fileSelection) {
             ForEach(workspace.projects) { project in
                 Section {
                     if let root = workspace.projectRoots[project.id] {
                         GlassEditorTreeRows(workspace: workspace, nodes: root.children ?? [], folderPath: root.path,
                                             isRead: root.children != nil, filter: filter, changedOnly: changedOnly,
                                             closedWhileChangedOnly: $closedWhileChangedOnly,
+                                            select: selectAction,
                                             open: activate, preview: preview)
                     }
                 }
@@ -531,7 +549,24 @@ public struct GlassEditorWorkspaceView: View {
         }
         #if os(macOS)
         .focused($filesHaveFocus)
+        // A double click opens, by the list's own primary action: a tap gesture on the row took the clicks the list
+        // picks several rows by.
+        .contextMenu(forSelectionType: GlassEditorSidebarSelection.self) { _ in } primaryAction: { chosen in
+            activate(chosen)
+        }
+        // File ▸ Move to Trash and its ⌘⌫, only while this list has the keyboard. The key never arrived as a key press.
+        .focusedValue(\.glassEditorFileDeletion, fileDeletion)
+        #else
+        // A tap runs the list's primary action here; with ⌘ or ⇧ held it picks several rows instead.
+        .contextMenu(forSelectionType: GlassEditorSidebarSelection.self) { _ in } primaryAction: { tap($0) }
+        .environment(\.editMode, $fileListEditMode)
         #endif
+        .onChange(of: undoManager, initial: true) { workspace.filesUndoManager = undoManager }
+        .onChange(of: workspace.selection) { workspace.selectFileInFront() }
+        // Rows a filter hides leave the selection, so nothing unseen is deleted.
+        .onChange(of: filter) { keepShownSelected() }
+        .onChange(of: showsChangedOnly) { keepShownSelected() }
+        .onChange(of: closedWhileChangedOnly) { keepShownSelected() }
         .overlay {
             if changedOnly, !workspace.projects.contains(where: { hasChanges($0) }) {
                 ContentUnavailableView("No Changed Files", systemImage: "checkmark.circle",
@@ -589,39 +624,11 @@ public struct GlassEditorWorkspaceView: View {
         if let project = workspace.projects.first {
             VStack(spacing: 0) {
                 Divider()
-                HStack(spacing: 8) {
-                    Button("Project Settings", systemImage: "gearshape") {
-                        settingsProject = project
-                    }
-                    .accessibilityIdentifier("editor-project-settings")
-                    // The branch, and how many files differ from its last commit: Changes, a press
-                    // away (2026-10-23). Only in a repository, where there is a branch to name.
-                    if let repository = workspace.repositories[project.id], repository.isRepository {
-                        GlassEditorBranchButton(repository: repository,
-                                                pull: { Task { await workspace.pull(project.id) } }) { section in
-                            workspace.showSourceControl(section, of: project.id)
-                        }
-                        // Beside the branch, as Xcode keeps "only files with source control status"
-                        // at the foot of its navigator. The Filter field still applies inside it.
-                        Button(showsChangedOnly ? "Show All Files" : "Show Only Changed Files",
-                               systemImage: showsChangedOnly
-                                   ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") {
-                            showsChangedOnly.toggle()
-                            closedWhileChangedOnly = []
-                        }
-                        .help(showsChangedOnly ? "Show All Files" : "Show Only Changed Files")
-                        .accessibilityIdentifier("editor-files-changed-only")
-                    }
-                    Spacer(minLength: 0)
-                    Button("Refresh", systemImage: "arrow.clockwise") {
-                        workspace.refreshProject(project.id)
-                    }
-                    .accessibilityIdentifier("editor-project-refresh")
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .padding(.horizontal, 12)
-                .frame(height: GlassSpatialMetrics.footerHeight)
+                #if !os(macOS)
+                if isSelectingFiles { selectingFooter } else { projectButtons(project) }
+                #else
+                projectButtons(project)
+                #endif
             }
             // **A surface, after all.** This footer painted nothing, on the reasoning that the
             // sidebar is glass and a divider is separation enough. A divider separates; it does
@@ -630,6 +637,136 @@ public struct GlassEditorWorkspaceView: View {
             // uses, one window across.
             .background(.bar)
         }
+    }
+
+    private func projectButtons(_ project: GlassEditorProject) -> some View {
+        HStack(spacing: 8) {
+            Button("Project Settings", systemImage: "gearshape") {
+                settingsProject = project
+            }
+            .accessibilityIdentifier("editor-project-settings")
+            // The branch, and how many files differ from its last commit: Changes, a press
+            // away (2026-10-23). Only in a repository, where there is a branch to name.
+            if let repository = workspace.repositories[project.id], repository.isRepository {
+                GlassEditorBranchButton(repository: repository,
+                                        pull: { Task { await workspace.pull(project.id) } }) { section in
+                    workspace.showSourceControl(section, of: project.id)
+                }
+                // Beside the branch, as Xcode keeps "only files with source control status"
+                // at the foot of its navigator. The Filter field still applies inside it.
+                Button(showsChangedOnly ? "Show All Files" : "Show Only Changed Files",
+                       systemImage: showsChangedOnly
+                           ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") {
+                    showsChangedOnly.toggle()
+                    closedWhileChangedOnly = []
+                }
+                .help(showsChangedOnly ? "Show All Files" : "Show Only Changed Files")
+                .accessibilityIdentifier("editor-files-changed-only")
+            }
+            Spacer(minLength: 0)
+            #if !os(macOS)
+            Button("Select Files", systemImage: "checkmark.circle") { beginSelecting(nil) }
+                .accessibilityIdentifier("editor-files-select")
+            #endif
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                workspace.refreshProject(project.id)
+            }
+            .accessibilityIdentifier("editor-project-refresh")
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 12)
+        .frame(height: GlassSpatialMetrics.footerHeight)
+    }
+
+    #if !os(macOS)
+    /// The footer while files are being selected: how many, delete them, and done.
+    private var selectingFooter: some View {
+        let chosen = workspace.selectedNodes
+        return HStack(spacing: 8) {
+            Button("Done") { isSelectingFiles = false }
+                .accessibilityIdentifier("editor-files-select-done")
+            Spacer(minLength: 0)
+            Text(chosen.isEmpty ? "Select Files" : "\(chosen.count) Selected")
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button("Delete", systemImage: "trash", role: .destructive) { deleteSelected() }
+                .labelStyle(.iconOnly)
+                .disabled(chosen.isEmpty)
+                .accessibilityIdentifier("editor-files-delete")
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 12)
+        .frame(height: GlassSpatialMetrics.footerHeight)
+        // Deleted, or none left to choose: back to the list as it was.
+        .onChange(of: workspace.filesDeleted) { isSelectingFiles = false }
+    }
+
+    /// Select, from the footer with nothing chosen, or from a row's menu with that row.
+    private func beginSelecting(_ node: GlassEditorProjectNode?) {
+        workspace.sidebarSelections = node.map { [.node($0.id)] } ?? []
+        isSelectingFiles = true
+    }
+    #endif
+
+    /// The list's selection. On a Mac a click that picks one file shows it, as a tap does elsewhere; the arrow keys
+    /// only move, and ⌘ and ⇧ only pick.
+    private var fileSelection: Binding<Set<GlassEditorSidebarSelection>> {
+        #if os(macOS)
+        Binding(get: { workspace.sidebarSelections }, set: { chosen in
+            workspace.sidebarSelections = chosen
+            guard let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseUp].contains(event.type),
+                  event.modifierFlags.intersection([.command, .shift, .control]).isEmpty,
+                  case .node(let id) = workspace.sidebarSelection, let node = workspace.node(id) else { return }
+            preview(node)
+        })
+        #else
+        $workspace.sidebarSelections
+        #endif
+    }
+
+    #if !os(macOS)
+    /// A tap on a row: selects it and shows a file provisionally, so reading down a folder leaves one tab; a second tap
+    /// at once keeps it. A double click does on a Mac (`GlassEditorWorkspace.previewDocumentID`).
+    private func tap(_ chosen: Set<GlassEditorSidebarSelection>) {
+        guard chosen.count == 1, case .node(let id)? = chosen.first, let node = workspace.node(id) else { return }
+        workspace.sidebarSelection = .node(id)
+        let isSecond = lastTap.map { $0.row == id && $0.at.duration(to: .now) < .seconds(0.4) } ?? false
+        lastTap = (id, .now)
+        if !isSecond { preview(node) } else if !node.isDirectory { activate(node) }
+    }
+    #endif
+
+    /// Select, in a row's menu; a Mac needs none.
+    private var selectAction: ((GlassEditorProjectNode) -> Void)? {
+        #if os(macOS)
+        nil
+        #else
+        isSelectingFiles ? nil : { beginSelecting($0) }
+        #endif
+    }
+
+    private var listedNodes: [GlassEditorProjectNode] {
+        workspace.listedNodes(filter: filter, changedOnly: changedOnly, closed: closedWhileChangedOnly)
+    }
+
+    private func keepShownSelected() {
+        guard !workspace.sidebarSelections.isEmpty else { return }
+        workspace.keepSelected(listedNodes)
+    }
+
+    #if os(macOS)
+    private var fileDeletion: GlassEditorFileDeletionAction? {
+        let chosen = workspace.selectedNodes
+        guard !chosen.isEmpty else { return nil }
+        return GlassEditorFileDeletionAction(label: workspace.deleteLabel(for: chosen), perform: deleteSelected)
+    }
+    #endif
+
+    private func deleteSelected() {
+        let chosen = workspace.selectedNodes
+        Task { await workspace.requestDeletion(of: chosen) }
     }
 
     /// What sits under the file's name in the title bar: the project and where it is, the way the
@@ -672,14 +809,21 @@ public struct GlassEditorWorkspaceView: View {
     /// opens and closes instead, because a folder has nothing to show in an editor.
     @discardableResult
     private func activateSelection() -> KeyPress.Result {
-        switch workspace.sidebarSelection {
-        case .node(let id):
-            guard let node = workspace.node(id) else { return .ignored }
-            activate(node)
-            return .handled
-        case .document, .none:
-            return .ignored
-        }
+        guard !workspace.selectedNodes.isEmpty else { return .ignored }
+        activate(workspace.sidebarSelections)
+        return .handled
+    }
+
+    /// One folder opens or closes; of several things, the files open.
+    private func activate(_ chosen: Set<GlassEditorSidebarSelection>) {
+        let nodes = chosen.compactMap { if case .node(let id) = $0 { workspace.node(id) } else { nil } }
+        if nodes.count == 1 { return activate(nodes[0]) }
+        open(nodes)
+    }
+
+    private func open(_ nodes: [GlassEditorProjectNode]) {
+        let paths = nodes.filter { !$0.isDirectory }.map(\.path).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        Task { for path in paths { await workspace.open(path: path) } }
     }
 
     /// Opening a file **deliberately** — a double click, Return, ⌘↓, Open in the context menu.
@@ -1433,6 +1577,14 @@ private struct GlassEditorDialogs: ViewModifier {
             } message: { conflict in
             Text(conflict.explanation)
             }
+            .alert(workspace.pendingDeletion?.title ?? "", isPresented: Binding(
+            get: { workspace.pendingDeletion != nil }, set: { if !$0 { workspace.pendingDeletion = nil } }),
+            presenting: workspace.pendingDeletion) { deletion in
+            Button(deletion.button, role: .destructive) { Task { await workspace.delete(deletion) } }
+            Button("Cancel", role: .cancel) { workspace.pendingDeletion = nil }
+            } message: { deletion in
+            Text(deletion.message)
+            }
             .confirmationDialog("Close without saving?", isPresented: Binding(
             get: { closeCandidate != nil }, set: { if !$0 { closeCandidate = nil } }),
             titleVisibility: .visible, presenting: closeCandidate) { document in
@@ -1943,6 +2095,9 @@ struct GlassEditorFolderList: View {
     let filter: String
     /// Only what git says has changed, and the folders that hold it, as the tree shows them.
     var changedOnly = false
+    /// Select, chosen: a circle on each row, and a tap picks it.
+    var isSelecting = false
+    let select: (GlassEditorProjectNode) -> Void
     /// A double tap: the file is kept.
     let open: (GlassEditorProjectNode) -> Void
     /// A single tap: the file is shown in the provisional tab.
@@ -1952,25 +2107,30 @@ struct GlassEditorFolderList: View {
 
     /// Case-insensitive, this level only — the same rule the tree filters each level by.
     private var visible: [GlassEditorProjectNode] {
-        (folder.children ?? []).filter { node in
-            (query.isEmpty || node.name.localizedCaseInsensitiveContains(query))
-                && (!changedOnly || (node.isDirectory ? workspace.folderHasGitChanges(node.path)
-                                                       : workspace.gitChange(at: node.path) != nil))
-        }
+        (folder.children ?? []).filter { workspace.listShows($0, filter: filter, changedOnly: changedOnly) }
+    }
+
+    /// Only while selecting: a list that can select takes a tap for itself.
+    private var selection: Binding<Set<GlassEditorSidebarSelection>>? {
+        guard isSelecting else { return nil }
+        return Binding(get: { workspace.sidebarSelections }, set: { workspace.sidebarSelections = $0 })
     }
 
     var body: some View {
-        List {
+        List(selection: selection) {
             ForEach(visible) { node in
-                if node.isDirectory {
+                if isSelecting {
+                    GlassEditorFileRow(workspace: workspace, node: node, symbol: node.isDirectory ? "folder" : "doc", open: open)
+                        .tag(GlassEditorSidebarSelection.node(node.id))
+                } else if node.isDirectory {
                     // A link, not a tap handler: it carries the chevron that says a row leads
                     // somewhere, and the stack does the pushing.
                     NavigationLink(value: GlassEditorCompactRoute.folder(node.id)) {
                         GlassEditorFileRow(workspace: workspace, node: node,
-                                           symbol: "folder", open: open)
+                                           symbol: "folder", open: open, select: select)
                     }
                 } else {
-                    GlassEditorFileRow(workspace: workspace, node: node, symbol: "doc", open: open)
+                    GlassEditorFileRow(workspace: workspace, node: node, symbol: "doc", open: open, select: select)
                         .onTapGesture { preview(node) }
                         .simultaneousGesture(TapGesture(count: 2).onEnded { open(node) })
                 }
@@ -1979,6 +2139,8 @@ struct GlassEditorFolderList: View {
                 GlassEditorDeletedRow(workspace: workspace, path: file.path, isFolder: false, shownName: file.name)
             }
         }
+        .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
+        .onChange(of: filter) { if isSelecting { workspace.keepSelected(visible) } }
         .scrollContentBackground(.hidden)
         .overlay { if visible.isEmpty, deleted.isEmpty { emptyState } }
     }
@@ -2047,6 +2209,7 @@ private struct GlassEditorTreeRows: View {
     var changedOnly = false
     /// By path: a deleted folder has no node.
     var closedWhileChangedOnly: Binding<Set<String>> = .constant([])
+    let select: ((GlassEditorProjectNode) -> Void)?
     /// Opening it for good — a double click.
     let open: (GlassEditorProjectNode) -> Void
     /// Showing it provisionally — one click.
@@ -2059,11 +2222,7 @@ private struct GlassEditorTreeRows: View {
     }
 
     private var visible: [GlassEditorProjectNode] {
-        nodes.filter { node in shows(node.name) && (!changedOnly || isChanged(node)) }
-    }
-
-    private func isChanged(_ node: GlassEditorProjectNode) -> Bool {
-        node.isDirectory ? workspace.folderHasGitChanges(node.path) : workspace.gitChange(at: node.path) != nil
+        nodes.filter { workspace.listShows($0, filter: filter, changedOnly: changedOnly) }
     }
 
     /// What was deleted here, while only changes show.
@@ -2101,7 +2260,7 @@ private struct GlassEditorTreeRows: View {
                     GlassEditorTreeRows(workspace: workspace, nodes: node.children ?? [], folderPath: node.path,
                                         isRead: node.children != nil, filter: filter, changedOnly: changedOnly,
                                         closedWhileChangedOnly: closedWhileChangedOnly,
-                                        open: open, preview: preview)
+                                        select: select, open: open, preview: preview)
                 } label: {
                     row(node, symbol: "folder")
                 }
@@ -2123,7 +2282,7 @@ private struct GlassEditorTreeRows: View {
             DisclosureGroup(isExpanded: expansion(of: folder)) {
                 GlassEditorTreeRows(workspace: workspace, nodes: [], folderPath: folder, isRead: true, filter: filter,
                                     changedOnly: true, closedWhileChangedOnly: closedWhileChangedOnly,
-                                    open: open, preview: preview)
+                                    select: select, open: open, preview: preview)
             } label: {
                 GlassEditorDeletedRow(workspace: workspace, path: folder, isFolder: true)
             }
@@ -2136,33 +2295,17 @@ private struct GlassEditorTreeRows: View {
     }
 
     private func row(_ node: GlassEditorProjectNode, symbol: String) -> some View {
-        GlassEditorFileRow(workspace: workspace, node: node, symbol: symbol, open: open)
-            // **Single click selects, double click opens** — and the single click has to be said
-            // out loud. Verified in the running app: with only the double-click gesture attached,
-            // clicking a row moved AppKit's own selection but never reached the model, so Return
-            // did nothing and the current folder stayed wherever the keyboard had last left it.
-            // The database's schema browser has always done both (`SchemaBrowserView.tableRow`).
-            // **One tap opens on a touch screen; on a Mac it takes two.**
-            //
-            // A double click is a mouse idiom and there is nothing to double-tap on a phone, so
-            // the only gesture the tree had was selection — a file could be chosen and never
-            // opened, on the one platform where the tree is the *only* way to open anything. The
-            // file list did exactly what it was told and looked like an editor that does nothing.
-            //
-            // A folder is left to its disclosure triangle on both: opening it is what the triangle
-            // is for, and a tap that both selects and toggles fights itself.
-            //
-            // **And one click now previews, on both.** The file opens in the provisional tab and
-            // the next single click takes that same tab; a double click keeps it. That is what
-            // Xcode and VS Code do, and it is why reading through a folder does not end with
-            // twenty tabs (`GlassEditorWorkspace.previewDocumentID`).
-            .onTapGesture {
-                workspace.sidebarSelection = .node(node.id)
-                preview(node)
-            }
-            .simultaneousGesture(TapGesture(count: 2).onEnded { open(node) })
+        // No gesture on the row (2026-12-23): one took the ⌘- and ⇧-clicks several rows are picked by, on a Mac and on an
+        // iPad. The list's selection and primary action do the rest (`sidebar`).
+        //
+        // A folder is left to its disclosure triangle: opening it is what the triangle is for, and a tap that both
+        // selects and toggles fights itself.
+        GlassEditorFileRow(workspace: workspace, node: node, symbol: symbol, open: open, select: select)
     }
 }
+
+
+
 
 /// A deleted file or folder among the changed files: struck through, with git's D. It has no
 /// file to open; a press shows Changes, where its last committed lines are.
@@ -2213,6 +2356,8 @@ private struct GlassEditorFileRow: View {
     let node: GlassEditorProjectNode
     let symbol: String
     let open: (GlassEditorProjectNode) -> Void
+    /// Select, starting with this row; nil on a Mac, and while selecting.
+    var select: ((GlassEditorProjectNode) -> Void)?
     @State private var isNamingNewFile = false
     @State private var newFileName = ""
     @State private var isCloning = false
@@ -2275,7 +2420,29 @@ private struct GlassEditorFileRow: View {
         .contentShape(Rectangle())
         .glassSpatialListRow()
         .contextMenu {
+            let targets = workspace.targets(of: node)
+            if targets.count > 1 {
+                let files = targets.filter { !$0.isDirectory }
+                if !files.isEmpty { Button(files.count == 1 ? "Open" : "Open \(files.count) Files") { files.forEach(open) } }
+            } else {
+                menuForOne
+            }
+            Divider()
+            Button(workspace.deleteLabel(for: targets), systemImage: "trash", role: .destructive) {
+                Task { await workspace.requestDeletion(of: targets) }
+            }
+        }
+        .modifier(GlassEditorFileRowQuestions(workspace: workspace, node: node, newFileFolder: newFileFolder,
+                                              isNamingNewFile: $isNamingNewFile, newFileName: $newFileName,
+                                              isCloning: $isCloning, cloneAddress: $cloneAddress))
+        .accessibilityIdentifier("editor-file-\(node.name)")
+    }
+
+    /// The menu of one file or folder, but for deleting it.
+    @ViewBuilder
+    private var menuForOne: some View {
             Button(node.isDirectory ? "Open Folder" : "Open") { open(node) }
+            if let select { Button("Select", systemImage: "checkmark.circle") { select(node) } }
             // Who changed each line, and the commits that changed it (2026-10-28).
             if !node.isDirectory, workspace.repository(owning: node.path)?.state == .ready,
                workspace.gitChange(at: node.path)?.kind != .untracked {
@@ -2307,7 +2474,29 @@ private struct GlassEditorFileRow: View {
                 }
                 Button("Refresh") { refresh() }
             }
-        }
+    }
+
+    private func refresh() {
+        node.invalidate()
+        workspace.setExpanded(true, for: node.id)
+        // A folder that was already open stays in the expansion set, so `setExpanded` has nothing
+        // to do and would not re-read it — the node is asked directly as well.
+        node.beginLoadingChildrenIfNeeded(using: workspace.access(for: node))
+    }
+}
+
+/// What a row's menu asks: a repository's address, a new file's name.
+private struct GlassEditorFileRowQuestions: ViewModifier {
+    let workspace: GlassEditorWorkspace
+    let node: GlassEditorProjectNode
+    let newFileFolder: String
+    @Binding var isNamingNewFile: Bool
+    @Binding var newFileName: String
+    @Binding var isCloning: Bool
+    @Binding var cloneAddress: String
+
+    func body(content: Content) -> some View {
+        content
         .alert("Clone Repository", isPresented: $isCloning) {
             TextField("Address", text: $cloneAddress)
             Button("Clone") {
@@ -2340,15 +2529,6 @@ private struct GlassEditorFileRow: View {
         } message: {
             Text("In \((newFileFolder as NSString).lastPathComponent.isEmpty ? "/" : (newFileFolder as NSString).lastPathComponent). It opens in the editor.")
         }
-        .accessibilityIdentifier("editor-file-\(node.name)")
-    }
-
-    private func refresh() {
-        node.invalidate()
-        workspace.setExpanded(true, for: node.id)
-        // A folder that was already open stays in the expansion set, so `setExpanded` has nothing
-        // to do and would not re-read it — the node is asked directly as well.
-        node.beginLoadingChildrenIfNeeded(using: workspace.access(for: node))
     }
 }
 

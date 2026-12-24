@@ -44,12 +44,25 @@ public final class GlassEditorWorkspace {
     ///
     /// One value rather than two, so "a file is selected" and "a document is selected" cannot both
     /// be true and disagree. Selecting a document row keeps `selection` in step, because the detail
-    /// pane reads that.
-    public var sidebarSelection: GlassEditorSidebarSelection? {
+    /// pane reads that. Several files at once since 2026-12-23 (`GlassEditorFileSelection.swift`).
+    public var sidebarSelections: Set<GlassEditorSidebarSelection> = [] {
         didSet {
             if case .document(let id) = sidebarSelection { selection = id }
         }
     }
+    /// The one thing selected; nil for none, or for several.
+    public var sidebarSelection: GlassEditorSidebarSelection? {
+        get { sidebarSelections.count == 1 ? sidebarSelections.first : nil }
+        set { sidebarSelections = newValue.map { [$0] } ?? [] }
+    }
+    /// Files to delete that need a yes first.
+    public internal(set) var pendingDeletion: GlassEditorFileDeletion?
+    /// Counts the deletions done, so a list being selected in knows to stop.
+    public internal(set) var filesDeleted = 0
+    /// Paths being deleted, so a second press doesn't ask for them again.
+    @ObservationIgnored var deleting: Set<String> = []
+    /// The window's, where moving files to the Trash can be undone.
+    @ObservationIgnored weak var filesUndoManager: UndoManager?
     /// Folders the user has opened, by node id. Tracked here rather than left to `OutlineGroup`
     /// because the keyboard has to be able to open and close them, and because a folder is read
     /// from disk the first time it opens — a decision, not a drawing detail.
@@ -1040,6 +1053,13 @@ public final class GlassEditorWorkspace {
 
     /// Re-reads a loaded folder so a change made from here shows in the tree.
     public func refreshFolder(at rawPath: String) {
+        guard let folder = folderNode(at: rawPath) else { return }
+        folder.invalidate()
+        folder.beginLoadingChildrenIfNeeded(using: access(for: folder))
+    }
+
+    /// The folder at `path` in an open project, if it has been read.
+    func folderNode(at rawPath: String) -> GlassEditorProjectNode? {
         let path = GlassEditorProject.normalized(rawPath)
         func search(_ node: GlassEditorProjectNode) -> GlassEditorProjectNode? {
             if node.path == path { return node }
@@ -1048,11 +1068,7 @@ public final class GlassEditorWorkspace {
             }
             return nil
         }
-        for root in projectRoots.values {
-            guard let folder = search(root) else { continue }
-            folder.invalidate()
-            folder.beginLoadingChildrenIfNeeded(using: access(for: folder))
-        }
+        return projectRoots.values.lazy.compactMap(search).first
     }
 
     // MARK: The tree, and where "here" is
@@ -1084,6 +1100,14 @@ public final class GlassEditorWorkspace {
             node.beginLoadingChildrenIfNeeded(using: access(for: node))
         } else {
             expandedNodes.remove(id)
+            // What it hides leaves the selection, so nothing unseen is deleted with the rest.
+            func deselect(_ node: GlassEditorProjectNode) {
+                for child in node.children ?? [] {
+                    sidebarSelections.remove(.node(child.id))
+                    deselect(child)
+                }
+            }
+            if !sidebarSelections.isEmpty { deselect(node) }
         }
     }
 
@@ -1103,9 +1127,11 @@ public final class GlassEditorWorkspace {
     /// The reader for the project this node belongs to, found by the path prefix its project root
     /// shares with it — which holds because a child's path is built from its parent's. Falls back
     /// to this device's file system, which is what a node with no project is.
-    public func access(for node: GlassEditorProjectNode) -> any GlassEditorFileAccess {
+    public func access(for node: GlassEditorProjectNode) -> any GlassEditorFileAccess { access(forPath: node.path) }
+
+    func access(forPath path: String) -> any GlassEditorFileAccess {
         let owner = projects.first {
-            node.path == $0.path || node.path.hasPrefix($0.path + "/")
+            path == $0.path || path.hasPrefix($0.path + "/")
         }
         guard let owner, let access = projectAccess[owner.id] else {
             return GlassEditorLocalFileAccess()
@@ -1120,9 +1146,12 @@ public final class GlassEditorWorkspace {
     /// file browser on this platform means by "here". With no projects open at all this is nil, and
     /// New means an untitled document with no home, which is still worth having.
     public var currentFolder: String? {
-        if case .node(let id) = sidebarSelection, let node = node(id) {
+        let folders = Set(sidebarSelections.compactMap { chosen -> String? in
+            guard case .node(let id) = chosen, let node = node(id) else { return nil }
             return node.isDirectory ? node.path : (node.path as NSString).deletingLastPathComponent
-        }
+        })
+        // Several files in one folder are in that folder; in different ones, nowhere in particular.
+        if folders.count == 1 { return folders.first }
         if projects.count == 1, let only = projects.first, let root = projectRoots[only.id] {
             return root.path
         }
@@ -1155,10 +1184,10 @@ public final class GlassEditorWorkspace {
 
     /// Drops a closed project's nodes out of the expansion set and the selection, so neither grows
     /// without bound across a session of opening and closing projects.
-    private func forget(_ root: GlassEditorProjectNode) {
+    func forget(_ root: GlassEditorProjectNode) {
         func walk(_ node: GlassEditorProjectNode) {
             expandedNodes.remove(node.id)
-            if case .node(node.id) = sidebarSelection { sidebarSelection = nil }
+            sidebarSelections.remove(.node(node.id))
             for child in node.children ?? [] { walk(child) }
         }
         walk(root)

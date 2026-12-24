@@ -1861,6 +1861,26 @@ final class GlassTerminalDirectoryLister: GlassHostDirectoryLister {
         return GlassHostFileStamp(size: attributes.size, modifiedAt: attributes.modificationTime)
     }
 
+    func remove(_ path: String) async throws { try await Self.remove(path, from: sftp) }
+
+    /// A link is deleted, never followed, and only what the folder itself lists is entered: a name that isn't one path
+    /// component stops it (S5). Not the Files browser's removal of its own copies, which also stops at an accent
+    /// written the way a Mac's older disks write it. What is gone already is no error: deleted there meanwhile, or by
+    /// the try before the connection was lost.
+    static func remove(_ path: String, from sftp: any SFTPSession) async throws {
+        do {
+            guard try await sftp.attributes(at: path, followSymlinks: false).isDirectory else {
+                return try await sftp.removeFile(path)
+            }
+            for entry in try await sftp.list(path) where entry.name != "." && entry.name != ".." {
+                try Task.checkCancellation()
+                guard entry.hasSafeName else { throw SFTPSessionError.refused(.failure, serverMessage: "unsafe name in listing") }
+                try await remove(path + "/" + entry.name, from: sftp)
+            }
+            try await sftp.removeDirectory(path)
+        } catch where SFTPSessionError.isMissingPath(error) {}
+    }
+
     /// A file the editor will hold entirely in memory and syntax-highlight. Past this it is not a
     /// document, and saying so beats reading 400 MB into a text view.
     private static let fileByteCeiling = 64 * 1024 * 1024

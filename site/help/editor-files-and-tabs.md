@@ -69,6 +69,22 @@ The file is created empty in that folder — on this device or on the server —
 
 The same context menu has **Open** (or **Open Folder**) and, on a folder, **Refresh**, which reads that folder again.
 
+## Select several files
+
+**On a Mac:** ⌘-click adds a file to the selection or takes it out, ⇧-click selects everything from the last one to there, and ⇧ with the arrow keys extends it. Open the context menu on any of them to act on them all. On a file that isn't selected, the menu acts on that file alone.
+
+**On iPhone, iPad and Vision Pro:** choose **Select Files** below the list, or **Select** in a file's menu, and tap each one. **Done** returns to the list.
+
+Closing a folder, or filtering the list, takes the files it hides out of the selection.
+
+## Delete files
+
+**On a Mac:** select the files or folders and choose **File ▸ Move to Trash**, or press ⌘⌫ while the file list has the keyboard. **Edit ▸ Undo** (⌘Z) in the file list puts them back.
+
+**On iPhone, iPad and Vision Pro:** select them and choose the trash button, or choose **Delete…** in a file's menu.
+
+A server, an iPhone, an iPad and a Vision Pro have no Trash the Editor can use, nor do some disks. There it asks first, and deleting can't be undone. A folder goes with everything in it; a link is deleted, never what it points to. The tabs of deleted files close; if one has unsaved changes, you are asked first.
+
 ## Open a file on its own
 
 A file does not need a project. Open one with **Open…**, by dropping it on an editor window, or with **Edit** in a Terminal service's Files browser. It opens as a tab in the editor window in front. The file list stays hidden while no project is open.

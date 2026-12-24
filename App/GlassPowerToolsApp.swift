@@ -335,6 +335,8 @@ struct GlassPowerToolsApp: App {
                         }
                     )
                 }
+            } delete: { path in
+                try await lister.remove(path)
             } command: { command, timeLimit in
                 // `git` for the project, on the same connection (2026-10-23).
                 let output = try await lister.runCommand(command, timeLimit: timeLimit)

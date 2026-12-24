@@ -145,6 +145,10 @@ nonisolated final class GlassTerminalReconnectingLister: GlassHostDirectoryListe
         try await run { try await $0.stat(path) }
     }
 
+    func remove(_ path: String) async throws {
+        try await run { try await $0.remove(path) }
+    }
+
     func realPath(_ path: String) async throws -> String {
         try await run { try await $0.realPath(path) }
     }

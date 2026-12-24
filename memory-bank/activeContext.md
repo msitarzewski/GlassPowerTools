@@ -37,7 +37,9 @@ use the disposable test VM only).
   builds right now". On the Mac and the Duo (11:00) and the headset (14:09), read back, no new crash
   reports, every tmux session attached again. Full unit run before it: 3,857 tests passed. The latest
   release is 0.4.700.
-- **In 0.4.727 (building for the Mac, Duo and headset; not a release):** his two reports from the Duo on 0.4.726: Active listed an agent's tabs flat in a window
+- **In 0.4.728 (building for the Mac, Duo and headset; not a release):** the Editor's file list picks several files and deletes them (D128, his request
+  2026-12-23): `tasks/2026-12/2026-12-23_editor-file-selection.md`.
+- **In 0.4.727 (on the Mac, Duo and headset 2026-12-23, read back; `154e41c0`, pushed; not a release):** his two reports from the Duo on 0.4.726: Active listed an agent's tabs flat in a window
   open on the device itself, and a window's own grid had no filter. Both fixed:
   `tasks/2026-12/2026-12-23_active-subtabs-grid-filter.md`. Open: a tab the device hasn't connected yet says nothing of its
   agent, so Needs You can't count it.

@@ -168,6 +168,12 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.728 (24 December 2026)
+- **Choose several files in the Editor's file list, and delete them.** On a Mac, ⌘-click adds a file and ⇧-click takes
+  everything between; **Move to Trash** (⌘⌫) is in the File menu and the files' own menu, and ⌘Z puts them back. On
+  iPhone, iPad and Vision Pro, choose **Select** under the files, then the trash button. A server and those devices have
+  no Trash, so there it asks first. A file with unsaved changes is asked about everywhere.
+
 ### 0.4.727 (23 December 2026)
 - **Active shows an agent's tabs under it in this device's own windows too.** The tabs a coding agent opened were set in
   under it only in windows open on your other devices; in a window open here they were listed flat.

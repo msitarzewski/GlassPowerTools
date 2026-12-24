@@ -29,6 +29,8 @@ struct GlassTerminalReconnectingListerTests {
             try answer(GlassHostFileStamp(size: UInt64(data.count)))
         }
         func stat(_ path: String) async throws -> GlassHostFileStamp? { try answer(nil) }
+        private(set) var removed: [String] = []
+        func remove(_ path: String) async throws { try answer(()); lock.withLock { removed.append(path) } }
         func realPath(_ path: String) async throws -> String { try answer(path) }
         func runCommand(_ command: String, timeLimit: Duration) async throws -> GlassHostCommandOutput {
             try answer(GlassHostCommandOutput(exitStatus: 0, standardOutput: contents))
@@ -63,6 +65,13 @@ struct GlassTerminalReconnectingListerTests {
         #expect(opener.opened.count == 1 && dead.closed)
         #expect(try await lister.read("/b") == Data("fresh".utf8))
         #expect(opener.opened.count == 1, "the new connection is kept")
+    }
+
+    @Test("a file deleted on a connection that has gone is deleted on a new one")
+    func reconnectsToDelete() async throws {
+        let opener = Opener()
+        try await reconnecting(FakeLister(contents: Data(), failure: ChannelError.outputClosed), opener).remove("/a")
+        #expect(opener.opened.map(\.removed) == [["/a"]])
     }
 
     /// The editor's `git` rides the same connection (2026-10-23): a command on one that has gone
