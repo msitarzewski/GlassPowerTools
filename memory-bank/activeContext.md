@@ -31,15 +31,18 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-22 — RESUME HERE: two fixes waiting for a build; the documentation brought to 0.4.725
+## 2026-12-23 — RESUME HERE: 0.4.726 installed (the filter and two fixes)
 
-- **On hold at his word:** "no new builds right now" (2026-12-21). The Mac, the Duo and the headset have 0.4.725; the
-  latest release is 0.4.700.
-- **Committed, in no build yet:** the terminal host kept when terminals open together (`c3f5db7c`, pushed) and no black
-  blink as a Mac's desktop appears (`7d921f3c`, pushed 2026-12-22). The first matters most before his Mac next restarts.
-- **Committed, in no build yet:** Show All Windows filters to All, Needs You or Finished on every platform (D127, his
-  "Seems more like a filter, right?"): task note `tasks/2026-12/2026-12-22_show-all-windows-filter.md`. Look at it on
-  each device once builds resume, Around You and the Mac's Tab key above all.
+- **0.4.726** built and installed at his word ("build and install it on all my devices", 2026-12-23), which ended "no new
+  builds right now". On the Mac and the Duo (11:00) and the headset (14:09), read back, no new crash
+  reports, every tmux session attached again. Full unit run before it: 3,857 tests passed. The latest
+  release is 0.4.700.
+- **In 0.4.726:** the terminal host kept when terminals open together (`c3f5db7c`, pushed) and no black
+  blink as a Mac's desktop appears (`7d921f3c`, pushed 2026-12-22). The host fix acts when tmux next starts: the server
+  running since 2026-12-18 has no host and can't be given one.
+- **In 0.4.726:** Show All Windows filters to All, Needs You or Finished on every platform (D127, his
+  "Seems more like a filter, right?"): task note `tasks/2026-12/2026-12-22_show-all-windows-filter.md`. Committed
+  `1cf6e15d`, pushed. Not yet looked at on a device: Around You and the Mac's Tab key above all.
 - **Documentation** (his "let's take a minute to update all documentation, the readme, and any screen shots that need
   it"): task note `tasks/2026-12/2026-12-22_documentation-0.4.725.md`. The site is not published.
 

@@ -7,7 +7,7 @@ first App Store release will be 1.0, and the Mac will be 1.0 then too. Builds ar
 then. These notes say what the app holds and what changed in each build, and are kept current as the
 work lands. What is verified, and how, is in [memory-bank/progress.md](memory-bank/progress.md).
 
-## What it holds (0.4.725)
+## What it holds (0.4.726)
 
 ### One library of machines
 - Every machine you work on, once, with its services — Terminal, Database, Desktop — and Connect
@@ -168,7 +168,7 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
-### Next (not built yet)
+### 0.4.726 (23 December 2026)
 - **Show All Windows: see only what needs you.** Choose **All**, **Needs You** or **Finished** at the top, each with its
   count. Needs You keeps the terminals waiting for you: an agent's question, an error or a bell. Finished keeps the ones
   whose agent is done. On Mac, iPhone, iPad and Vision Pro, Around You included; on Mac, Tab switches between them.

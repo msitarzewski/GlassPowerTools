@@ -12,7 +12,7 @@ reperable?"; the computer was a Mac laptop. No app build or install (his hold on
   (Automatic moving to Data Saver, a display added), over VNC to any computer and on every platform.
 - The log has the size change, not the blank picture itself; the blank picture is shown by the new test on the old code.
 
-## Fix (committed 2026-12-22, in no build yet)
+## Fix (committed 2026-12-22; in 0.4.726, 2026-12-23)
 - A resized picture is held until the area asked for has been painted, each listed display's part of it
   (`RFBFramebuffer.isPainted`: painted pixels are opaque, new ones clear). The last picture stays up meanwhile.
 - The displays' new places wait with it, being in the new picture's pixels.

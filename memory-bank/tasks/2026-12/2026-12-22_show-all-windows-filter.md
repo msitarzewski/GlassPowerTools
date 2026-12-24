@@ -3,7 +3,7 @@
 **Asked:** 2026-12-22. He shared a suggestion for an "attention-only view" and a picture of his Show All Windows (56
 terminals, four waiting for him, one of those cut off at the bottom), then: "Seems more like a filter, right? Make the
 same filter available everywhere this view is available."
-**State:** implemented, committed, in no build ("no new builds right now"). Decision D127.
+**State:** implemented, committed `1cf6e15d`, in 0.4.726 (2026-12-23); not yet looked at on a device. Decision D127.
 
 ## What changed
 - `Sources/GlassShell/GlassAttentionFilter.swift` (new): the three choices, what each takes, its count, its empty words,

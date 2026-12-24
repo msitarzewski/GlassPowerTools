@@ -2888,7 +2888,7 @@ the Mac takes the tabs it hides out of a multi-selection. A drop on the Mac land
 the tabs collapsed above it. The iPad's tab bar draws no tree, so nothing collapses there.
 **Seen:** `tasks/2026-12/2026-12-20_agent-tabs-fold.md`.
 
-## D127 — Show All Windows filters to what needs you, on every platform — Approved 2026-12-22, implemented (not built)
+## D127 — Show All Windows filters to what needs you, on every platform — Approved 2026-12-22, implemented (0.4.726)
 **Why.** He brought a suggestion for an "attention-only view" that collapses what is going well, with a picture of his
 Show All Windows: 56 terminals, four of them waiting for him, one cut off at the bottom. Offered large cards with the
 question readable and the rest folded into a line, he chose less: "Seems more like a filter, right? Make the same filter

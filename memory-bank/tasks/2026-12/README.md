@@ -183,10 +183,10 @@
   the way while text is typed on the device's keyboard. Committed 2026-12-21, pushed 2026-12-21. Note:
   [2026-12-21_desktop-magnifier.md](2026-12-21_desktop-magnifier.md).
 - 2026-12-21 — [The terminal host stops when several local terminals start tmux at once](2026-12-21_terminal-host-race.md):
-  cause reproduced in the macOS 26 and 27.3 VMs; fixed and tested, in no build yet. Committed 2026-12-21, pushed 2026-12-21.
+  cause reproduced in the macOS 26 and 27.3 VMs; fixed and tested, in 0.4.726. Committed 2026-12-21, pushed 2026-12-21.
 - 2026-12-22 — [A black blink just after a Mac's desktop appears](2026-12-22_desktop-first-flash.md): a resized picture was shown
-  blank before the Mac had painted it; now the last one stays until the new one is whole. Tested, committed 2026-12-22, in no build yet.
+  blank before the Mac had painted it; now the last one stays until the new one is whole. Tested, committed 2026-12-22, in 0.4.726.
 - 2026-12-22 — [Documentation and pictures brought to 0.4.725](2026-12-22_documentation-0.4.725.md): README, release notes,
   site pages, the App Store description and the memory bank; three pictures taken again. Not published.
 - 2026-12-22 — [Show All Windows: All, Needs You, Finished](2026-12-22_show-all-windows-filter.md): his "Seems more like a filter,
-  right?"; one filter with counts on the Mac, iPhone, iPad and Vision Pro, Around You included (D127). Tested, in no build yet.
+  right?"; one filter with counts on the Mac, iPhone, iPad and Vision Pro, Around You included (D127). Tested, in 0.4.726.
