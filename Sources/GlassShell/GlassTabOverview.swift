@@ -63,6 +63,12 @@ public struct GlassOverviewItem: Identifiable {
             item.title.localizedCaseInsensitiveContains(query) || item.detail?.localizedCaseInsensitiveContains(query) == true
         }
     }
+
+    /// The items whose terminals want what `filter` says, in their order, as Show All Windows narrows its cards.
+    @MainActor
+    public static func filtered(_ items: [GlassOverviewItem], by filter: GlassAttentionFilter) -> [GlassOverviewItem] {
+        filter == .all ? items : items.filter { filter.includes($0.attention()) }
+    }
 }
 
 /// A tab, as All Windows' card is drawn off the Mac — its picture with no plate behind it but its window's own

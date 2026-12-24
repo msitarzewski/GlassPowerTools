@@ -168,6 +168,13 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.727 (23 December 2026)
+- **Active shows an agent's tabs under it in this device's own windows too.** The tabs a coding agent opened were set in
+  under it only in windows open on your other devices; in a window open here they were listed flat.
+- **All, Needs You and Finished in a window's own overview.** Grid and Carousel, and the Mac's Terminal Overview, have the
+  filter Show All Windows has; on Mac, Tab switches between them. A tab your iPhone, iPad or Vision Pro hasn't connected
+  yet says nothing of its agent, so it is only in All.
+
 ### 0.4.726 (23 December 2026)
 - **Show All Windows: see only what needs you.** Choose **All**, **Needs You** or **Finished** at the top, each with its
   count. Needs You keeps the terminals waiting for you: an agent's question, an error or a bell. Finished keeps the ones

@@ -106,6 +106,26 @@ struct TerminalWindowNameTests {
         }
     }
 
+    /// The owner, 2026-12-23: Active listed a window's tabs flat while its tab list drew them under their agent.
+    @Test("a tab open here tells Active whose agent opened it, on its own machine")
+    func tabsSayTheirLead() throws {
+        let alpha = server("alpha")
+        try withManager([alpha]) { manager in
+            let id = window(on: alpha, in: manager)
+            let worker = TerminalSession(server: alpha)
+            manager.registerSession(worker)
+            manager.appendSession(worker, toWorkgroup: id)
+            let terminals = manager.sessions(inWorkgroup: id)
+            terminals[0].tmuxSessionName = "glass-1"
+            terminals[1].tmuxSessionName = "glass-2"
+            #expect(GlassTerminalCapability.lead(of: worker) == nil)
+            worker.tmuxDriver = TerminalTmux.Lead(name: "glass-1", created: 1_790_000_000)
+            #expect(GlassTerminalCapability.lead(of: worker)
+                    == GlassTerminalCapability.attachment(serverID: alpha.id, name: "glass-1", created: 1_790_000_000))
+            #expect(GlassTerminalCapability.lead(of: terminals[0]) == nil)
+        }
+    }
+
     // MARK: The name its window has on another device
 
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)

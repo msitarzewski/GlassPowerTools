@@ -151,6 +151,46 @@ public struct GlassActiveGroup: Identifiable {
         public var running: GlassRunningSession? {
             if case .running(let session) = self { session } else { nil }
         }
+
+        /// The session on the machine it shows; nil for one outside tmux.
+        var shows: GlassRunningAttachment? {
+            switch self {
+            case .running(let session): session.attachment
+            case .open(let session): session.shows
+            case .shell: nil
+            }
+        }
+
+        public var title: String {
+            switch self {
+            case .running(let session): session.title
+            case .open(let session): session.title
+            case .shell(let shell): shell.title
+            }
+        }
+    }
+
+    /// The row each row is listed under, by id: an agent's, over the tabs it opened, whether each is open here or only
+    /// running (the owner, 2026-12-23, on his Duo: "the Active view doesn't reliably show sub tabs. It does in the
+    /// terminal tab list"; only running rows had one, so a window open here was listed flat). By the tmux session, as
+    /// a group is one machine's. A tab open here whose agent isn't in the group is a row of its own, as in its tab list.
+    static func leads(in rows: [Row]) -> [Row.ID: Row.ID] {
+        var leads: [Row.ID: Row.ID] = [:]
+        for row in rows {
+            switch row {
+            case .running(let session):
+                if let lead = session.lead { leads[row.id] = "running:\(lead)" }
+            case .open(let session):
+                guard let lead = session.lead else { continue }
+                leads[row.id] = rows.first { other in
+                    other.id != row.id && other.shows.map {
+                        GlassActiveLayout.matches(lead.name, lead.created, $0.name, $0.created)
+                    } == true
+                }?.id
+            case .shell: continue
+            }
+        }
+        return leads
     }
 
     /// The window's id in the shared layout.

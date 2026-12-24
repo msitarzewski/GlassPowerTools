@@ -113,6 +113,9 @@ public struct GlassOpenSession: Identifiable {
     /// (the owner, 2026-12-02, choosing one window entry over this row and a faded copy of the window). A window
     /// here says it through its tabs; nil for one that shows none.
     public let shows: GlassRunningAttachment?
+    /// The session whose agent opened this one (agent tabs), as its machine names it: Active lists this one under the
+    /// row showing that session, as the tab lists do. Nil for one no agent opened.
+    public let lead: GlassRunningAttachment?
 
     public init(id: String, title: String, subtitle: String? = nil, symbolName: String,
                 endpointIDs: [EndpointID] = [], hostID: HostID? = nil,
@@ -127,7 +130,8 @@ public struct GlassOpenSession: Identifiable {
                 lastActivity: (@MainActor () -> Date?)? = nil, openedFrom: String? = nil,
                 icon: (@MainActor (GlassSessionMarkPlacement) -> AnyView)? = nil,
                 attention: (@MainActor () -> GlassAttention?)? = nil, tabGroupID: GlassTabGroup.ID? = nil,
-                searchTerms: (@MainActor () -> [String])? = nil, shows: GlassRunningAttachment? = nil) {
+                searchTerms: (@MainActor () -> [String])? = nil, shows: GlassRunningAttachment? = nil,
+                lead: GlassRunningAttachment? = nil) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -152,6 +156,7 @@ public struct GlassOpenSession: Identifiable {
         self.tabGroupID = tabGroupID
         self.searchTerms = searchTerms
         self.shows = shows
+        self.lead = lead
     }
 
     /// The most urgent of what it and its tabs want of the person; nil when nothing does.

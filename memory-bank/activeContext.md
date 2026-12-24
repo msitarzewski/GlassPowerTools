@@ -37,6 +37,10 @@ use the disposable test VM only).
   builds right now". On the Mac and the Duo (11:00) and the headset (14:09), read back, no new crash
   reports, every tmux session attached again. Full unit run before it: 3,857 tests passed. The latest
   release is 0.4.700.
+- **In 0.4.727 (building for the Mac, Duo and headset; not a release):** his two reports from the Duo on 0.4.726: Active listed an agent's tabs flat in a window
+  open on the device itself, and a window's own grid had no filter. Both fixed:
+  `tasks/2026-12/2026-12-23_active-subtabs-grid-filter.md`. Open: a tab the device hasn't connected yet says nothing of its
+  agent, so Needs You can't count it.
 - **In 0.4.726:** the terminal host kept when terminals open together (`c3f5db7c`, pushed) and no black
   blink as a Mac's desktop appears (`7d921f3c`, pushed 2026-12-22). The host fix acts when tmux next starts: the server
   running since 2026-12-18 has no host and can't be given one.

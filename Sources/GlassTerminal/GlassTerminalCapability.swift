@@ -203,8 +203,10 @@ public final class GlassTerminalRuntime {
         /// on Vision Pro, shown in the grid when `grid` (W31: one bottom bar in tabs and in grid).
         /// `ticks` and `titles`, when given, as `demoReplay`'s, in every one of them. With `firstDraw`,
         /// the first draws that screen for its size, as `demoScreen`'s does, instead of `output`.
+        /// `machine`: the library's Terminal service they are on, so Active lists them under it; nil for none.
         case demoTabs(names: [String], output: Data, grid: Bool, windowSettings: GlassWindowOverrides, ticks: [Data],
-                      titles: [String], every: Duration, firstDraw: (@MainActor (_ rows: Int, _ columns: Int) -> Data)?)
+                      titles: [String], every: Duration, machine: EndpointID?,
+                      firstDraw: (@MainActor (_ rows: Int, _ columns: Int) -> Data)?)
         /// Screenshots: the Files window over a session that connects to nothing, opened at
         /// `path`. It shows the window's frame and header, and the browser's own "not connected"
         /// state where a listing would be.
@@ -768,9 +770,10 @@ public final class GlassTerminalRuntime {
     public func requestDemoTabs(names: [String], output: Data, grid: Bool = false,
                                 windowSettings: GlassWindowOverrides = GlassWindowOverrides(),
                                 ticks: [Data] = [], titles: [String] = [], every: Duration = .milliseconds(400),
+                                machine: EndpointID? = nil,
                                 firstDraw: (@MainActor (_ rows: Int, _ columns: Int) -> Data)? = nil) {
         enqueue(.demoTabs(names: names, output: output, grid: grid, windowSettings: windowSettings,
-                          ticks: ticks, titles: titles, every: every, firstDraw: firstDraw))
+                          ticks: ticks, titles: titles, every: every, machine: machine, firstDraw: firstDraw))
     }
     /// Screenshots only: a terminal window's own settings (W22) — lighter glass with a tint, a
     /// larger font and a bar cursor — over the demo's Appearance.
@@ -972,7 +975,8 @@ public final class GlassTerminalCapability: GlassCapability {
                 lastActivity: { session.terminalHostModel.lastActivityAt },
                 icon: Self.loneIcon(of: session),
                 searchTerms: { Self.searchWords(of: session) },
-                shows: session.purpose == .terminal ? Self.shows(session) : nil
+                shows: session.purpose == .terminal ? Self.shows(session) : nil,
+                lead: session.purpose == .terminal ? Self.lead(of: session) : nil
             )
         }
     }
@@ -1156,7 +1160,8 @@ public final class GlassTerminalCapability: GlassCapability {
             },
             attention: { session.terminalHostModel.attention },
             searchTerms: { Self.searchWords(of: session) },
-            shows: Self.shows(session)
+            shows: Self.shows(session),
+            lead: Self.lead(of: session)
         )
     }
 
@@ -1165,6 +1170,17 @@ public final class GlassTerminalCapability: GlassCapability {
         session.tmuxSessionName.map {
             attachment(serverID: session.server.id, name: $0, created: session.tmuxSessionCreated)
         }
+    }
+
+    /// The session whose agent opened a terminal's, on the same machine (`GlassOpenSession.lead`); nil for none. As its
+    /// tab knows it: off the Mac the terminal, on a Mac the tab holding it.
+    static func lead(of session: TerminalSession) -> GlassRunningAttachment? {
+        #if os(macOS)
+        let lead = session.tmuxDriver ?? MacWorkspacePreviewRegistry.shared.lead(sessionID: session.id)
+        #else
+        let lead = session.tmuxDriver
+        #endif
+        return lead.map { attachment(serverID: session.server.id, name: $0.name, created: $0.created) }
     }
 
     /// A waiting tab's state, in its card: it connects when chosen.

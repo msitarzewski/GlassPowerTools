@@ -190,3 +190,5 @@
   site pages, the App Store description and the memory bank; three pictures taken again. Not published.
 - 2026-12-22 — [Show All Windows: All, Needs You, Finished](2026-12-22_show-all-windows-filter.md): his "Seems more like a filter,
   right?"; one filter with counts on the Mac, iPhone, iPad and Vision Pro, Around You included (D127). Tested, in 0.4.726.
+- 2026-12-23 — [Active's sub-tabs, and the filter in a window's overview](2026-12-23_active-subtabs-grid-filter.md): his two
+  reports from the Duo on 0.4.726. Fixed and tested, in 0.4.727.

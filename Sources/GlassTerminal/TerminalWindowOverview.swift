@@ -35,6 +35,8 @@ struct TerminalWindowOverview<TileMenu: View>: View {
     @ViewBuilder let menu: (TerminalSession) -> TileMenu
 
     @State private var filter = ""
+    /// All, Needs You or Finished, as Show All Windows (D127): All each time it opens.
+    @State private var attentionFilter = GlassAttentionFilter.all
     @State private var area: CGSize = .zero
     #if os(visionOS)
     @Environment(SettingsManager.self) private var settings
@@ -46,7 +48,8 @@ struct TerminalWindowOverview<TileMenu: View>: View {
 
     static var hint: String { "Arrows to move · Return to open · Esc to go back" }
 
-    private var items: [GlassOverviewItem] {
+    /// The window's tabs narrowed by what was typed, before the filter: what its counts are of.
+    private var found: [GlassOverviewItem] {
         GlassOverviewItem.filtered(sessions.map(Self.item(of:)), by: filter)
     }
 
@@ -74,16 +77,23 @@ struct TerminalWindowOverview<TileMenu: View>: View {
     }
 
     var body: some View {
-        let items = self.items
+        let found = self.found
+        let items = GlassOverviewItem.filtered(found, by: attentionFilter)
         VStack(spacing: 12) {
             GlassOverviewFindField(text: $filter, matches: items.count)
+            GlassAttentionFilterPicker(filter: $attentionFilter, attentions: found.map { $0.attention() })
             GeometryReader { proxy in
                 Group {
-                    if items.isEmpty {
+                    if items.isEmpty, filter.isEmpty, let title = attentionFilter.emptyTitle {
+                        ContentUnavailableView(title, systemImage: attentionFilter.emptySymbolName,
+                                               description: Text(attentionFilter.emptyDescription))
+                    } else if items.isEmpty {
                         ContentUnavailableView(filter.isEmpty ? "No Terminals" : "No Matches",
                                                systemImage: filter.isEmpty ? "rectangle.3.group" : "magnifyingglass",
                                                description: Text(filter.isEmpty ? "This window has no terminals."
-                                                                 : "No terminal's name or folder contains “\(filter)”."))
+                                                                 : attentionFilter == .all
+                                                                 ? "No terminal's name or folder contains “\(filter)”."
+                                                                 : "Nothing in \(attentionFilter.title) has a name or folder containing “\(filter)”."))
                     } else if style == .carousel {
                         carousel(items)
                     } else {

@@ -318,6 +318,9 @@ final class MacWorkspacePreviewRegistry {
     /// Whether a window on screen shows this session in one of its tabs.
     func shows(sessionID: UUID) -> Bool { locate(sessionID: sessionID) != nil }
 
+    /// The session whose agent opened the one a live terminal shows, as its tab knows it (`sessionLead`).
+    func lead(sessionID: UUID) -> TerminalTmux.Lead? { locate(sessionID: sessionID)?.tab.sessionLead }
+
     /// Brings the window holding the session forward, on its tab and its pane: what was typed into
     /// it (Insert Path, B-X24) goes on from there.
     @discardableResult
@@ -583,14 +586,17 @@ struct MacTerminalOverview: View {
     @State private var selection: MacTerminalExposeItemID?
     @State private var hovered: MacTerminalExposeItemID?
     @State private var filter = ""
+    /// All, Needs You or Finished, as Show All Windows (D127): All each time it opens.
+    @State private var attentionFilter = GlassAttentionFilter.all
     @State private var workgroupOnly = false
     @State private var activitySelection = MacTerminalActivitySelection()
     /// The space the tiles are laid out in, kept for the arrow keys.
     @State private var area: CGSize = .zero
     @FocusState private var focused: Bool
 
-    static let hint = "Arrows to move · Return to open · Esc to go back"
-    static let carouselHint = "Arrows, a swipe or a drag to move · Return or a click to open · Esc to go back"
+    static let hint = "Arrows to move · Return to open · Tab for Needs You and Finished · Esc to go back"
+    static let carouselHint = "Arrows, a swipe or a drag to move · Return or a click to open · Tab for Needs You and Finished · "
+        + "Esc to go back"
 
     private var tabs: [MacWorkspaceController] {
         guard workgroupOnly, let id = controller.selectedTab.workgroupID else { return controller.tabs }
@@ -598,7 +604,7 @@ struct MacTerminalOverview: View {
     }
 
     /// The window as Show All Windows groups it — its name, a tile per tab — narrowed by what was typed.
-    private var groups: [MacTerminalExposeGroup] {
+    private var found: [MacTerminalExposeGroup] {
         let shown = Set(tabs.map(\.workspaceID))
         let windows = MacTerminalExposeModel.groups(windows: [controller], servers: servers).map { group in
             var group = group
@@ -609,7 +615,8 @@ struct MacTerminalOverview: View {
     }
 
     var body: some View {
-        let groups = self.groups
+        let found = self.found
+        let groups = MacTerminalExposeModel.filtered(found, by: attentionFilter)
         ZStack {
             // Around the tiles: back to the tab in front, as a click beside Show All Windows' groups closes it.
             MacTerminalExposeBackdrop(close: dismiss)
@@ -617,6 +624,14 @@ struct MacTerminalOverview: View {
                 MacTerminalExposeHeader(filter: filter, matches: groups.reduce(0) { $0 + $1.tiles.count },
                                         hint: style == .carousel ? Self.carouselHint : Self.hint)
                     .opacity(controlsVisible ? 1 : 0)
+                // It stays while it leaves tabs out, so a quiet wall still says why some are missing.
+                GlassAttentionFilterPicker(filter: $attentionFilter,
+                                           attentions: found.flatMap { $0.tiles.map(\.attention) })
+                    // The keys stay with the overview: arrows, Return and typing work after a click here.
+                    .focusable(false)
+                    .opacity(controlsVisible || attentionFilter != .all ? 1 : 0)
+                    .allowsHitTesting(controlsVisible || attentionFilter != .all)
+                    .accessibilityHidden(!controlsVisible && attentionFilter == .all)
                 GeometryReader { proxy in
                     arrangement(groups, in: proxy.size)
                 }
@@ -705,7 +720,7 @@ struct MacTerminalOverview: View {
     private func arrangement(_ groups: [MacTerminalExposeGroup], in size: CGSize) -> some View {
         let layout = MacTerminalExposeLayout(tileCounts: groups.map(\.tiles.count), in: size)
         if groups.isEmpty {
-            MacTerminalExposeEmpty(filter: filter)
+            MacTerminalExposeEmpty(filter: filter, attentionFilter: attentionFilter)
                 .frame(width: size.width, height: size.height)
         } else if style == .carousel {
             MacTerminalCarousel(tiles: groups.flatMap(\.tiles),
@@ -781,6 +796,9 @@ struct MacTerminalOverview: View {
             if case .tab(let id) = selection, groups.contains(where: { $0.tiles.contains { $0.id == .tab(id) } }) {
                 activate(id)
             }
+        case .tab: attentionFilter = attentionFilter.next(backward: press.modifiers.contains(.shift))
+        // Shift-Tab arrives as AppKit's back-tab character, not as Tab.
+        case MacTerminalExposeView.backTab: attentionFilter = attentionFilter.next(backward: true)
         case .leftArrow where style == .carousel: step(-1, groups)
         case .rightArrow where style == .carousel: step(1, groups)
         case .upArrow where style == .carousel, .downArrow where style == .carousel: return true

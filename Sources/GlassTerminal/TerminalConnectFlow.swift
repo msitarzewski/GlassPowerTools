@@ -11,6 +11,7 @@
 
 import SwiftUI
 import GlassLayers
+import GlassConnectionKit
 import GlassShell
 import GlassSSHTransport
 
@@ -371,13 +372,15 @@ struct TerminalConnectFlow: ViewModifier {
             sessionManager.registerSession(session)
             session.state = .connected
             presentTerminalWindow(for: session, windowSettings: windowSettings)
-        case .demoTabs(let names, let output, let grid, let windowSettings, let ticks, let titles, let every, let firstDraw):
+        case .demoTabs(let names, let output, let grid, let windowSettings, let ticks, let titles, let every, let machine,
+                       let firstDraw):
             // The same connectionless sessions, as the tabs of one window; the first drawing
             // `firstDraw`'s screen for its size when there is one.
             let sessions = names.enumerated().map { index, name in
                 let draw = index == 0 ? firstDraw : nil
                 let program = DemoWheelAnswer()
-                let session = TerminalSession(server: ServerConfiguration(name: name, host: "192.0.2.10", username: "ann"),
+                let session = TerminalSession(server: ServerConfiguration(id: machine?.rawValue ?? UUID(), name: name,
+                                                                          host: "192.0.2.10", username: "ann"),
                                               terminalWriteSink: { _ in },
                                               terminalResizeSink: { rows, columns in
                                                   if let draw { program.session?.feedTerminalData(draw(rows, columns)) }

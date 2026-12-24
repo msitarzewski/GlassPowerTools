@@ -96,7 +96,7 @@ struct MacTerminalExposeView: View {
         .accessibilityIdentifier("terminal-expose")
     }
 
-    private static let backTab = KeyEquivalent("\u{19}")
+    static let backTab = KeyEquivalent("\u{19}")
     private static let hint = "Arrows to move · Return to open · Tab for Needs You and Finished · "
         + "drag a terminal onto another window to move it · Esc to close"
 

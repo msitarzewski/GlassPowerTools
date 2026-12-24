@@ -344,9 +344,14 @@ enum GlassDemoMode {
             terminal.demoTailscale(surface == "tailscale" ? "devices" : String(surface.dropFirst("tailscale-".count)))
         case "agent-tree":
             // A window's terminals as a driver and two workers, drawn as the tree (2026-11-28, the owner's Vision Pro:
-            // "main tab didn't spawn its kids"): the sidebar's lines from the driver's mark to each worker's.
+            // "main tab didn't spawn its kids"): the sidebar's lines from the driver's mark to each worker's. On alpha
+            // where the run seeds machines, so Active lists the window under it.
+            if arguments.contains("--ui-testing-seed-hosts") {
+                while !shell.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
+            }
             terminal.requestDemoTabs(names: ["✳ Audit the relay", "Relay review", "✳ Path tests", "notes"],
-                                     output: Data(terminalTranscript.utf8), grid: false, windowSettings: demoLook)
+                                     output: Data(terminalTranscript.utf8), grid: false, windowSettings: demoLook,
+                                     machine: terminalService("alpha", in: shell)?.endpointID)
             try? await Task.sleep(for: .seconds(3))
             terminal.demoAgentTree()
         case "many-tabs":

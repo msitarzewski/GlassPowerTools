@@ -743,13 +743,17 @@ struct GlassActiveConnectionsList: View {
             ForEach(machine.groups) { group in
                 groupHeader(group)
                 let rows = group.rows
+                let leads = GlassActiveGroup.leads(in: rows)
+                let tree = rows.map { (id: $0.id, driver: leads[$0.id]) }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     switch row {
                     case .running(let session):
-                        runningRow(session, branch: GlassAgentTreeBranch.of(index, in: rows.map(Self.treeEntry)),
+                        runningRow(session, branch: GlassAgentTreeBranch.of(index, in: tree),
                                    among: rows.compactMap(\.running), chosen: chosen, inGroup: true)
                     case .open(let session):
-                        openRow(session, inGroup: true, line: group.lines[session.id])
+                        openRow(session, inGroup: true, line: group.lines[session.id],
+                                branch: GlassAgentTreeBranch.of(index, in: tree),
+                                leadTitle: leads[row.id].flatMap { lead in rows.first { $0.id == lead }?.title })
                     case .shell(let shell):
                         GlassActiveShellRow(shell: shell)
                             .selectionDisabled()
@@ -812,10 +816,11 @@ struct GlassActiveConnectionsList: View {
     /// Something open here: a window or session of its own, or a tab of a window or set (`inGroup`). Choosing it
     /// switches to it; a set here is chosen to gather with others where its capability gathers them.
     @ViewBuilder
-    private func openRow(_ session: GlassOpenSession, inGroup: Bool = false, line: String? = nil) -> some View {
+    private func openRow(_ session: GlassOpenSession, inGroup: Bool = false, line: String? = nil,
+                         branch: GlassAgentTreeBranch = .none, leadTitle: String? = nil) -> some View {
         let gatherable = !inGroup && session.tabGroupID != nil
         GlassActiveSessionRow(session: session, opensOnTap: !gatherable || opensOnTap, inGroup: inGroup,
-                              line: line) {
+                              line: line, branch: branch, leadTitle: leadTitle) {
             // A detached session is still running on its machine: list it there.
             // The client takes a moment to leave, so ask once it has.
             guard session.closeTitle != "Close" else { return }
@@ -894,11 +899,6 @@ struct GlassActiveConnectionsList: View {
                 .selectionDisabled()
                 .disabled(selection.isSelecting)
         }
-    }
-
-    /// A group's row in its tree of agents: a running session by its id and its driver's; anything else alone.
-    private static func treeEntry(_ row: GlassActiveGroup.Row) -> (id: String, driver: String?) {
-        row.running.map { ($0.id, $0.lead) } ?? (row.id, nil)
     }
 
     // MARK: Choosing several (W13)
@@ -1145,9 +1145,11 @@ struct GlassRunningSessionRow: View {
     private var isWorker: Bool { session.lead != nil }
 
     /// How far a row's tree line reaches past its content: to the list's row edge.
-    private static var treeReach: CGFloat {
+    static var treeReach: CGFloat {
         #if os(macOS)
         6
+        #elseif os(iOS)
+        15 // Measured on the Duo, 2026-12-23: at 14 the line broke for 2 points between rows.
         #else
         14
         #endif
@@ -1401,6 +1403,10 @@ struct GlassActiveSessionRow: View {
     /// The line its machine gives its session, where it has one (`GlassActiveGroup.lines`): where it is and when used,
     /// as the same session's row says on another device, not the tab's own line ("Connects when opened").
     var line: String? = nil
+    /// Its place in its group's tree of agents, and the name of the tab whose agent opened it, where that is listed
+    /// over it: set in under it, as in its window's tab list. As bright as any, since it is chosen like any.
+    var branch: GlassAgentTreeBranch = .none
+    var leadTitle: String? = nil
     var didClose: @MainActor () async -> Void = {}
     /// A session whose ending would lose something, waiting on the question.
     @State private var asking: GlassOpenSession?
@@ -1416,6 +1422,7 @@ struct GlassActiveSessionRow: View {
     private func content(wants: GlassAttention?) -> some View {
         HStack(spacing: 10) {
             GlassSessionRowIcon(symbolName: session.symbolName, icon: session.icon, symbolStyle: AnyShapeStyle(.tint))
+                .glassAgentTreeMark()
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title)
                 if let subtitle {
@@ -1426,6 +1433,8 @@ struct GlassActiveSessionRow: View {
             Image(systemName: "arrow.right.circle")
                 .foregroundStyle(.tertiary)
         }
+        .padding(.leading, leadTitle != nil ? GlassAgentTreeBranch.indent : 0)
+        .glassAgentTreeLines(branch, reach: GlassRunningSessionRow.treeReach)
         .padding(.leading, inGroup ? GlassActiveGroupRow.tabIndent : 0)
         .contentShape(.rect)
         // What a terminal in it wants — its bell rang out of sight, its agent waits or finished: the bar at the row's
@@ -1466,7 +1475,7 @@ struct GlassActiveSessionRow: View {
         .glassAskingBeforeClosing($asking) { Task { await didClose() } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(session.title), \(subtitle ?? "")")
-        .accessibilityValue(wants?.word ?? "")
+        .accessibilityValue([leadTitle.map { "worker of \($0)" }, wants?.word].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint("Switches to this session")
         .accessibilityIdentifier("active-session-\(session.id)")
     }

@@ -138,6 +138,65 @@ final class TerminalTabListUITests: XCTestCase {
         XCTAssertEqual(fold.label, "Collapse the Tabs It Opened")
     }
 
+    /// The owner, 2026-12-23, on his Duo: "the Active view doesn't reliably show sub tabs. It does in the terminal tab
+    /// list, but not in the active view"; "And there's no filter in the grid view." The window's grid narrows to the
+    /// terminal whose bell rang and back, and Active lists the window's tabs under their agent.
+    func testTheGridFiltersAndActiveSetsWorkersInUnderTheirAgent() throws {
+        let app = XCUIApplication()
+        // The terminal on its own rings half a minute in, once it has been shown and left.
+        app.launchArguments += ["--ui-testing", UUID().uuidString, "--ui-testing-seed-hosts", "alpha@192.0.2.10:ssh",
+                                "--demo-open", "agent-tree", "--demo-bell", "3@30"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        let switcher = app.buttons["terminal-workgroup-session-switcher"].firstMatch
+        guard switcher.waitForExistence(timeout: 30) else {
+            throw XCTSkip("no switcher at the top: this device shows its tabs another way")
+        }
+        sleep(5)
+        for row in [3, 0] {
+            switcher.tap()
+            let choice = app.buttons["terminal-tab-list-row-\(row)"].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 10), "the name does not open the tab list")
+            choice.tap()
+            XCTAssertTrue(choice.waitForNonExistence(timeout: 5))
+        }
+
+        app.buttons["terminal-view-menu"].firstMatch.tap()
+        let grid = app.buttons["Grid"].firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 10), "Terminal View offers no Grid")
+        grid.tap()
+        let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'terminal-overview-tab-'"))
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10), "no grid")
+        XCTAssertEqual(tiles.count, 4)
+        let needsYou = app.buttons["Needs You 1"].firstMatch
+        XCTAssertTrue(needsYou.waitForExistence(timeout: 40), "the grid has no filter, or it doesn't count the bell")
+        sleep(1)
+        shoot(app, "06-grid")
+        needsYou.tap()
+        XCTAssertTrue(tiles.element(boundBy: 1).waitForNonExistence(timeout: 5), "Needs You leaves out nothing")
+        XCTAssertEqual(tiles.firstMatch.label, "notes")
+        shoot(app, "07-grid-needs-you")
+        app.buttons["Finished"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Nothing Finished"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["All 4"].firstMatch.tap()
+        XCTAssertTrue(tiles.element(boundBy: 3).waitForExistence(timeout: 5), "All doesn't bring the others back")
+        tiles.firstMatch.tap()
+        XCTAssertTrue(tiles.firstMatch.waitForNonExistence(timeout: 5), "choosing a tile leaves the grid open")
+
+        app.buttons["active-connections-bolt"].firstMatch.tap()
+        let rows = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'active-session-terminal-tab:'"))
+        XCTAssertTrue(rows.element(boundBy: 3).waitForExistence(timeout: 15), "Active doesn't list the window's four tabs")
+        sleep(3)
+        shoot(app, "08-active")
+        let values = (0..<4).map { (rows.element(boundBy: $0).value as? String) ?? "" }
+        XCTAssertFalse(values[0].contains("worker of"), "the agent's own row is set in: \(values[0])")
+        for value in values[1...2] {
+            XCTAssertTrue(value.hasPrefix("worker of ") && value.contains("Audit the relay"), "not under its agent: \(value)")
+        }
+        XCTAssertFalse(values[3].contains("worker of"), "the terminal on its own is set in: \(values[3])")
+    }
+
     /// With the keyboard up the list has less room than its rows want: it takes the room the popover gets and scrolls
     /// in it, from its first row to its last. Kept at its own height it ran past the popover's edges, its first and last
     /// rows cut off where no scrolling reached them (the owner's Duo, open, 2026-12-07: "the tab switcher needs to scroll

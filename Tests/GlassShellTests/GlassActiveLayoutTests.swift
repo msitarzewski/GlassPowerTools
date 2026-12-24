@@ -53,10 +53,14 @@ struct GlassActiveLayoutTests {
     }
 
     private func shown(_ id: String, _ title: String, showing name: String, on endpoint: EndpointID,
-                       tabs: [GlassOpenSession] = [], window: String? = nil) -> GlassOpenSession {
+                       tabs: [GlassOpenSession] = [], window: String? = nil,
+                       lead: (name: String, created: Int?)? = nil) -> GlassOpenSession {
         GlassOpenSession(id: id, title: title, symbolName: "terminal", endpointIDs: [endpoint], activate: {}, close: {},
                          tabs: tabs, tabGroupID: window,
-                         shows: GlassRunningAttachment(kind: .ssh, endpointID: endpoint, name: name, created: 100))
+                         shows: GlassRunningAttachment(kind: .ssh, endpointID: endpoint, name: name, created: 100),
+                         lead: lead.map {
+                             GlassRunningAttachment(kind: .ssh, endpointID: endpoint, name: $0.name, created: $0.created)
+                         })
     }
 
     private func answer(_ endpoint: EndpointID, _ sessions: [String], created: Int? = 100,
@@ -354,6 +358,55 @@ struct GlassActiveLayoutTests {
         #expect(earlier.contains(today.formatted(date: .omitted, time: .shortened)))
         let before = GlassShellModel.lastAnsweredSentence(yesterday, now: now, calendar: calendar)
         #expect(before.hasPrefix("Last answered on ") && before.contains(yesterday.formatted(date: .abbreviated, time: .omitted)))
+    }
+
+    // MARK: An agent's tabs under it
+
+    /// The owner, 2026-12-23, on his Duo: "the Active view doesn't reliably show sub tabs. It does in the terminal tab
+    /// list": a window open on the device had its tabs listed flat.
+    @Test("A tab open here is listed under the tab whose agent opened it, as in its window's tab list")
+    func openTabsUnderTheirAgent() {
+        let lead = shown("tab:lead", "Release", showing: "glass-1", on: alphaService)
+        let first = shown("tab:first", "Tests", showing: "glass-2", on: alphaService, lead: ("glass-1", 100))
+        let last = shown("tab:last", "Notes", showing: "glass-3", on: alphaService, lead: ("glass-1", nil))
+        let other = shown("tab:other", "logs", showing: "glass-4", on: alphaService)
+        let later = shown("tab:later", "Old", showing: "glass-5", on: alphaService, lead: ("glass-1", 7))
+        let away = shown("tab:away", "Away", showing: "glass-6", on: alphaService, lead: ("glass-9", 100))
+        let rows: [GlassActiveGroup.Row] = [lead, first, last, other, later, away].map { .open($0) }
+        let leads = GlassActiveGroup.leads(in: rows)
+        #expect(leads == ["open:tab:first": "open:tab:lead", "open:tab:last": "open:tab:lead"],
+                "not one whose agent's session was another by that name, or isn't in the window")
+        let tree = rows.map { (id: $0.id, driver: leads[$0.id]) }
+        #expect(rows.indices.map { GlassAgentTreeBranch.of($0, in: tree) } == [.trunk, .tee, .last, .none, .none, .none])
+    }
+
+    @Test("A tab open here goes under its agent's session where only that is running, and running rows keep theirs")
+    func mixedTabsUnderTheirAgent() {
+        let lead = row("glass-1", on: alphaService, title: "Release")
+        let here = shown("tab:here", "Tests", showing: "glass-2", on: alphaService, lead: ("glass-1", 100))
+        let running = GlassRunningSession(id: "worker", title: "Notes", subtitle: nil, symbolName: "terminal",
+                                          endpointID: alphaService, isAttachedElsewhere: false, open: {}, takeOver: {},
+                                          end: {}, lead: lead.id)
+        let rows: [GlassActiveGroup.Row] = [.running(lead), .open(here), .running(running)]
+        #expect(GlassActiveGroup.leads(in: rows) == ["open:tab:here": "running:\(lead.id)",
+                                                     "running:worker": "running:\(lead.id)"])
+    }
+
+    @Test("Searching keeps an agent and the tabs it opened together, open here too")
+    func searchKeepsOpenFamilies() {
+        let rows: [GlassActiveGroup.Row] = [
+            .open(shown("tab:lead", "Release", showing: "glass-1", on: alphaService)),
+            .open(shown("tab:kid", "Tests", showing: "glass-2", on: alphaService, lead: ("glass-1", 100))),
+            .open(shown("tab:other", "logs", showing: "glass-3", on: alphaService)),
+        ]
+        let machine = GlassActiveMachine(id: "alpha", name: "alpha", sessions: [],
+                                         groups: [GlassActiveGroup(id: UUID(), name: "Ops", device: here, rows: rows)])
+        func found(_ text: String) -> [String] {
+            GlassActiveSearch(text).filter([machine]).flatMap(\.groups).flatMap(\.rows).map(\.title)
+        }
+        #expect(found("tests") == ["Release", "Tests"])
+        #expect(found("release") == ["Release", "Tests"])
+        #expect(found("logs") == ["logs"])
     }
 
     // MARK: What is listed apart, and a row's line

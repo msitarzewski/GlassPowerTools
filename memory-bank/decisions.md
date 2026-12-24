@@ -2899,5 +2899,7 @@ You. Cards, groups and order don't change; a group with nothing left isn't drawn
 shows (`GlassAttention`). Needs You takes an error and a bell as well as a waiting agent, so it never hides a failed
 agent; a tab taken over by a person is only in All. It combines with typing or searching, and the counts follow the
 search. All each time it opens; Vision Pro carries the choice between its window and the arc.
-**Not included:** a window's own overview (Grid, Carousel); conflicting changes and failed tests, which Glass doesn't detect.
+**Extended 2026-12-23** (his "And there's no filter in the grid view", of a window's grid on the Duo): a window's own
+overview has it too, Grid and Carousel on iPhone, iPad and Vision Pro and the Mac's Terminal Overview.
+**Not included:** conflicting changes and failed tests, which Glass doesn't detect.
 **Seen:** `tasks/2026-12/2026-12-22_show-all-windows-filter.md`.

@@ -56,6 +56,21 @@ struct GlassTabOverviewTests {
         #expect(GlassOverviewItem.filtered(items, by: "zzz").isEmpty)
     }
 
+    /// The owner, 2026-12-23, of a window's grid on his Duo: "And there's no filter in the grid view."
+    @Test("All, Needs You and Finished narrow a window's tabs by what each wants, in their order")
+    @MainActor
+    func attentionNarrows() {
+        func item(_ title: String, _ wants: GlassAttention?) -> GlassOverviewItem {
+            GlassOverviewItem(id: UUID(), title: title, detail: nil, identifier: title,
+                              picture: { nil }, mark: { nil }, attention: { wants })
+        }
+        let items = [item("quiet", nil), item("asks", .needsYou), item("done", .done), item("failed", .error),
+                     item("rang", .bell)]
+        #expect(GlassOverviewItem.filtered(items, by: GlassAttentionFilter.all).count == 5)
+        #expect(GlassOverviewItem.filtered(items, by: GlassAttentionFilter.needsYou).map(\.title) == ["asks", "failed", "rang"])
+        #expect(GlassOverviewItem.filtered(items, by: GlassAttentionFilter.finished).map(\.title) == ["done"])
+    }
+
     @Test("The grid's tiles stand where Show All Windows would put one group of them, for the arrow keys")
     func gridFramesForTheArrows() {
         let size = CGSize(width: 1000, height: 700)

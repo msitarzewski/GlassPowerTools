@@ -71,8 +71,9 @@ struct GlassActiveSearch {
     /// together.
     @MainActor
     private func rows(_ rows: [GlassActiveGroup.Row], context: [String]) -> [GlassActiveGroup.Row] {
-        let found = Set(rows.filter { finds(context + Self.fields(of: $0)) }.map(Self.family))
-        return rows.filter { found.contains(Self.family($0)) }
+        let leads = GlassActiveGroup.leads(in: rows)
+        let found = Set(rows.filter { finds(context + Self.fields(of: $0)) }.map { leads[$0.id] ?? $0.id })
+        return rows.filter { found.contains(leads[$0.id] ?? $0.id) }
     }
 
     /// A row's own words: a running session's, something open here's, a shell's name and line.
@@ -83,11 +84,6 @@ struct GlassActiveSearch {
         case .open(let session): fields(of: session)
         case .shell(let shell): [shell.title, shell.detail]
         }
-    }
-
-    /// Which driver a row goes with: its own id, or its driver's.
-    private static func family(_ row: GlassActiveGroup.Row) -> String {
-        row.running.map { $0.lead ?? $0.id } ?? row.id
     }
 
     private func finds(_ fields: [String]) -> Bool {
