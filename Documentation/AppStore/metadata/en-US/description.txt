@@ -31,7 +31,7 @@ REMOTE DESKTOPS
 • On iPhone and iPad, a Magnifier that follows the pointer
 
 EDITOR
-• Files on this device or on a server, and projects with a file tree
+• Files on this device or on a server, and projects with a file tree; select several files to delete them together
 • Syntax highlighting for fifteen languages
 • Previews for Markdown (with Mermaid diagrams), HTML, SVG and CSV
 • Pictures, PDFs, video, audio and 3D models open as themselves
@@ -39,7 +39,7 @@ EDITOR
 
 EVERYWHERE YOU ARE
 • Your library, favorites, workgroups and projects sync through iCloud, and passwords and keys through iCloud Keychain. Keys made in the Secure Enclave never leave their device.
-• Active lists every open session on every device
+• Active lists every open session on every device, and Show All Windows can show only the terminals that need you
 • Widgets, Siri and Shortcuts, Spotlight and Handoff, and Controls on iPhone and iPad
 
 PRIVATE BY DESIGN

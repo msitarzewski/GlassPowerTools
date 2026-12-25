@@ -21,7 +21,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPLv3-c8102e" alt="Licence: GPLv3"></a>
   <img src="https://img.shields.io/badge/runs%20on-Vision%20Pro%20%7C%20Mac%20%7C%20iPad%20%7C%20iPhone-555" alt="Runs on Vision Pro, Mac, iPad and iPhone">
-  <a href="https://github.com/msitarzewski/GlassPowerTools/releases"><img src="https://img.shields.io/badge/Mac-0.4.700-2e7d32" alt="Mac: 0.4.700"></a>
+  <a href="https://github.com/msitarzewski/GlassPowerTools/releases"><img src="https://img.shields.io/badge/Mac-0.4.728-2e7d32" alt="Mac: 0.4.728"></a>
   <a href="https://github.com/sponsors/msitarzewski"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 </p>
 
@@ -133,7 +133,7 @@ The same app, with a local shell, menus and windows that are as see-through as y
     </td>
   </tr>
   <tr>
-    <td colspan="2"><sub><strong>Show All Windows.</strong> Every terminal tab and every other window at once, a group for each. Type to find one, choose it to go there, or drag a tab into another window. Press ⇧⌘\ or pinch in on a terminal.</sub></td>
+    <td colspan="2"><sub><strong>Show All Windows.</strong> Every terminal tab and every other window at once, a group for each. Type to find one, narrow them to the terminals that need you or have finished, choose one to go there, or drag a tab into another window. Press ⇧⌘\ or pinch in on a terminal.</sub></td>
   </tr>
 </table>
 
@@ -271,14 +271,16 @@ whole argument is on [the Why page](https://glasspowertools.com/why.html).
   images, PDFs, video, audio and 3D models open as themselves. Git, here or on a server: a diff
   viewer (unified or side by side, changed words highlighted), staging a file, a hunk or single lines,
   commit and amend, pull and push, the history with its graph, branches, stashes, tags, merges and
-  rebases with a conflict resolver, blame, and cloning. On the Mac it can be your default text editor.
+  rebases with a conflict resolver, blame, and cloning. Pick several files in a project and delete them
+  together, to the Trash on a Mac, with undo. On the Mac it can be your default text editor.
 - **Together:** a workgroup opens terminals on several machines with the databases and remote
   desktops you work beside them, each where it belongs, and brings back what is already open.
 - **Everywhere you are:** the library, favorites, workgroups and projects sync through iCloud, and
   credentials through iCloud Keychain; keys made in the Secure Enclave stay on their device. Your
   Library shows the time you spend on each machine, added up across your devices, and a Mac knows its
   own record in the library, so its Terminal opens a local shell rather than SSH to itself. Active
-  and Show All Windows show what is open and running on every device; widgets, Siri and Shortcuts,
+  and Show All Windows show what is open and running on every device, and Show All Windows can keep only the
+  terminals that need you, or only the finished ones; widgets, Siri and Shortcuts,
   Spotlight, Controls and Handoff reach your machines, and on the Mac so do the Finder's Services,
   toolbar button and Quick Actions, and Share ▸ Send to a Machine sends files to a machine (elsewhere,
   a Shortcuts action does). `ssh://` links connect to a machine in the library, or fill in a new one.
@@ -320,7 +322,7 @@ claims on the website were checked against the code and its test records.
 
 ## Status
 
-The Mac app is at 0.4.700 (its first release was 0.4.491): download it from
+The Mac app is at 0.4.728 (its first release was 0.4.491): download it from
 [glasspowertools.com](https://glasspowertools.com) or this repository's
 [releases](https://github.com/msitarzewski/GlassPowerTools/releases). It is signed with a Developer ID,
 notarized by Apple, and updates itself through Sparkle. It cannot be in the Mac App Store, because a

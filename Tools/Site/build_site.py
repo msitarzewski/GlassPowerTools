@@ -39,7 +39,7 @@ REPO = "https://github.com/msitarzewski/GlassPowerTools"
 
 # (output, nav label). Order is the header's order; pages without a label are footer links.
 NAV = [("index.html", "Overview"), ("why.html", "Why"), ("help/index.html", "Help"),
-       ("security.html", "Security")]
+       ("security.html", "Security"), ("get.html", "Get")]
 FOOTER = [("terminal.html", "Terminal"), ("databases.html", "Databases"), ("desktops.html", "Remote desktops"),
           ("editor.html", "Editor"), ("security.html", "Security"), ("privacy.html", "Privacy"),
           ("support.html", "Support"), ("help/index.html", "Help"), (REPO, "Source")]

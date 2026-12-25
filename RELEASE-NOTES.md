@@ -1,13 +1,13 @@
 # Release notes
 
-The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.700 (10 December 2026): a download from
+The Mac app's first release was 0.4.491 (20 October 2026), and the latest is 0.4.728 (25 December 2026): a download from
 [glasspowertools.com](https://glasspowertools.com), signed with a Developer ID, notarized by Apple, and
 updated through Sparkle. iPhone, iPad and Vision Pro builds go to a TestFlight beta by invitation; their
 first App Store release will be 1.0, and the Mac will be 1.0 then too. Builds are numbered 0.4.*n* until
 then. These notes say what the app holds and what changed in each build, and are kept current as the
 work lands. What is verified, and how, is in [memory-bank/progress.md](memory-bank/progress.md).
 
-## What it holds (0.4.726)
+## What it holds (0.4.728)
 
 ### One library of machines
 - Every machine you work on, once, with its services — Terminal, Database, Desktop — and Connect
@@ -21,7 +21,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 - Active lists what runs in tmux on your machines, on every device: under each machine, window by window, with an
   icon for each device a window is open on, and the sessions in no window; a search narrows it as you type. A window
   open on two of your devices is the same window on each, its tabs added, closed and moved on one following on the
-  others. Show All Windows lays out every window and tab as cards, grouped by machine, with live pictures.
+  others. Show All Windows lays out every window and tab as cards, grouped by machine, with live pictures, and
+  keeps only what needs you, or only what has finished, if you choose; so does a window's own overview.
 - The library, favorites, workgroups and projects sync through iCloud; credentials and trusted host
   keys through iCloud Keychain. Keys made in the Secure Enclave stay on their device. On iPhone, iPad and Vision
   Pro a change from another device is fetched and saved while the app is in the background.
@@ -134,6 +135,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   open as themselves. On the Mac it can be your default text editor. Undo and redo, Find and Replace
   (whole words too), Transformations and the spelling switches TextEdit has, with the same keys on iPad, iPhone
   and Vision Pro.
+- Several files chosen at once in a project (⌘-click and ⇧-click on a Mac, **Select** elsewhere) and deleted together:
+  to the Trash on a Mac, with undo; after a question on a server, iPhone, iPad and Vision Pro.
 - Return keeps the indent; indent and outdent, tabs or spaces file by file; ⌘/ comments lines out; line commands
   (move, duplicate, delete, join, sort). Unsaved changes come back after the app closes unexpectedly.
 - Git, on this Mac or on a server over the project's SSH connection: Source Control with a diff
@@ -169,6 +172,9 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 ## Recent builds
 
 ### 0.4.728 (24 December 2026)
+- **Mac release, 25 December 2026.** Includes everything since 0.4.700: agent tabs that move and fold together, Allow
+  Coordination from Vision Pro, iPad and iPhone, Plan Limits, Show All Windows' Needs You and Finished, choosing and
+  deleting several files in the Editor, and a remote Mac's desktop without the black blink.
 - **Choose several files in the Editor's file list, and delete them.** On a Mac, ⌘-click adds a file and ⇧-click takes
   everything between; **Move to Trash** (⌘⌫) is in the File menu and the files' own menu, and ⌘Z puts them back. On
   iPhone, iPad and Vision Pro, choose **Select** under the files, then the trash button. A server and those devices have
