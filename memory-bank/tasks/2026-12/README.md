@@ -193,4 +193,4 @@
 - 2026-12-23 — [Active's sub-tabs, and the filter in a window's overview](2026-12-23_active-subtabs-grid-filter.md): his two
   reports from the Duo on 0.4.726. Fixed and tested, in 0.4.727 on all three devices.
 - 2026-12-23 — [Choosing several files in the Editor, and deleting them](2026-12-23_editor-file-selection.md): his request;
-  ⌘- and ⇧-click, Select by touch, Move to Trash with undo (D128). Tested, in 0.4.728.
+  ⌘- and ⇧-click, Select by touch, Move to Trash with undo (D128). Tested, in 0.4.728 on all three devices.

@@ -2,7 +2,7 @@
 
 **Asked:** 2026-12-23: "The Editor needs the full Apple UX patterns for file selection (command-click, shift-click to
 multiselect, etc.). Use case... I want to delete (move to trash?) two files in the project view."
-**State:** implemented and tested 2026-12-23, committed 2026-12-24, in 0.4.728. Decision D128.
+**State:** implemented and tested 2026-12-23, committed 2026-12-24, in 0.4.728 on the Mac, Duo and headset (read back). Decision D128.
 
 ## What was there
 The file list held one selection, and each row had a tap gesture of its own, which took the clicks AppKit picks several
