@@ -6,6 +6,26 @@
     <description>Glass Power Tools for Mac updates</description>
     <language>en</language>
     <item>
+      <title>Glass Power Tools 0.4.728</title>
+      <pubDate>Fri, 25 Dec 2026 23:44:37 GMT</pubDate>
+      <sparkle:version>728</sparkle:version>
+      <sparkle:shortVersionString>0.4.728</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/msitarzewski/GlassPowerTools/releases/tag/v0.4.728</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h2>0.4.728</h2>
+<ul>
+  <li><b>See only what needs you.</b> Show All Windows, and a window's own overview, can keep only the terminals waiting for you, or only the ones whose agent has finished.</li>
+  <li><b>Choose several files in the Editor and delete them.</b> ⌘-click and ⇧-click pick them, ⌘⌫ moves them to the Trash, and ⌘Z puts them back. On a server, which has no Trash, it asks first.</li>
+  <li><b>An agent's tabs stay together.</b> They keep their place under the agent's tab, move with it to another window, and fold away under it with a click.</li>
+  <li><b>Plan Limits.</b> In the Coding Agent look, a ring around the agent's mark shows how much of its plan is left this week.</li>
+  <li><b>Allow a terminal on this Mac from Vision Pro, iPad or iPhone,</b> for an agent there to open tabs (agent tabs are a beta, off until you turn them on).</li>
+  <li><b>Screen Sharing:</b> no black blink as a Mac's desktop appears, and the session stays connected when Automatic quality makes the picture smaller.</li>
+  <li><b>Opening several local terminals at once</b> no longer stops the background app that keeps their permissions, such as for Documents. It takes effect when tmux next starts, for example after a restart.</li>
+</ul>
+<p>Everything in this build: <a href="https://github.com/msitarzewski/GlassPowerTools/blob/main/RELEASE-NOTES.md">the release notes</a>, and <a href="https://glasspowertools.com/help/">the help</a>.</p>]]></description>
+      <enclosure url="https://github.com/msitarzewski/GlassPowerTools/releases/download/v0.4.728/GlassPowerTools-0.4.728.zip" length="31383515" type="application/octet-stream" sparkle:edSignature="2KRXcLPG7aPPm/d5Z9eVLFfRWkkEqpd+ZCkrSbFP4U7Nec4C4u9lYA7sgMOZpo66g9GbW76mPloyMCcmETP4CA=="/>
+    </item>
+    <item>
       <title>Glass Power Tools 0.4.700</title>
       <pubDate>Thu, 10 Dec 2026 22:14:51 GMT</pubDate>
       <sparkle:version>700</sparkle:version>
