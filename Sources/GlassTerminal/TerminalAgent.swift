@@ -38,6 +38,9 @@ nonisolated enum TerminalAgent: String, CaseIterable, Sendable {
     case antigravity
     // 2026-11-24, the owner, of a terminal running Pi with no mark: Pi (earendil-works/pi, pi.dev).
     case pi
+    // 2026-12-26, the owner: "let's add perplexity to the detectable agents": Perplexity's own CLI
+    // (github.com/perplexityai/perplexity), not `pplx`, its search API's.
+    case perplexity
 
     var displayName: String {
         switch self {
@@ -71,6 +74,7 @@ nonisolated enum TerminalAgent: String, CaseIterable, Sendable {
         case .iFlow: "iFlow CLI"
         case .antigravity: "Antigravity CLI"
         case .pi: "Pi"
+        case .perplexity: "Perplexity"
         }
     }
 
@@ -116,9 +120,14 @@ nonisolated enum TerminalAgent: String, CaseIterable, Sendable {
     /// process `pi` (`process.title`). tmux names the program `node` (the kernel's name for it), and its command line
     /// reads `pi`, here or over SSH (measured on the owner's Mac, Pi 1.6.0). Only as a program: `pi` on npm is a
     /// package about the number, and `pi.py` a classic first script.
+    ///
+    /// Perplexity's installer links `~/.local/bin/perplexity` to one native program of that name, which tmux and the
+    /// process table both say. Only as a program: `perplexity.py` and `python3 -m …perplexity` measure a language
+    /// model's perplexity.
     private static let byProgramOnly: [String: TerminalAgent] = [
         "antigravity": .antigravity,
         "pi": .pi,
+        "perplexity": .perplexity,
     ]
 
     /// Hidden folders an agent installs itself into, so a program run from inside one is that agent
@@ -411,6 +420,9 @@ nonisolated enum TerminalAgent: String, CaseIterable, Sendable {
             // Not Lobe Icons': Pi's own one-colour mark, the press kit's badge (pi.dev/favicon.svg, 560 square,
             // three paths), in the 24-unit box of the others: each 140 a 6. Its letters "pi" on a 4 × 4 grid.
             ##"<svg fill="currentColor" fill-rule="evenodd" height="1em" style="flex:none;line-height:1" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M18 12H12V6H0V0H18V12ZM24 24H18V12H24V24ZM6 24H0V6H6V12H12V18H6V24Z"></path></svg>"##
+        case .perplexity:
+            // Lobe Icons @ `c71762f8`.
+            ##"<svg fill="currentColor" fill-rule="evenodd" height="1em" style="flex:none;line-height:1" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M19.785 0v7.272H22.5V17.62h-2.935V24l-7.037-6.194v6.145h-1.091v-6.152L4.392 24v-6.465H1.5V7.188h2.884V0l7.053 6.494V.19h1.09v6.49L19.786 0zm-7.257 9.044v7.319l5.946 5.234V14.44l-5.946-5.397zm-1.099-.08l-5.946 5.398v7.235l5.946-5.234V8.965zm8.136 7.58h1.844V8.349H13.46l6.105 5.54v2.655zm-8.982-8.28H2.59v8.195h1.8v-2.576l6.192-5.62zM5.475 2.476v4.71h5.115l-5.115-4.71zm13.219 0l-5.115 4.71h5.115v-4.71z"></path></svg>"##
         case .aider, .crush, .droid, .auggie, .plandex, .iFlow:
             nil
         }
@@ -439,6 +451,8 @@ nonisolated enum TerminalAgent: String, CaseIterable, Sendable {
         case .antigravity: 0x0EA5E9
         // Not in Agency Agents: the blue of Pi's own logo (pi.dev/logo.svg), the blue pi.dev's pages are accented in.
         case .pi: 0x4D9ABF
+        // Nor this: the colour Lobe Icons gives beside its mark.
+        case .perplexity: 0x22B8CD
         case .cursor, .kimi, .amp, .goose, .cline, .kiloCode, .openHands, .grok, .kiro, .trae, .qoder, .crush,
              .droid, .auggie, .plandex, .iFlow: nil
         }

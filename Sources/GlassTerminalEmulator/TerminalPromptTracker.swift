@@ -64,6 +64,23 @@ public struct TerminalRanCommand: Equatable, Sendable {
     }
 }
 
+/// A command that ended, as its shell's `D` said.
+public struct TerminalEndedCommand: Equatable, Sendable {
+    /// Its exit status; nil where the shell didn't give one.
+    public let status: Int?
+    /// It was running already when this terminal began to hear the shell (the app opened again on a tmux session): its
+    /// `D` is the first mark heard.
+    public let wasRunningBefore: Bool
+    /// Its command line, where the shell gave it.
+    public let command: String?
+
+    public init(status: Int?, wasRunningBefore: Bool = false, command: String? = nil) {
+        self.status = status
+        self.command = command
+        self.wasRunningBefore = wasRunningBefore
+    }
+}
+
 @MainActor
 public final class TerminalPromptTracker {
     public enum Phase: Equatable, Sendable {
@@ -84,6 +101,20 @@ public final class TerminalPromptTracker {
     public var onCommandRun: ((TerminalRanCommand) -> Void)?
     /// The last command's exit status (`D`); nil when the shell didn't give one.
     public var onCommandFinished: ((Int?) -> Void)?
+    /// Every command's end, one that was running before the first mark heard included.
+    public var onCommandEnded: ((TerminalEndedCommand) -> Void)?
+    /// Whether something the terminal's shell started is in front of it, by the process table; nil where that can't be
+    /// told (an SSH terminal).
+    public var programIsInFront: (() -> Bool?)?
+    /// Whether what the terminal's shell prints now reaches this tracker: a tmux session's does once its screen has been
+    /// read; nil outside tmux.
+    public var hearsSession: (() -> Bool?)?
+    /// Whether a command runs, by the shell's marks; nil where none was heard, or while a full-screen program shows,
+    /// whose marks aren't read.
+    public var commandIsRunning: Bool? {
+        guard phase != .unknown, terminal?.isCurrentBufferAlternate == false else { return nil }
+        return phase == .running
+    }
     /// Where the shell marks nothing: whether it is the program reading the keys now. Nil, or false, and the keys
     /// typed are neither offered suggestions nor kept: a line typed into another program can't be told from one
     /// typed at a prompt.
@@ -104,6 +135,8 @@ public final class TerminalPromptTracker {
     /// A `C` that said nothing of its command, and no cells to read it from: the `633;E` that follows it (fish
     /// sends its own `C` first) names it.
     private var awaitingCommandLine = false
+    /// The command that runs, from its `C` (or the `633;E` after it) until its `D`.
+    private var runningCommand: String?
 
     public init(terminal: Terminal) {
         self.terminal = terminal
@@ -159,6 +192,7 @@ public final class TerminalPromptTracker {
             pendingCommandLine = nil
             phase = .running
             inputStart = nil
+            runningCommand = command
             guard let command else {
                 awaitingCommandLine = true
                 return
@@ -168,12 +202,16 @@ public final class TerminalPromptTracker {
             ran(command, countedAtEnter: counted)
         case "D":
             let ran = phase == .running
+            let unheard = phase == .unknown
             phase = .prompt
             inputStart = nil
             pendingCommandLine = nil
             awaitingCommandLine = false
             countedAtEnter = nil
-            if ran { onCommandFinished?(fields.count > 1 ? Int(fields[1]) : nil) }
+            let status = fields.count > 1 ? Int(fields[1]) : nil
+            if ran { onCommandFinished?(status) }
+            if ran || unheard { onCommandEnded?(TerminalEndedCommand(status: status, wasRunningBefore: unheard, command: runningCommand)) }
+            runningCommand = nil
         default:
             break
         }
@@ -205,6 +243,7 @@ public final class TerminalPromptTracker {
         if phase == .running {
             guard awaitingCommandLine else { return }
             awaitingCommandLine = false
+            runningCommand = command
             let counted = countedAtEnter
             countedAtEnter = nil
             ran(command, countedAtEnter: counted)

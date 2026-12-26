@@ -196,3 +196,7 @@
   ⌘- and ⇧-click, Select by touch, Move to Trash with undo (D128). Tested, in 0.4.728 on all three devices.
 - 2026-12-25 — [0.4.728 as the Mac's release, and the site's Get page](2026-12-25_release-0.4.728.md): his "New build now,
   feature updates, and so on"; released on GitHub, the site live, TestFlight 728 in beta review.
+- 2026-12-26 — [`glass wait` tells pass from fail](2026-12-26_glass-wait-results.md): his request; exit statuses, and two
+  ways a running or missed command read as ended or passed, fixed. Tested; not yet in an installed build.
+- 2026-12-26 — [Perplexity among the recognised agents](2026-12-26_perplexity-agent.md): his request; its mark, and its state from
+  its title, since tmux drops the question it asks before reporting.

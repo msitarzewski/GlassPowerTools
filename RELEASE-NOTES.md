@@ -171,6 +171,15 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.729 (26 December 2026)
+- **Perplexity is recognised.** A terminal running Perplexity's CLI shows its mark, in its own colour with the Coding
+  Agent look, and its tab says when it is working, needs you, is done or failed, on every device.
+- **`glass wait` says whether a command passed.** It gives the exit status of the command a tab was opened with, says when
+  an agent stopped with an error, and ends with a status of its own that a script can test: 0 for a pass, 3 for a failure,
+  4 when the result isn't known.
+- **`glass wait` no longer takes a running shell script for one that has ended,** or a tab just opened for one that has
+  finished.
+
 ### 0.4.728 (24 December 2026)
 - **Mac release, 25 December 2026.** Includes everything since 0.4.700: agent tabs that move and fold together, Allow
   Coordination from Vision Pro, iPad and iPhone, Plan Limits, Show All Windows' Needs You and Finished, choosing and

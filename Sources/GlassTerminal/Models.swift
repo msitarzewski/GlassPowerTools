@@ -581,6 +581,7 @@ class TerminalSession: Identifiable, Hashable {
         didSet {
             let rules = GlassTerminalCapability.agent(of: self)?.screenRules
             if terminalHostModel.screenRules != rules { terminalHostModel.screenRules = rules }
+            terminalHostModel.noteSessionTitle(tmuxPane?.title)
         }
     }
     #if DEBUG

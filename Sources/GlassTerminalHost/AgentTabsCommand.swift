@@ -121,19 +121,42 @@ public nonisolated enum AgentTabs {
         /// wait: it ran out of time, and where each tab was then (`w7k2p: working, …`). `glass mcp` waits in shorter
         /// steps than an agent may ask for, under the agent's own limit for a tool call, and says to ask again.
         public var stillWaiting: String?
+        /// wait: how what it waited for turned out, where that can be told (`WaitResult`).
+        public var result: WaitResult?
         /// device: the app's signed word that it did what was asked (D124), which the asking device checks.
         public var proof: String?
 
         public init(ok: Bool, text: String? = nil, workers: [Worker]? = nil, stillWaiting: String? = nil,
-                    proof: String? = nil) {
+                    proof: String? = nil, result: WaitResult? = nil) {
             self.ok = ok
             self.text = text
             self.workers = workers
             self.stillWaiting = stillWaiting
             self.proof = proof
+            self.result = result
         }
 
         public static func refused(_ reason: String) -> Reply { Reply(ok: false, text: reason) }
+    }
+
+    /// How a tab turned out, for `wait`: the command it was opened with, by its exit status, or its agent stopped by an
+    /// error. An agent that finished a turn has none: whether its work is right isn't glass's to say.
+    public enum WaitResult: String, Codable, Sendable {
+        case passed
+        case failed
+        /// It ended and its exit status wasn't heard: never taken for a pass.
+        case unknown
+    }
+
+    /// What `glass` ends with when the app did what was asked: 0, but for a wait on something that failed (3) or whose
+    /// result isn't known (4). 1 is a refusal or a wait that ran out of time, 2 misuse.
+    public static func exitStatus(of reply: Reply) -> Int32 {
+        guard reply.ok else { return 1 }
+        switch reply.result {
+        case .failed?: return 3
+        case .unknown?: return 4
+        case .passed?, nil: return 0
+        }
     }
 
     // MARK: The command line
@@ -151,7 +174,9 @@ public nonisolated enum AgentTabs {
           glass read HANDLE [--lines N]
                 what the tab's screen shows (the last N lines, 60 by default)
           glass wait HANDLE… [--until needs-input|idle|done|exited|any] [--timeout SECONDS]
-                block until a tab gets there (counted from now); prints which and how
+                block until a tab gets there (counted from now); prints which and how. For a command, use
+                --until exited: "exited, status 0" is a pass. Ends with 0; 3 if the command or agent failed;
+                4 if it ended and its status isn't known; 1 if refused or out of time
           glass close HANDLE
                 end the tab and what runs in it
           glass mcp
@@ -279,7 +304,7 @@ public nonisolated enum AgentTabs {
 
     // MARK: Running
 
-    /// The command's whole program, ended with its status: 0 done, 1 refused or failed, 2 misused.
+    /// The command's whole program, ended with its status: `exitStatus(of:)`; 2 misused.
     public static func main(_ arguments: [String] = CommandLine.arguments) -> Never {
         if arguments.count > 1, arguments[1] == "mcp" { AgentTabsMCP.main(Array(arguments.dropFirst(2))) }
         var request: Request
@@ -309,7 +334,7 @@ public nonisolated enum AgentTabs {
             let text = output(of: reply, verb: request.verb)
             if reply.ok {
                 if !text.isEmpty { print(text) }
-                exit(0)
+                exit(exitStatus(of: reply))
             }
             FileHandle.standardError.write(Data((text + "\n").utf8))
             exit(1)

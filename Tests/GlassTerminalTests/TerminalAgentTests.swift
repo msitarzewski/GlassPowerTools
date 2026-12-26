@@ -174,6 +174,24 @@ struct TerminalAgentTests {
         #expect(TerminalAgent.pi.accent != nil && TerminalAgent.pi.logoSVG != nil)
     }
 
+    /// The owner (2026-12-26): "let's add perplexity to the detectable agents". On his Mac `~/.local/bin/perplexity`
+    /// links to a native program in `~/.local/share/perplexity/cli/versions/<version>/`; tmux says `perplexity`.
+    @Test("Perplexity by its program; its search tool, and scripts that measure a model's perplexity, are not it")
+    @MainActor func perplexity() {
+        func told(_ line: String, program: String? = nil) -> TerminalAgent? {
+            TerminalAgent.identify(program: program, arguments: TerminalAgent.identifyingWords(line))
+        }
+        #expect(TerminalAgent.identify(program: "perplexity", arguments: nil) == .perplexity, "as tmux names it")
+        #expect(told("perplexity") == .perplexity, "a local terminal")
+        #expect(told("/Users/someone/.local/share/perplexity/cli/versions/2026.12.25.1+a0/perplexity computer") == .perplexity)
+        #expect(TerminalAgent.identify(program: "pplx", arguments: nil) == nil, "the search API's command, no agent")
+        #expect(TerminalAgent.identify(program: "llama-perplexity", arguments: nil) == nil, "llama.cpp's measure")
+        #expect(told("python3 perplexity.py --model m", program: "python3") == nil)
+        #expect(told("python3 -m perplexity", program: "python3") == nil)
+        #expect(told("node /x/node_modules/perplexity/index.js", program: "node") == nil)
+        #expect(TerminalAgent.perplexity.accent != nil && TerminalAgent.perplexity.logoSVG != nil)
+    }
+
     /// Hermes Agent, on another machine, went unmarked (the owner, 2026-10-14, with a picture):
     /// a Python agent can be launched by a shell script, as a module, or by a runner.
     @Test("an agent launched as a Python module, by a runner, or by a shell script is told, and inline code never kept")

@@ -7,6 +7,7 @@
 //  their question first, and inside tmux tmux answers DA1 before the app can (VM runs, 2026-11-27): their tabs say
 //  nothing. Their screens do: a dialog's footer when they wait for the user, Claude Code's "esc to interrupt" while it
 //  works. Read from the last rows with text, as output settles; a program's own reports always come first.
+//  Perplexity's say it in the title it sets, by a mark before the name (2026-12-26).
 //
 
 import Foundation
@@ -62,6 +63,10 @@ public struct TerminalScreenRules: Equatable, Sendable {
     /// How many of the last rows with text (above the helpers' list) the footer takes.
     public var footerRows: Int
 
+    /// What the title it sets begins with in each state, a space after it; empty for a program whose title doesn't say.
+    /// A title with none of them says nothing, rather than "at rest": the person may have turned the titles off.
+    public var titleMarks: [String: TerminalProgramState]
+
     /// A permission mode: its name as the program's own option takes it, and the words its footer shows it by.
     public struct Mode: Equatable, Sendable {
         public var name: String
@@ -74,7 +79,8 @@ public struct TerminalScreenRules: Equatable, Sendable {
     }
 
     public init(app: String, needsYou: [String], working: [String], idleWhenNeither: Bool, rows: Int = 10,
-                helpers: Helpers? = nil, takesLateAnswer: Bool = false, modes: [Mode] = [], footerRows: Int = 2) {
+                helpers: Helpers? = nil, takesLateAnswer: Bool = false, modes: [Mode] = [], footerRows: Int = 2,
+                titleMarks: [String: TerminalProgramState] = [:]) {
         self.app = app
         self.needsYou = needsYou
         self.working = working
@@ -84,6 +90,13 @@ public struct TerminalScreenRules: Equatable, Sendable {
         self.takesLateAnswer = takesLateAnswer
         self.modes = modes
         self.footerRows = footerRows
+        self.titleMarks = titleMarks
+    }
+
+    /// The state its title's mark says; nil for a title without one, or none.
+    public func state(ofTitle title: String?) -> TerminalProgramState? {
+        guard let title, let space = title.firstIndex(of: " ") else { return nil }
+        return titleMarks[String(title[..<space])]
     }
 
     /// The permission mode the footer shows; nil when it shows none of them (a dialog in its place, say).
@@ -179,4 +192,15 @@ public extension TerminalScreenRules {
         working: [],
         idleWhenNeither: false,
         takesLateAnswer: true)
+
+    /// Perplexity 2026.12.25 (the VM, 2026-12-26): it asks `7501;?` beside DA1 and reports only when answered before
+    /// it; an answer 0.3, 1 or 3 s late changes nothing, and it has no switch. Its title says the state on any
+    /// terminal: "… working ? waiting ✓ done ✗ failed", then the session's name (its `/config title`). A session that
+    /// hasn't run a turn has no mark. `tui.title = off` sets no title.
+    static let perplexity = TerminalScreenRules(
+        app: "perplexity",
+        needsYou: [],
+        working: [],
+        idleWhenNeither: false,
+        titleMarks: ["…": .working, "?": .blocked, "✓": .done, "✗": .error])
 }

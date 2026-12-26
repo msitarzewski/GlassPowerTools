@@ -76,6 +76,7 @@ extension TerminalAgent {
         switch self {
         case .claudeCode: .claudeCode
         case .antigravity: .antigravity
+        case .perplexity: .perplexity
         default: nil
         }
     }

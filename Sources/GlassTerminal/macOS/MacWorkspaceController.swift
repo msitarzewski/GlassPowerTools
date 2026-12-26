@@ -1062,7 +1062,7 @@ final class MacWorkspaceController {
         }
     }
 
-    private func setPaneContext(_ context: MacWorkspacePaneContext, for paneID: UUID) {
+    func setPaneContext(_ context: MacWorkspacePaneContext, for paneID: UUID) {
         guard !isClosed, state.root?.pane(id: paneID) != nil else { return }
         let folderChanged = paneContextByPaneID[paneID]?.directory != context.directory
         if paneContextByPaneID[paneID] != context { paneContextByPaneID[paneID] = context }
@@ -1076,6 +1076,7 @@ final class MacWorkspaceController {
         guard let model = sessionsByPaneID[paneID]?.terminalHostModel ?? localRuntimesByPaneID[paneID]?.model else { return }
         let rules = agent(for: paneID)?.screenRules
         if model.screenRules != rules { model.screenRules = rules }
+        model.noteSessionTitle(paneContextByPaneID[paneID]?.title)
     }
 
     // MARK: Repository and branch (W11, 2026-10-09)

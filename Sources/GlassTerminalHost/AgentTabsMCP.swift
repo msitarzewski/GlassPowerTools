@@ -264,7 +264,8 @@ public nonisolated final class AgentTabsMCP: @unchecked Sendable {
                             "description": "The tabs, as open_tab named them."] as [String: Any],
                 "until": ["type": "string", "enum": AgentTabs.Until.allCases.map(\.rawValue),
                           "description": "needs-input (a permission, a question, a login), idle (at rest), done "
-                            + "(finished a piece of work), exited, or any change. Default: any."] as [String: Any],
+                            + "(finished a piece of work), exited, or any change. Default: any. For a command "
+                            + "rather than an agent use exited: the answer gives its exit status, 0 for a pass."] as [String: Any],
                 "timeout_seconds": ["type": "number", "exclusiveMinimum": 0,
                                     "description": "The longest to wait in all. Default: 30 minutes."] as [String: Any],
              ], required: ["handles"], readOnly: true, destructive: false),

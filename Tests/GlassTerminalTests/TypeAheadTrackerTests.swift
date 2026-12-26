@@ -31,6 +31,23 @@ struct TypeAheadTrackerTests {
     private static func d(_ status: Int) -> String { "\u{1B}]133;D;\(status)\u{07}" }
     private static func e(_ command: String) -> String { "\u{1B}]633;E;\(command)\u{07}" }
 
+    @Test("a command's end: its status; one running before the first mark says so; a prompt alone ends nothing")
+    func commandEnds() {
+        let (terminal, tracker) = terminal()
+        var ended: [TerminalEndedCommand] = []
+        tracker.onCommandEnded = { ended.append($0) }
+        #expect(tracker.commandIsRunning == nil, "no mark heard")
+        feed(terminal, Self.d(2) + Self.a + "$ " + Self.b)
+        #expect(ended == [TerminalEndedCommand(status: 2, wasRunningBefore: true)])
+        #expect(tracker.commandIsRunning == false)
+        feed(terminal, "make\r\n" + Self.c)
+        #expect(tracker.commandIsRunning == true)
+        feed(terminal, "\u{1B}[?1049h")
+        #expect(tracker.commandIsRunning == nil, "a full-screen program: marks aren't read")
+        feed(terminal, "\u{1B}[?1049l" + Self.d(0) + Self.a + "$ " + Self.b)
+        #expect(ended.last == TerminalEndedCommand(status: 0, command: "make") && ended.count == 2)
+    }
+
     @Test("with shell integration: the line from where typing began, the command run, its exit status")
     func integration() {
         let (terminal, tracker) = terminal()

@@ -424,9 +424,10 @@ public final class TerminalProgramStatus {
     /// What the screen shows, for a program that reports nothing itself (Claude Code, Antigravity in tmux): kept as
     /// its root record, so the tab, its unseen finish and Get Info say it as they say a report. Nil rules, or rules
     /// that can't tell, take back what the screen said.
-    public func readScreen(_ screen: [String], rules: TerminalScreenRules?) {
+    /// `title` is the one the program set, for one that says its state there (`titleMarks`).
+    public func readScreen(_ screen: [String], title: String? = nil, rules: TerminalScreenRules?) {
         guard !heardProgram else { return }
-        guard let rules, let state = rules.state(of: screen) else {
+        guard let rules, let state = rules.state(ofTitle: title) ?? rules.state(of: screen) else {
             if permissionMode != nil { permissionMode = nil }
             if readsScreen {
                 readsScreen = false

@@ -81,6 +81,15 @@ final class MacAgentTabs {
     var defaultWait: Duration = .seconds(1_800)
     /// How long a tab's program may still be its shell after `open` typed a command into it: the agent starting.
     var startGrace: Duration = .seconds(20)
+    /// Whether something runs in a tab in front of its shell, by the process table or the shell's own marks.
+    var commandRuns: (Place) -> Bool = { place in
+        let model = place.tab.localRuntime(for: place.paneID)?.model
+        return model?.programIsInFront == true || model?.commandIsRunning == true
+    }
+    /// Whether a tab's terminal hears what its session prints now (`SwiftTermHostModel.hearsSession`).
+    var hears: (MacWorkspaceController) -> Bool = { tab in
+        tab.focusedPaneID.flatMap { tab.localRuntime(for: $0)?.model.hearsSession } == true
+    }
     /// How long `open` waits for the tab's terminal to join its session before typing the command.
     var attachWait: Duration = .seconds(10)
     var now: () -> ContinuousClock.Instant = { ContinuousClock.now }
@@ -124,6 +133,11 @@ final class MacAgentTabs {
     /// `open` typed its command.
     private var sentAt: [UUID: Turns] = [:]
     private var startedAt: [UUID: ContinuousClock.Instant] = [:]
+    /// Per worker tab: the command `open` typed, and how many had ended there before it, which makes it the next to end;
+    /// the tabs whose command was seen running; and those whose end a `wait` for any change has told.
+    private var typedCommands: [UUID: (line: String, endedBefore: Int)] = [:]
+    private var seenRunning: Set<UUID> = []
+    private var endTold: Set<UUID> = []
 
     /// A tab's terminal in this Mac's tmux.
     struct Place {
@@ -481,6 +495,13 @@ final class MacAgentTabs {
                       .trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0) < 1 {
                 await pause(.milliseconds(100))
             }
+            // Nor before it hears the session: joined, it still reads the screen, and a command over by then ended
+            // unheard (the VM run, 2026-12-26: `true` and `false`, "status unknown").
+            while now() < joinBy, !hears(tab) { await pause(.milliseconds(50)) }
+            if hears(tab) {
+                typedCommands[tab.workspaceID] = (command, tab.focusedPaneID
+                    .flatMap { tab.localRuntime(for: $0)?.model.endedCommands.count } ?? 0)
+            }
             // Typed into its shell as a person would, so the person sees what started.
             _ = tmux(["send-keys", "-t", "=" + session + ":", "-l", "--", command])
             _ = tmux(["send-keys", "-t", "=" + session + ":", "Enter"])
@@ -647,11 +668,52 @@ final class MacAgentTabs {
         case .finished?, .failed?: return .done
         case .idle?: return .atRest
         case nil:
+            let id = place.tab.workspaceID
+            // Asked before the program's name: a shell script goes by its shell's.
+            if commandRuns(place) {
+                seenRunning.insert(id)
+                return place.tab.isWorking ? .underway : .atRest
+            }
+            if openedCommandEnd(of: place) != nil { return .exited }
             let program = place.tab.paneContextByPaneID[place.paneID]?.program
             if let program, Self.shells.contains((program as NSString).lastPathComponent.trimmingCharacters(in: ["-"])) {
+                // Just after `open`, the shell is its command still starting.
+                if !seenRunning.contains(id), let started = startedAt[id], now() < started + startGrace { return .underway }
                 return .exited
             }
             return place.tab.isWorking ? .underway : .atRest
+        }
+    }
+
+    /// How the command a tab was opened with ended; nil while it runs, or where its end wasn't heard. The first to end
+    /// after `open` typed it, and only if it is that command: never one a person ran there later, though the opened
+    /// one's end went unheard (the VM run, 2026-12-26: a later `true` read as a pass). Where which command was typed
+    /// isn't known (the app started again since), only one that was running already when it was first heard counts.
+    func openedCommandEnd(of place: Place) -> TerminalEndedCommand? {
+        guard let ended = place.tab.localRuntime(for: place.paneID)?.model.endedCommands else { return nil }
+        guard let typed = typedCommands[place.tab.workspaceID] else {
+            return ended.first.flatMap { $0.wasRunningBefore ? $0 : nil }
+        }
+        guard ended.count > typed.endedBefore else { return nil }
+        let next = ended[typed.endedBefore]
+        func trimmed(_ line: String) -> String { line.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return next.command.map { trimmed($0) == trimmed(typed.line) } ?? next.wasRunningBefore ? next : nil
+    }
+
+    /// What `wait` answers of a tab that got there: its words, and how it turned out where that can be told.
+    func outcome(of place: Place, now: Phase) -> (words: String, result: AgentTabs.WaitResult?) {
+        switch now {
+        case .exited:
+            guard let status = openedCommandEnd(of: place)?.status else { return ("exited, status unknown", .unknown) }
+            return ("exited, status \(status)", status == 0 ? .passed : .failed)
+        case .done, .atRest:
+            // From the program's own record, not the tab's bar, which an error leaves once the tab is seen.
+            if case .error(let detail)? = place.tab.localRuntime(for: place.paneID)?.model.programStatus.activity {
+                return (detail.map { "failed: \($0)" } ?? "failed", .failed)
+            }
+            return (Self.word(now), nil)
+        case .underway, .needsInput:
+            return (Self.word(now), nil)
         }
     }
 
@@ -664,8 +726,9 @@ final class MacAgentTabs {
         switch until {
         case .needsInput: return now == .needsInput
         case .exited: return now == .exited
-        case .done: return (now == .done && (sawUnderway || start != .done)) || (atRest && ended)
-        case .idle: return atRest && (sawUnderway || ended)
+        // Ended, it will never be done or idle: told so, rather than waited for until time runs out.
+        case .done: return (now == .done && (sawUnderway || start != .done)) || (atRest && ended) || now == .exited
+        case .idle: return (atRest && (sawUnderway || ended)) || now == .exited
         case .any: return now != start || ended
         }
     }
@@ -696,12 +759,20 @@ final class MacAgentTabs {
                 if now == .underway || now == .needsInput || turns.begun > watched[index].from.begun {
                     watched[index].sawUnderway = true
                 }
+                let id = watched[index].place.tab.workspaceID
+                // A command over before the wait was asked is a change too, told once: other tabs may be watched.
+                let endedUntold = until == .any && now == .exited && !endTold.contains(id)
+                    && openedCommandEnd(of: watched[index].place) != nil
                 let restedSinceRestart = resumed && (until == .done || until == .idle) && (now == .atRest || now == .done)
-                if restedSinceRestart
+                if restedSinceRestart || endedUntold
                     || Self.reached(until, now: now, start: watched[index].start, sawUnderway: watched[index].sawUnderway,
                                     ended: turns.ended > watched[index].from.ended) {
-                    sentAt[watched[index].place.tab.workspaceID] = nil
-                    return AgentTabs.Reply(ok: true, text: "\(watched[index].handle): \(Self.word(now))")
+                    sentAt[id] = nil
+                    if now == .exited { endTold.insert(id) }
+                    let outcome = outcome(of: watched[index].place, now: now)
+                    var reply = AgentTabs.Reply(ok: true, text: "\(watched[index].handle): \(outcome.words)")
+                    reply.result = outcome.result
+                    return reply
                 }
             }
             await pause(.milliseconds(500))
@@ -730,6 +801,9 @@ final class MacAgentTabs {
         _ = tmux(["kill-session", "-t", "=" + place.session])
         sentAt[place.tab.workspaceID] = nil
         startedAt[place.tab.workspaceID] = nil
+        typedCommands[place.tab.workspaceID] = nil
+        seenRunning.remove(place.tab.workspaceID)
+        endTold.remove(place.tab.workspaceID)
         closeTab(place.window, place.tab.workspaceID)
         return AgentTabs.Reply(ok: true, text: "Closed \(handle).")
     }

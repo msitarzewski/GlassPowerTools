@@ -104,6 +104,7 @@ struct MacAgentTabsTests {
         agentTabs.isSharedServer = { _ in false }
         agentTabs.codexNameWait = .zero
         agentTabs.pause = { _ in }
+        agentTabs.hears = { _ in true }
         agentTabs.restWait = .zero
         agentTabs.closeTab = { _, id in fake.closed.append(id) }
         agentTabs.coordinationKey = { Self.deviceKey }
@@ -678,6 +679,113 @@ struct MacAgentTabsTests {
         }
     }
 
+    /// A worker tab running a command, not an agent; the caller's `wait` on it.
+    private func withCommand(_ body: (Rig, String, SwiftTermHostModel, @escaping (AgentTabs.Until?) async -> AgentTabs.Reply)
+        async throws -> Void) async throws {
+        try await withRig(tabs: 1) { rig in
+            let caller = rig.window.tabs[0]
+            allow(caller, in: rig.window)
+            let handle = try #require(await rig.ask(.open, from: caller) { $0.command = ["make", "test"] }.text)
+            let model = try model(of: rig.window.tabs[1])
+            rig.tabs.pause = { _ in try? await Task.sleep(for: .milliseconds(20)) }
+            try await body(rig, handle, model) { until in
+                await rig.ask(.wait, from: caller) { $0.handles = [handle]; $0.until = until; $0.timeout = 0.2 }
+            }
+        }
+    }
+
+    @Test("wait on a command: passed or failed by its exit status, unknown when none was heard, whatever it waits for",
+          arguments: [(0, "exited, status 0", AgentTabs.WaitResult.passed), (2, "exited, status 2", .failed),
+                      (nil, "exited, status unknown", .unknown)] as [(Int?, String, AgentTabs.WaitResult)])
+    func waitTellsPassFromFail(status: Int?, words: String, result: AgentTabs.WaitResult) async throws {
+        try await withCommand { rig, handle, model, wait in
+            rig.tabs.commandRuns = { _ in true }
+            for until in [AgentTabs.Until.exited, .done] {
+                #expect(await wait(until).text?.hasPrefix("Timed out") == true, "still running")
+            }
+            rig.tabs.commandRuns = { _ in false }
+            model.noteEnded(TerminalEndedCommand(status: status, command: "make test"))
+            let answer = AgentTabs.Reply(ok: true, text: "\(handle): \(words)", result: result)
+            #expect(await wait(.any) == answer, "over before the wait was asked")
+            #expect(await wait(.any).text?.hasPrefix("Timed out") == true, "any change: told once")
+            for until in [AgentTabs.Until.exited, .done, .idle] { #expect(await wait(until) == answer) }
+            // Someone types another command there: the answer stays the opened one's.
+            model.noteEnded(TerminalEndedCommand(status: status == 0 ? 1 : 0, command: "make test"))
+            #expect(await wait(.exited) == answer)
+        }
+    }
+
+    @Test("the opened command's end unheard: another command ending there isn't its result")
+    func waitNeverTakesAnothersResult() async throws {
+        try await withCommand { rig, handle, model, wait in
+            rig.tabs.startGrace = .zero
+            rig.window.tabs[1].setPaneContext(MacWorkspacePaneContext(program: "zsh"),
+                                              for: try #require(rig.window.tabs[1].focusedPaneID))
+            for command in ["true", nil] {
+                model.noteEnded(TerminalEndedCommand(status: 0, command: command))
+                #expect(await wait(.exited) == AgentTabs.Reply(ok: true, text: "\(handle): exited, status unknown", result: .unknown))
+            }
+        }
+    }
+
+    @Test("open types only once the tab's terminal hears its session")
+    func openWaitsToHear() async throws {
+        try await withRig(tabs: 1) { rig in
+            let caller = rig.window.tabs[0]
+            allow(caller, in: rig.window)
+            var looks = 0
+            rig.tabs.hears = { _ in
+                looks += 1
+                if looks < 4 { #expect(!rig.fake.calls.contains { $0.first == "send-keys" }) }
+                return looks >= 4
+            }
+            #expect(await rig.ask(.open, from: caller) { $0.command = ["true"] }.ok)
+            #expect(looks >= 4 && rig.fake.calls.contains { $0.first == "send-keys" })
+        }
+    }
+
+    @Test("a tab just opened, its shell still in front, hasn't ended; after its time to start, it has, status unknown")
+    func waitRightAfterOpen() async throws {
+        try await withCommand { rig, handle, model, wait in
+            let tab = rig.window.tabs[1]
+            let place = MacAgentTabs.Place(window: rig.window, tab: tab, paneID: try #require(tab.focusedPaneID), session: "s")
+            tab.setPaneContext(MacWorkspacePaneContext(program: "-zsh"), for: place.paneID)
+            #expect(rig.tabs.phase(of: place) == .underway)
+            #expect(await wait(.exited).text?.hasPrefix("Timed out") == true)
+            // A bash script goes by its shell's name while it runs.
+            rig.tabs.commandRuns = { _ in true }
+            rig.tabs.startGrace = .zero
+            tab.setPaneContext(MacWorkspacePaneContext(program: "bash"), for: place.paneID)
+            #expect(rig.tabs.phase(of: place) != .exited)
+            rig.tabs.commandRuns = { _ in false }
+            #expect(await wait(.exited) == AgentTabs.Reply(ok: true, text: "\(handle): exited, status unknown", result: .unknown))
+        }
+    }
+
+    @Test("after the app started again, only a command that ran through it has a result")
+    func waitAfterRestartOnlyTheSameCommand() async throws {
+        try await withRig(tabs: 2) { rig in
+            for (tab, first, expected) in [(rig.window.tabs[0], TerminalEndedCommand(status: 0), nil),
+                                           (rig.window.tabs[1], TerminalEndedCommand(status: 3, wasRunningBefore: true), 3)]
+                as [(MacWorkspaceController, TerminalEndedCommand, Int?)] {
+                let place = MacAgentTabs.Place(window: rig.window, tab: tab, paneID: try #require(tab.focusedPaneID), session: "s")
+                try model(of: tab).noteEnded(first)
+                try model(of: tab).noteEnded(TerminalEndedCommand(status: 0))
+                #expect(rig.tabs.openedCommandEnd(of: place)?.status == expected, "someone's own command since isn't it")
+            }
+        }
+    }
+
+    @Test("an agent stopped by an error reads as failed, seen or not", arguments: [true, false])
+    func waitOnAnAgentsError(inSight: Bool) async throws {
+        try await withCommand { rig, handle, model, wait in
+            model.programStatus.isInSight = inSight
+            model.programStatus.receive(Array("state=working:app=pi".utf8))
+            rig.tabs.pause = { _ in model.programStatus.receive(Array("state=error:app=pi:msg=bm8gcXVvdGE=".utf8)) }
+            #expect(await wait(.done) == AgentTabs.Reply(ok: true, text: "\(handle): failed: no quota", result: .failed))
+        }
+    }
+
     /// Claude Code 2.1.332 as its screen shows it (a capture of one of the owner's tabs, 2026-11-28): "esc to interrupt"
     /// is in the footer now, not the spinner's line.
     private static let claudeWorking = ["✳ Seasoning… (8s · ↓ 1.2k tokens)", String(repeating: "─", count: 40), "❯ ",
@@ -1195,6 +1303,15 @@ struct AgentTabsCommandTests {
         let workers = [AgentTabs.Worker(handle: "w2kx", name: "tests", agent: "Codex", state: "working")]
         #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: workers), verb: .list) == "w2kx\ttests\tCodex\tworking\t-")
         #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: []), verb: .list) == "No tabs opened from this one.")
+    }
+
+    @Test("glass ends with 0 only where nothing failed or is unknown; a refusal stays 1")
+    func exitStatus() {
+        #expect(AgentTabs.exitStatus(of: AgentTabs.Reply(ok: true)) == 0)
+        #expect(AgentTabs.exitStatus(of: AgentTabs.Reply(ok: true, result: .passed)) == 0)
+        #expect(AgentTabs.exitStatus(of: AgentTabs.Reply(ok: true, result: .failed)) == 3)
+        #expect(AgentTabs.exitStatus(of: AgentTabs.Reply(ok: true, result: .unknown)) == 4)
+        #expect(AgentTabs.exitStatus(of: .refused("no")) == 1)
     }
 
     @Test("glass device: one signed request, passed as given; its output always a line the device reads")

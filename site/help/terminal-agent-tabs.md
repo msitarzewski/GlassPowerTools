@@ -9,7 +9,7 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 
 - **A Mac.** The agent that drives other tabs, and the tabs it opens, are the Mac's own local terminals. Your other devices show them, and can allow a tab there too (see [Allow a tab from Vision Pro, iPad or iPhone](#allow-a-tab-from-vision-pro-ipad-or-iphone)).
 - **Local terminals kept in tmux:** in Settings, choose **Terminal** and, under **tmux**, turn on **Keep local terminals running with tmux** (see [Keep terminals running with tmux](terminal-tmux.md)).
-- **An agent that runs in a terminal**, such as Claude Code, Codex, OpenCode, Pi or Antigravity's CLI.
+- **An agent that runs in a terminal**, such as Claude Code, Codex, OpenCode, Pi, Perplexity or Antigravity's CLI.
 
 ## Turn it on
 
@@ -43,10 +43,34 @@ When it can't be done, an alert says why and what to do.
 | `glass list` | The tabs this one opened: handle, name, agent and state, with background agents at work, and for Claude Code its permission mode as its screen shows it, such as `auto` or `manual`. |
 | `glass send HANDLE TEXT` | Types `TEXT` into that tab and presses Enter, once the agent there is at rest. `--file FILE` or `-` sends a file or what comes in on standard input; `--no-submit` leaves Enter unpressed. |
 | `glass read HANDLE [--lines N]` | What that tab's screen shows: its last 60 lines, or `N`. |
-| `glass wait HANDLE… [--until needs-input\|idle\|done\|exited\|any] [--timeout SECONDS]` | Waits until one of the tabs gets there and says which and how. A turn that began and ended since the last message was sent still counts. Waits up to 30 minutes unless told otherwise. |
+| `glass wait HANDLE… [--until needs-input\|idle\|done\|exited\|any] [--timeout SECONDS]` | Waits until one of the tabs gets there and says which and how, with [pass or fail](#pass-or-fail) where it can tell. A turn that began and ended since the last message was sent still counts. Waits up to 30 minutes unless told otherwise. |
 | `glass close HANDLE` | Ends that tab and what runs in it. |
 
 What `glass send` types arrives as one paste, after a line such as *From Claude Code in tab ‘review’:*, followed by one Enter. It's never typed twice.
+
+## Pass or fail
+
+To run a command rather than an agent and learn how it went, open it in a tab and wait until it has exited:
+
+```
+tab=$(glass open -- make test)
+glass wait "$tab" --until exited
+```
+
+`glass wait` prints the command's exit status, and ends with a status of its own that a script can test:
+
+| It prints | It ends with | What it means |
+|---|---|---|
+| `wk7p2: exited, status 0` | 0 | The command passed. |
+| `wk7p2: exited, status 2` | 3 | The command failed, here with status 2. |
+| `wk7p2: failed: no quota left` | 3 | The agent in the tab stopped with an error. |
+| `wk7p2: exited, status unknown` | 4 | It ended, and how wasn't heard. Look at the tab: this is never a pass. |
+| *Timed out waiting…*, or why it was refused | 1 | It isn't there yet, or `glass` couldn't ask. |
+
+- **Use `--until exited` for a command.** Without it, a command that goes quiet for a moment can answer `idle` while it still runs.
+- **An agent that says it's done ends with 0.** That means its turn is over, not that its work is right.
+- **The result is the command's the tab was opened with**, even if you type another there later.
+- **The status comes from the shell.** zsh, the Mac's own, gives it without any setup, in tabs opened since the app's shell integration was on. With another shell, the status is unknown unless that shell marks its commands (OSC 133).
 
 ## glass's tools
 

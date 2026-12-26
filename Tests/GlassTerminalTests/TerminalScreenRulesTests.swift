@@ -218,11 +218,76 @@ struct TerminalScreenRulesTests {
         #expect(typed == 0, "no answer counts as typing")
     }
 
-    @Test("the agents with rules: Claude Code and Antigravity; those that report get none")
+    @Test("the agents with rules: Claude Code, Antigravity and Perplexity; those that report get none")
     func agents() {
         #expect(TerminalAgent.claudeCode.screenRules == .claudeCode)
         #expect(TerminalAgent.antigravity.screenRules == .antigravity)
+        #expect(TerminalAgent.perplexity.screenRules == .perplexity)
         for agent in [TerminalAgent.codex, .openCode, .pi] { #expect(agent.screenRules == nil, "\(agent)") }
+    }
+
+    // MARK: Perplexity's title (2026.12.25, 2026-12-26)
+
+    /// Its own words for the marks (`/config title`): "the session's name · … working ? waiting ✓ done ✗ failed", its
+    /// sample "✓ Fix login retry"; a session with no turn yet is named by its folder, no mark.
+    @Test("Perplexity: its title's mark says its state; a title without one says nothing")
+    func perplexityTitle() {
+        let rules = TerminalScreenRules.perplexity
+        #expect(rules.state(ofTitle: "… Fix login retry") == .working)
+        #expect(rules.state(ofTitle: "? Fix login retry") == .blocked)
+        #expect(rules.state(ofTitle: "✓ Fix login retry") == .done)
+        #expect(rules.state(ofTitle: "✗ Fix login retry") == .error)
+        for title in ["shop", "Fix … retry", "?Fix", "✓", "", nil] as [String?] {
+            #expect(rules.state(ofTitle: title) == nil, "\(title ?? "none")")
+        }
+        #expect(rules.state(of: ["Ask anything · / for commands · ! for shell"]) == nil, "its screen isn't read")
+        #expect(TerminalScreenRules.claudeCode.state(ofTitle: "✓ Fix login retry") == nil, "its mark, no other agent's")
+    }
+
+    @Test("a turn told by the title alone: working, needs you, working, then a finish out of sight; its end takes it back")
+    func perplexityTurn() {
+        let model = SwiftTermHostModel()
+        let status = model.programStatus
+        model.updateTerminalTitle("… Fix login retry")
+        #expect(status.records.isEmpty, "the agent not known yet")
+        model.screenRules = .perplexity
+        #expect(status.activity == .working(detail: nil) && status.root?.app == "perplexity", "known: its title read")
+        model.updateTerminalTitle("? Fix login retry")
+        #expect(TerminalTabActivity.of([status]) == .needsYou(nil) && status.needsYouUnseen)
+        model.updateTerminalTitle("… Fix login retry")
+        #expect(!status.needsYouUnseen)
+        model.updateTerminalTitle("✓ Fix login retry")
+        #expect(TerminalTabActivity.of([status]) == .finished(nil))
+        #expect(status.turnsBegun == 1 && status.turnsEnded == 1, "one turn, its question in it")
+        model.updateTerminalTitle("shop")
+        #expect(status.records.isEmpty, "a new session: nothing said")
+        model.updateTerminalTitle("… Next")
+        model.screenRules = nil
+        #expect(status.records.isEmpty, "the agent left the tab")
+    }
+
+    @Test("a title set before this terminal attached comes from tmux; one just heard here stands against an older read")
+    func perplexityTitleFromTmux() {
+        let model = SwiftTermHostModel()
+        model.screenRules = .perplexity
+        model.noteSessionTitle("? Fix login retry")
+        #expect(model.programStatus.activity == .needsYou(kind: nil, detail: nil), "the app reopened: tmux kept the title")
+        model.updateTerminalTitle("… Fix login retry")
+        model.updateTerminalTitle("✓ Fix login retry")
+        model.noteSessionTitle("… Fix login retry")
+        #expect(model.programStatus.root?.state == .done, "a read begun before the finish, answered after it")
+        model.noteSessionTitle("? Fix login retry", at: .now + SwiftTermHostModel.titleReadGrace + .seconds(1))
+        #expect(model.programStatus.root?.state == .blocked, "connected again: tmux's is the newer")
+    }
+
+    @Test("Perplexity answered by a terminal without tmux reports for itself; its title is read no more")
+    func perplexityReports() {
+        let model = SwiftTermHostModel()
+        model.screenRules = .perplexity
+        model.updateTerminalTitle("… Fix login retry")
+        model.programStatus.receive(Array("state=idle:app=perplexity".utf8))
+        model.updateTerminalTitle("? Fix login retry")
+        #expect(model.programStatus.activity == .idle)
     }
 
     // MARK: Background agents (Claude Code 2.1.332, 2026-11-28)

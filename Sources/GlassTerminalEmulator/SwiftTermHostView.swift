@@ -417,6 +417,15 @@ public final class SwiftTermHostModel: ObservableObject {
     /// What the program in the terminal says it is doing (OSC 7501: agent tabs, phase 1), kept with the terminal like
     /// its bell notice.
     public let programStatus = TerminalProgramStatus()
+    /// The commands that ended here, in order, as the shell marked them: what `glass wait` tells pass from fail by.
+    public private(set) var endedCommands: [TerminalEndedCommand] = []
+    public func noteEnded(_ command: TerminalEndedCommand) { endedCommands.append(command) }
+    /// Whether a command runs, by the shell's marks (`TerminalPromptTracker.commandIsRunning`).
+    public var commandIsRunning: Bool? { terminalEngine?.promptTracker.commandIsRunning }
+    /// Whether a tmux session's output reaches this terminal yet (`TerminalPromptTracker.hearsSession`).
+    public var hearsSession: Bool? { terminalEngine?.promptTracker.hearsSession?() }
+    /// Whether something the shell started is in front of it (`TerminalPromptTracker.programIsInFront`).
+    public var programIsInFront: Bool? { terminalEngine?.promptTracker.programIsInFront?() }
 
     /// When this terminal last had input or output, for the library's time in use (2026-10-20):
     /// a minute counts when its sessions had either. Not published, as above.
@@ -487,9 +496,30 @@ public final class SwiftTermHostModel: ObservableObject {
             if programStatus.readsScreen { programStatus.readScreen([], rules: nil) }
             return
         }
-        // No screen to read (the terminal not drawn yet): nothing new to say, rather than a blank screen's "idle".
-        guard let rows = terminalEngine?.liveScreenRows() else { return }
-        programStatus.readScreen(rows, rules: screenRules)
+        // No screen to read (the terminal not drawn yet): nothing new to say, rather than a blank screen's "idle". Rules
+        // that go by the title need none.
+        guard let rows = terminalEngine?.liveScreenRows() ?? (screenRules.titleMarks.isEmpty ? nil : []) else { return }
+        programStatus.readScreen(rows, title: programTitle, rules: screenRules)
+    }
+
+    /// The title of the program in front, for rules that read it (`TerminalScreenRules.titleMarks`): the last one
+    /// heard here or read from tmux, whichever is newer. Gone when the program ends.
+    private var programTitle: String?
+    private var titleHeardAt: ContinuousClock.Instant?
+    /// How long a title heard here stands against tmux's: a read begun before it may answer after it.
+    static let titleReadGrace = Duration.seconds(3)
+
+    private func takeProgramTitle(_ title: String?) {
+        guard programTitle != title else { return }
+        programTitle = title
+        if screenRules?.titleMarks.isEmpty == false { readScreenRules() }
+    }
+
+    /// The title tmux keeps for this terminal's pane, as a read of its session brings it: a program's that set it
+    /// before this terminal attached (the app reopened, another device) isn't sent again.
+    public func noteSessionTitle(_ title: String?, at now: ContinuousClock.Instant = .now) {
+        if let titleHeardAt, now - titleHeardAt < Self.titleReadGrace { return }
+        takeProgramTitle(title)
     }
 
     /// Typing, a paste, or the mouse sent to the program.
@@ -903,10 +933,13 @@ public final class SwiftTermHostModel: ObservableObject {
         engine.promptTracker.onCommandFinished = { [weak self] in
             // The program that reported its state ended: what it said of its work goes (the spec's lifetime rule).
             self?.programStatus.programEnded()
+            // Its title says nothing of the next one.
+            self?.programTitle = nil
             // And a question it asked is no longer anyone's.
             self?.programAskedUnanswered = false
             self?.onTerminalCommandFinished?($0)
         }
+        engine.promptTracker.onCommandEnded = { [weak self] in self?.noteEnded($0) }
         engine.onOutputRead = { [weak self] in self?.typeAheadScreenChanged() }
         engine.programStatusReader.onReport = { [weak self] body in self?.heardProgramReport(body) }
     }
@@ -1300,9 +1333,11 @@ public final class SwiftTermHostModel: ObservableObject {
         appendSemanticEvent(.workingDirectoryChanged(directory: directory))
     }
 
-    fileprivate func updateTerminalTitle(_ title: String) {
+    func updateTerminalTitle(_ title: String) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let value = trimmed.isEmpty ? nil : trimmed
+        titleHeardAt = .now
+        takeProgramTitle(value)
         guard terminalTitle != value else { return }
         terminalTitle = value
         if let folder = TerminalShellTitle.folder(in: value) { titleFolder = folder }
@@ -6762,6 +6797,10 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
         delegateProxy.terminalView = terminalView
         delegateProxy.engine = self
         promptTracker.shellIsInForeground = { [weak self] in self?.shellIsInForeground ?? false }
+        promptTracker.hearsSession = { [weak self] in self?.terminalView.tmuxControl.map { $0.phase == .live } }
+        promptTracker.programIsInFront = { [weak self] in
+            self?.terminalView.tmuxControl?.panePID.flatMap(Self.programIsInFront(of:))
+        }
         terminalView.terminalDelegate = delegateProxy
         terminalView.processDelegate = delegateProxy
         terminalView.onPasteRequest = onPasteRequest
@@ -7161,6 +7200,15 @@ private final class MacLocalProcessEngine: TerminalEngine, SwiftTermLocalProcess
         let name = withUnsafeBytes(of: info.pbi_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         guard shellNames.contains(name), info.e_tpgid > 0 else { return false }
         return info.e_tpgid == info.pbi_pgid
+    }
+
+    /// Whether the terminal `pid` runs in has another process group in front of it: a command it started, a shell
+    /// script included, which goes by its shell's name everywhere else. nil when there's no such process.
+    static func programIsInFront(of pid: pid_t) -> Bool? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard pid > 0, proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.e_tpgid > 0 else { return nil }
+        return info.e_tpgid != info.pbi_pgid
     }
 
     var hasActiveChildProcesses: Bool? {
