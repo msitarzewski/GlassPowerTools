@@ -22,6 +22,7 @@ link or anchor does not resolve, or if an IPv4 address outside the ranges reserv
 appears in a page (the repository's rule 61: examples, not machines). Deploying _site/ is the
 maintainer's, and how and where is not recorded here.
 """
+import hashlib
 import html
 import json
 import re
@@ -212,6 +213,7 @@ def check_links():
             if re.match(r"[a-z]+:|//", href) or href.startswith("mailto:"):
                 continue
             target, _, anchor = href.partition("#")
+            target = target.partition("?")[0]
             path = (page.parent / target).resolve() if target else page
             if target.endswith("/"):
                 path = path / "index.html"
@@ -235,6 +237,13 @@ def main():
     OUT.mkdir()
     shutil.copytree(SITE / "static", OUT / "static")
     layout = (SITE / "layout.html").read_text()
+    # Browsers keep these for a week, so each is asked for by its contents: a page never meets an older stylesheet
+    # than its own (2026-12-25, the Get page's cards without their layout).
+    for name in ("site.css", "site.js"):
+        digest = hashlib.sha256((SITE / "static" / name).read_bytes()).hexdigest()[:10]
+        if f"static/{name}\"" not in layout:
+            fail(f"layout.html does not load static/{name}")
+        layout = layout.replace(f"static/{name}\"", f"static/{name}?v={digest}\"")
 
     outputs = []
     for fragment in sorted((SITE / "pages").glob("*.html")):

@@ -195,4 +195,4 @@
 - 2026-12-23 — [Choosing several files in the Editor, and deleting them](2026-12-23_editor-file-selection.md): his request;
   ⌘- and ⇧-click, Select by touch, Move to Trash with undo (D128). Tested, in 0.4.728 on all three devices.
 - 2026-12-25 — [0.4.728 as the Mac's release, and the site's Get page](2026-12-25_release-0.4.728.md): his "New build now,
-  feature updates, and so on"; documents and the page done, publishing waits on his word.
+  feature updates, and so on"; released on GitHub, the site live, TestFlight 728 in beta review.
