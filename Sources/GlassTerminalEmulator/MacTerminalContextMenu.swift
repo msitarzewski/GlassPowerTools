@@ -222,17 +222,23 @@ enum MacTerminalContextMenu {
 
     // MARK: Services
 
+    // AppKit may validate the modern string type but request the same text by
+    // its legacy name when the user chooses an item in the Services menu.
+    private static func isServiceText(_ type: NSPasteboard.PasteboardType) -> Bool {
+        type == .string || type.rawValue == "NSStringPboardType"
+    }
+
     /// Whether the view hands its selection to a service: text out, nothing back, since a
     /// terminal's screen is the program's to write, not the service's.
     static func servesSelection(of view: TerminalView, sendType: NSPasteboard.PasteboardType?,
                                 returnType: NSPasteboard.PasteboardType?) -> Bool {
-        sendType == .string && returnType == nil && selectedText(of: view) != nil
+        returnType == nil && sendType.map({ isServiceText($0) }) == true && selectedText(of: view) != nil
     }
 
     /// Writes the selection for a service.
     static func writeSelection(of view: TerminalView, to pasteboard: NSPasteboard,
                                types: [NSPasteboard.PasteboardType]) -> Bool {
-        guard types.contains(.string), let text = selectedText(of: view) else { return false }
+        guard types.contains(where: { isServiceText($0) }), let text = selectedText(of: view) else { return false }
         pasteboard.clearContents()
         return pasteboard.setString(text, forType: .string)
     }

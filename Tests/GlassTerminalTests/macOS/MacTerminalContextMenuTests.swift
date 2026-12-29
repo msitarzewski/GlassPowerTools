@@ -194,8 +194,15 @@ struct MacTerminalContextMenuTests {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("MacTerminalContextMenuTests.\(UUID())"))
         defer { pasteboard.releaseGlobally() }
         let requestor = try #require(view as? NSServicesMenuRequestor)
-        #expect(requestor.writeSelection?(to: pasteboard, types: [.string]) == true)
-        #expect(pasteboard.string(forType: .string) == "hello")
+        let legacy = NSPasteboard.PasteboardType("NSStringPboardType")
+        for type in [NSPasteboard.PasteboardType.string, legacy] {
+            #expect(view.validRequestor(forSendType: type, returnType: nil) as? NSView === view)
+            #expect(view.validRequestor(forSendType: type, returnType: .string) == nil)
+            pasteboard.clearContents()
+            #expect(requestor.writeSelection?(to: pasteboard, types: [type]) == true)
+            #expect(pasteboard.string(forType: .string) == "hello")
+        }
+        #expect(requestor.writeSelection?(to: pasteboard, types: [.png]) == false)
     }
 
     @Test("Look Up's title: the first line, trimmed, shortened past 30 characters")
