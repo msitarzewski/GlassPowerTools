@@ -80,6 +80,8 @@ public struct TmuxControlClient: Sendable {
     private var heldInput: [UInt8] = []
     private var announcedLive = false
     private var askedAtStart = false
+    /// tmux has put this client on a session. False at its end: tmux never took it (2026-12-27).
+    public private(set) var hasAttached = false
     /// The session attached (`$1`), as tmux last named it.
     private var session: String?
     /// The window's size, as its last layout gave it; nil before one has. tmux gives a window the
@@ -177,6 +179,7 @@ public struct TmuxControlClient: Sendable {
             // The first is the attach; a later one, the session gone and another in its place — or
             // this client's own switch to the session it is on (`claim`), which changes nothing to
             // read again.
+            hasAttached = true
             if phase == .starting {
                 session = id
                 return startIfDue()

@@ -201,6 +201,8 @@ source applications are obsolete and no longer compile.
 | [0.4.728 as the Mac's release, and the Get page](tasks/2026-12/2026-12-25_release-0.4.728.md) | The site's Get page, every document at 0.4.728, the release build |
 | [`glass wait` tells pass from fail](tasks/2026-12/2026-12-26_glass-wait-results.md) | Exit statuses for commands and agents, unknown never a pass; what the VM run found |
 | [Perplexity among the recognised agents](tasks/2026-12/2026-12-26_perplexity-agent.md) | Its mark, and its state read from its title; what it reports and when |
+| [A terminal's selection reaches every Service](tasks/2026-12/2026-12-27_services-selection.md) | AppKit's two names for text, and why a Service was sent nothing |
+| [tmux ran out of open files](tasks/2026-12/2026-12-27_tmux-open-files.md) | the limits on terminals, why 23 closed at once, and what a full tmux says |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

@@ -32,6 +32,13 @@ import Foundation
 import GlassTerminalHost
 import os
 
+/// At the app's start: its own limit on open files, which a tmux server it starts itself has too (`OpenFileLimit`).
+public nonisolated func glassTerminalRaiseOpenFileLimit() {
+    if !OpenFileLimit.raise() {
+        Logger(subsystem: "sh.glas", category: "local-tmux").error("The app's open-file limit could not be raised")
+    }
+}
+
 nonisolated enum MacTmuxService {
     private static let logger = Logger(subsystem: "sh.glas", category: "local-tmux")
     static let label = "com.glasspowertools.tmux"

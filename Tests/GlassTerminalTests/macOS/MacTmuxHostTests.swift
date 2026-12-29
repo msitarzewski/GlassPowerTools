@@ -113,6 +113,35 @@ nonisolated struct MacTmuxHostTests {
         #expect(!MacTmuxService.serverRunning(tmux: tmux, serverArguments: server))
     }
 
+    /// 2026-12-27: launchd's 256 open files were full at 62 sessions, and tmux then turned every client away.
+    @Test("the host's server may open 10,240 files, whatever limit the host was started with",
+          .enabled(if: MacTmuxServiceTests.tmux != nil))
+    func openFiles() throws {
+        #expect(OpenFileLimit.raised(rlimit(rlim_cur: 256, rlim_max: rlim_t.max)) == 10_240)
+        #expect(OpenFileLimit.raised(rlimit(rlim_cur: 256, rlim_max: 4_096)) == 4_096, "never past the hard limit")
+        #expect(OpenFileLimit.raised(rlimit(rlim_cur: 65_536, rlim_max: rlim_t.max)) == nil, "never lowered")
+
+        let tmux = try #require(MacTmuxServiceTests.tmux)
+        let (folder, server) = try privateServer(tmux)
+        var before = rlimit()
+        #expect(getrlimit(RLIMIT_NOFILE, &before) == 0)
+        // Low enough to need raising, and far more than the tests beside this one use.
+        var low = rlimit(rlim_cur: 8_000, rlim_max: before.rlim_max)
+        #expect(setrlimit(RLIMIT_NOFILE, &low) == 0)
+        defer {
+            _ = MacLocalTmux.run(tmux, server + ["kill-server"])
+            setrlimit(RLIMIT_NOFILE, &before)
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        let serving = Serving(tmux: tmux, server: server, firstSessionWait: .seconds(30))
+        #expect(until(seconds: 3) { MacTmuxService.serverRunning(tmux: tmux, serverArguments: server) })
+        // The server's own limit, which what it starts has too.
+        #expect(MacLocalTmux.run(tmux, server + ["new-session", "-d", "-s", "a", "/bin/sh -c 'ulimit -Sn > \(folder)/n; exec sleep 600'"]) != nil)
+        #expect(until(seconds: 5) { (try? String(contentsOfFile: folder + "/n", encoding: .utf8))?.hasSuffix("\n") == true })
+        #expect(try String(contentsOfFile: folder + "/n", encoding: .utf8) == "10240\n")
+        #expect(serving.status(within: 0) == nil)
+    }
+
     @Test("a server given no session is ended, and the host with it", .enabled(if: MacTmuxServiceTests.tmux != nil))
     func endsWithoutSessions() throws {
         let tmux = try #require(MacTmuxServiceTests.tmux)

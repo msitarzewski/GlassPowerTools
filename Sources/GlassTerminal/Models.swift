@@ -407,7 +407,7 @@ class TerminalSession: Identifiable, Hashable {
             }
             if case .error = state, !hasFailedToConnect { hasFailedToConnect = true }
             // A connection's control-mode client ends with it; the next one reads the pane afresh.
-            if oldValue == .connected, state != .connected { endTmuxControl() }
+            if oldValue == .connected, state != .connected { endTmuxControl(); tmuxAttaching = nil }
             if oldValue != state { noteConnection("\(oldValue.diagnosticName) -> \(state.diagnosticName)") }
         }
     }
@@ -511,6 +511,9 @@ class TerminalSession: Identifiable, Hashable {
     /// It has been attached to `tmuxSessionName`: from then on it only ever joins that session again, and is gone
     /// once the session is (`TerminalTmux.attachLine(joining:)`).
     private var tmuxHasAttached = false
+    /// The attach line typed as a control-mode client, until tmux puts the client on its session. Still here when the
+    /// shell ends, tmux never took this terminal (`endedBeforeAttaching`).
+    @ObservationIgnored private var tmuxAttaching: (name: String, joining: Bool)?
     /// Told why, as it goes because its session has ended (2026-11-19): Active says so (`SessionManager`).
     @ObservationIgnored var tmuxSessionGone: (@MainActor (TerminalTmux.EndedReason) -> Void)?
     /// What the machine last said of `tmuxSessionName` while this terminal's connection was down
@@ -532,6 +535,8 @@ class TerminalSession: Identifiable, Hashable {
     /// Runs a command on the host and returns its output. Tests replace it; otherwise an exec
     /// channel on this session's own transport.
     var tmuxCommandRunner: (@MainActor (String) async throws -> String)?
+    /// How long before a machine that said no tmux runs is asked again (`tmuxSessionGone`). Tests shorten it.
+    @ObservationIgnored var tmuxNoServerRecheck: Duration = .seconds(1)
     private var tmuxTask: Task<Void, Never>?
     /// `tmuxSessionName` was kept from before — W4b: a workgroup's saved session — rather than
     /// chosen in Active to join: the first attach claims it, making it again if it has ended.
@@ -1220,6 +1225,7 @@ class TerminalSession: Identifiable, Hashable {
             let control = await tmuxControlModeAvailable()
             guard state == .connected, !Task.isCancelled else { return }
             if control { beginTmuxControl() }
+            tmuxAttaching = control ? (name, joining) : nil
             let data = Data((TerminalTmux.attachLine(name: name, takeOver: tmuxTakesOver, control: control,
                                                      joining: joining) + "\n").utf8)
             tmuxTakesOver = false
@@ -1305,12 +1311,49 @@ class TerminalSession: Identifiable, Hashable {
 
     /// Whether the host's tmux runs no session called `name`: known only from a list that read.
     /// tmux missing, or a list that can't be read, is not an ended session — the attach goes on.
-    /// Why it has (`TerminalTmux.whyEnded`), or nil while it runs.
+    /// Why it has (`TerminalTmux.whyEnded`), or nil while it runs. A list cut short is no proof: this closes a terminal.
+    /// Nor is one "no server" answer: macOS refuses a connection to a busy server's full queue as it does one to no
+    /// server, so none running is believed when said twice, a moment apart.
     private func tmuxSessionGone(_ name: String) async -> TerminalTmux.EndedReason? {
-        guard let listed = try? await listTmuxSessionsRetryingOnce(),
-              case .sessions(let sessions) = TerminalTmux.parse(listed),
-              !sessions.contains(where: { $0.isSession(name, created: tmuxSessionCreated) }) else { return nil }
+        guard case .sessions(var sessions)? = await completeTmuxListing() else { return nil }
+        if sessions.isEmpty {
+            try? await Task.sleep(for: tmuxNoServerRecheck)
+            guard !Task.isCancelled, case .sessions(let again)? = await completeTmuxListing() else { return nil }
+            sessions = again
+        }
+        guard !sessions.contains(where: { $0.isSession(name, created: tmuxSessionCreated) }) else { return nil }
         return TerminalTmux.whyEnded(created: tmuxSessionCreated, listed: sessions)
+    }
+
+    private func completeTmuxListing() async -> TerminalTmux.Listing? {
+        guard let listed = try? await listTmuxSessionsRetryingOnce() else { return nil }
+        return TerminalTmux.parse(listed, requireComplete: true)
+    }
+
+    /// The shell ended with tmux's client never on its session. It was taken for an `exit`, and the terminal closed: on
+    /// 2026-12-27 a tmux with no room for more clients turned away a window of 24 from the headset, and 23 closed without
+    /// a word, their sessions still running. Now it closes only when the machine says its session has ended; otherwise it
+    /// stays, says what happened, and Reconnect tries again.
+    private func endedBeforeAttaching(_ name: String, joining: Bool) async {
+        let gone = await tmuxSessionGone(name)
+        guard state == .connected, !Task.isCancelled else { return }
+        if joining, let gone {
+            tmuxSessionGone?(gone)
+            handleCleanRemoteExit()
+            return
+        }
+        // One made for this terminal may not have been: Reconnect makes it under its name, or joins it if it was.
+        if !joining {
+            tmuxClaimsGivenName = true
+            tmuxHasAttached = false
+        }
+        noteConnection("tmux did not take this terminal")
+        reportError(Self.tmuxRefusedMessage(machine: server.name))
+        lastConnectFailure = .tmuxRefused
+    }
+
+    static func tmuxRefusedMessage(machine: String) -> String {
+        "tmux on \(machine) didn't take this terminal. It may have too many open: close some there, then reconnect."
     }
 
     /// Claims a name this terminal kept: made again when it has ended — and only then does the
@@ -1466,6 +1509,12 @@ class TerminalSession: Identifiable, Hashable {
     }
 
     func handleCleanRemoteExit() {
+        if let attaching = tmuxAttaching, state == .connected {
+            tmuxAttaching = nil
+            tmuxTask?.cancel()
+            tmuxTask = Task { [weak self] in await self?.endedBeforeAttaching(attaching.name, joining: attaching.joining) }
+            return
+        }
         noteConnection("shell ended on a live connection (an exit, or tmux's client left)")
         shellEnded = true
         let connectionToDisconnect = detachSSHConnection(for: .cleanRemoteExit)
@@ -1522,6 +1571,7 @@ class TerminalSession: Identifiable, Hashable {
     
     func feedTerminalData(_ data: Data) {
         if let actions = tmuxControl?.receive(data) {
+            if tmuxControl?.hasAttached == true { tmuxAttaching = nil }
             applyTmuxControl(actions)
             return
         }
@@ -1589,7 +1639,8 @@ class TerminalSession: Identifiable, Hashable {
                 enqueueTerminalWrite(data, presentsFailure: false)
             case .live:
                 tmuxControlStartTask?.cancel()
-            case .exited:
+            case .exited(let reason):
+                noteConnection("tmux's client left: \(reason ?? "no reason given")")
                 terminalHostModel.isTmuxControlClient = false
                 terminalHostModel.showTmuxGrid(columns: latestTerminalColumns, rows: latestTerminalRows, own: true)
             case .showGrid(let columns, let rows, let own):

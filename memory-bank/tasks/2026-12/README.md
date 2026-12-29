@@ -197,6 +197,10 @@
 - 2026-12-25 — [0.4.728 as the Mac's release, and the site's Get page](2026-12-25_release-0.4.728.md): his "New build now,
   feature updates, and so on"; released on GitHub, the site live, TestFlight 728 in beta review.
 - 2026-12-26 — [`glass wait` tells pass from fail](2026-12-26_glass-wait-results.md): his request; exit statuses, and two
-  ways a running or missed command read as ended or passed, fixed. Tested; not yet in an installed build.
+  ways a running or missed command read as ended or passed, fixed. Tested; 0.4.729 on the Mac and Duo.
 - 2026-12-26 — [Perplexity among the recognised agents](2026-12-26_perplexity-agent.md): his request; its mark, and its state from
   its title, since tmux drops the question it asks before reporting.
+- 2026-12-27 — [A terminal's selection reaches every Service](2026-12-27_services-selection.md): offered by one name for text,
+  asked for by the older one, and given nothing; fixed (0.4.730, Mac).
+- 2026-12-27 — [tmux ran out of open files](2026-12-27_tmux-open-files.md): 256 of them, full at 62 sessions; raised, and a
+  terminal tmux turns away now stays and says so (0.4.731).

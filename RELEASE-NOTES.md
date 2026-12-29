@@ -171,6 +171,18 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.731 (27 December 2026)
+- **A Mac holds far more terminals at once.** Its tmux could open 256 files, about 62 sessions shown on one device; past
+  that, new terminals and other devices were turned away. Now 10,240. It takes effect when tmux next starts, after
+  the Mac restarts, say.
+- **A terminal tmux turns away stays and says so.** It closed without a word, as if you had typed `exit`, though its session was
+  still running. Now it says what happened, with Reconnect. Terminals on tmux older than 3.2 still close.
+- Active says when a machine took too long to answer, rather than that the connection failed.
+
+### 0.4.730 (27 December 2026)
+- **Services get the text selected in a terminal.** On a Mac, a Service that another app adds to the Services menu could be
+  offered for a terminal's selection and then be sent nothing. It now gets the text.
+
 ### 0.4.729 (26 December 2026)
 - **Perplexity is recognised.** A terminal running Perplexity's CLI shows its mark, in its own colour with the Coding
   Agent look, and its tab says when it is working, needs you, is done or failed, on every device.

@@ -29,6 +29,8 @@ enum TerminalConnectFailure: Equatable {
     case needsTailscale
     /// The machine never answered: asleep, off the network, or no longer at that address.
     case notAnswering
+    /// The machine answered and signed this terminal in, but its tmux wouldn't take it (`TerminalSession.endedBeforeAttaching`).
+    case tmuxRefused
     /// Anything else: the machine answered — a refused port, a rejected sign-in, a host key to confirm.
     case other
 
@@ -43,7 +45,7 @@ enum TerminalConnectFailure: Equatable {
     }
 
     /// The machine's failure rather than one terminal's: its other terminals would find the same.
-    var isTheMachines: Bool { self != .other }
+    var isTheMachines: Bool { self == .needsTailscale || self == .notAnswering }
 }
 
 extension TerminalSession {

@@ -2,7 +2,8 @@
 
 **Asked for:** 2026-12-26, "let's add perplexity to the detectable agents before we do this" (before 0.4.729 is committed
 and installed).
-**State:** built and tested; in no installed build, not committed.
+**State:** committed and pushed 2026-12-26 (`256eab91`). 0.4.729 is on the Mac and the Duo (read back); the Vision Pro got
+it within 0.4.731 on 2026-12-27. No release.
 
 ## What it does
 - A terminal running Perplexity's own CLI (`perplexity`, github.com/perplexityai/perplexity) shows its mark, in `#22B8CD`

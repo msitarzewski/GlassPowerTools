@@ -3,6 +3,7 @@ import Testing
 import GlassLayers
 import GlassConnectionKit
 import GlassShell
+import Citadel
 import SwiftUI
 @testable import GlassTerminal
 
@@ -111,6 +112,9 @@ struct TerminalActiveListingTests {
                 == "Not checked: connect once to confirm it's the right machine.")
         #expect(TerminalListingSkip.classify(SSHError.connectionFailed).reason
                 == "Not checked: the connection failed. Connect to it to see why.")
+        #expect(TerminalListingSkip.classify(CitadelError.commandExecutionTimedOut).reason
+                == "Not checked: it took too long to answer. Check again in a moment.",
+                "connected and asked: not a connection that failed (2026-12-27)")
         #expect(TerminalListingSkip.connectionFailed.errorDescription == "The connection failed. Connect to it to see why.",
                 "ending a session there says the same, without the note's prefix")
 

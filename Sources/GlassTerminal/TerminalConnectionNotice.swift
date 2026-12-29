@@ -74,6 +74,7 @@ struct TerminalConnectionNotice: Equatable {
             let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
             // The machine is on a tailnet and this device isn't (the owner, 2026-11-10): what to do is turn it on.
             let title = failure == .needsTailscale ? "Tailscale Is Off"
+                : failure == .tmuxRefused ? "Couldn't Open in tmux"
                 : hasConnected ? "Connection Lost" : "Couldn't Connect"
             return TerminalConnectionNotice(kind: .down, title: title,
                                             message: trimmed.isEmpty ? nil : trimmed, offersCancelReconnect: false)

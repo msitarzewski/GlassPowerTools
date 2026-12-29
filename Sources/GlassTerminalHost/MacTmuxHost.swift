@@ -70,6 +70,10 @@ public nonisolated enum MacTmuxHost {
     /// session, and waits for it. Its exit status; 1 when it could not start.
     static func serve(tmux: String, serverArguments: [String] = [], firstSessionWait: Duration = firstSessionWait,
                       poll: Duration = .milliseconds(200)) -> Int32 {
+        // Before the server starts: it keeps the limit it is started with, and launchd's 256 is full at about 62 sessions.
+        if !OpenFileLimit.raise() {
+            FileHandle.standardError.write(Data("The terminal host could not raise its open-file limit.\n".utf8))
+        }
         let argv = ([tmux] + serverArguments + ["-u", "-D"]).map { strdup($0) } + [nil]
         defer { argv.forEach { free($0) } }
         // The server keeps whatever it inherits for as long as it runs: nothing but its standard

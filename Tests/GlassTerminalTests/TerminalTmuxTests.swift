@@ -666,19 +666,21 @@ struct TerminalTmuxTests {
     @Test("a terminal that has had its session only joins it again: gone, or another made since by its name, the terminal goes")
     func rejoinsOnlyItsOwn() async {
         let join = " command -v tmux >/dev/null && exec tmux -u attach-session -t '=glass-2'\n"
+        let complete = "__glass_tmux_list_complete__\n"
         /// `glass-2` in the full listing format, made at `created`.
         func listed(_ created: Int) -> String {
             ["glass-2", "0", "1", "", "4242", "1789990000", "/private/tmp/tmux-501/default", "zsh", "alpha.example.com",
-             "alpha", "", "/home/ann", "", "", "", String(created), "", "", "", "alpha.example.com"].joined(separator: "\t") + "\n"
+             "alpha", "", "/home/ann", "", "", "", String(created), "", "", "", "alpha.example.com"].joined(separator: "\t") + "\n" + complete
         }
         let why: [TerminalTmux.EndedReason?] = [nil, .ended, .tmuxNotRunning]
-        for ((now, stays), expected) in zip([(listed(1_790_000_000), true), (listed(1_795_105_500), false), ("", false)], why) {
+        for ((now, stays), expected) in zip([(listed(1_790_000_000), true), (listed(1_795_105_500), false), (complete, false)], why) {
             let writes = Writes()
             var listing = listed(1_790_000_000)
             let terminal = TerminalSession(server: server(tmux: true), terminalWriteSink: { writes.receive($0) })
             var told: [TerminalTmux.EndedReason] = []
             terminal.tmuxSessionGone = { told.append($0) }
             terminal.tmuxCommandRunner = { _ in listing }
+            terminal.tmuxNoServerRecheck = .zero
             terminal.tmuxSessionName = "glass-2"
             terminal.tmuxSessionCreated = 1_790_000_000
             terminal.state = .connected

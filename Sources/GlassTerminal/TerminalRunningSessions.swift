@@ -30,6 +30,7 @@ import Foundation
 import os
 import GlassConnectionKit
 import GlassShell
+import GlassSSHTransport
 
 /// What asking one host for its tmux sessions came to.
 enum TerminalHostListing: Equatable {
@@ -57,6 +58,8 @@ enum TerminalListingSkip: LocalizedError, Equatable {
     /// It is on a tailnet, and Tailscale is off on this device.
     case needsTailscale
     case connectionFailed
+    /// Connected, and asked, but no answer came in time (2026-12-27: a tmux with no room left answers slowly or not at all).
+    case slow
     case unreadable
     case noTmux
 
@@ -70,7 +73,8 @@ enum TerminalListingSkip: LocalizedError, Equatable {
         case .notAnswering: "It didn't answer. It may be asleep, or off the network."
         case .needsTailscale: "It's on your tailnet, and Tailscale is off on this \(GlassTailscaleReach.deviceName). Turn it on, then check again."
         case .connectionFailed: "The connection failed. Connect to it to see why."
-        case .unreadable: "Its tmux sessions couldn't be read."
+        case .slow: "It took too long to answer. Check again in a moment."
+        case .unreadable: "Its tmux didn't list its sessions. It may have too many terminals open: close some there, then check again."
         case .noTmux: "tmux isn't installed there, so nothing keeps running."
         }
     }
@@ -93,6 +97,7 @@ enum TerminalListingSkip: LocalizedError, Equatable {
         case SessionOpenError.missingPassword: .needsPassword
         case SessionOpenError.credentialUnavailable: .locked
         case SessionOpenError.sshKeyNotFound, SessionOpenError.invalidSSHKey, SessionOpenError.unsupportedAgent: .keyUnavailable
+        case _ where SSHTransportError.isCommandTimeout(error): .slow
         default: .connectionFailed
         }
     }
@@ -473,7 +478,7 @@ extension GlassTerminalCapability {
             switch probe.lastConnectFailure {
             case .notAnswering: throw TerminalListingSkip.notAnswering
             case .needsTailscale: throw TerminalListingSkip.needsTailscale
-            case .other, nil: throw TerminalListingSkip.connectionFailed
+            case .other, .tmuxRefused, nil: throw TerminalListingSkip.connectionFailed
             }
         }
         return try await body(probe)

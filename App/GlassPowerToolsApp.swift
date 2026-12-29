@@ -57,6 +57,10 @@ struct GlassPowerToolsApp: App {
         // Appearance in the run's own suite while a UI test drives the app, as every other store
         // is, with nothing migrated into it from the person's legacy suites (W35, 2026-10-11).
         let layers = GlassUITestRun.defaults.map { GlassLayerStore(defaults: $0, legacyDefaults: []) } ?? GlassLayerStore()
+        #if os(macOS)
+        // The app holds two files for each terminal shown, and starts tmux itself when launchd won't (2026-12-27).
+        glassTerminalRaiseOpenFileLimit()
+        #endif
         #if os(visionOS)
         // Which window typing goes to, from the first window on: the terminal's Keys button is green there (D123).
         glassTerminalFollowKeyWindows()

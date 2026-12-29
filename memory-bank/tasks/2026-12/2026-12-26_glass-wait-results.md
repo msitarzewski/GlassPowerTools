@@ -2,7 +2,8 @@
 
 **Asked for:** 2026-12-26, "yes, fix pass/fail in glass wait". It came from whether Glass should run scripted workflows. Agreed
 line: other tools decide what runs and when; Glass is where it's watched and answered. No Run Script, no scheduler.
-**State:** built and tested; in no installed build, not committed.
+**State:** committed and pushed 2026-12-26 (`256eab91`). 0.4.729 is on the Mac and the Duo (read back); the Vision Pro got
+it within 0.4.731 on 2026-12-27. No release.
 
 ## What it does
 - `exited, status N`: the exit status of the command the tab was opened with, from the shell's own marks (OSC 133 `D`).

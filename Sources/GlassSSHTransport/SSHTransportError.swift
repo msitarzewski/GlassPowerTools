@@ -207,6 +207,12 @@ public extension SSHTransportError {
             || raw.contains("no route to host") || raw.contains("network is unreachable") || raw.contains("network is down")
     }
 
+    /// A command sent over a connection that stood, with no answer in its time.
+    static func isCommandTimeout(_ error: Error) -> Bool {
+        if case CitadelError.commandExecutionTimedOut = error { return true }
+        return false
+    }
+
     /// Timed out, host down, host or network unreachable, network down.
     private static let notAnsweringErrnos: Set<Int32> = [ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH, ENETUNREACH, ENETDOWN]
 

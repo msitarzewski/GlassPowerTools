@@ -31,12 +31,26 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-26 — RESUME HERE: `glass wait` tells pass from fail
+## 2026-12-27 — RESUME HERE: tmux's open-file limit, and terminals that closed without a word
 
-- **His words:** "yes, fix pass/fail in glass wait". Built, tested in the VM's real app, in no installed build, not committed.
+- **His words:** "fix it correctly - I'll have to restart soon enough and it can take place then." Built and tested as
+  0.4.731, read back on the Duo and Vision Pro (which has 0.4.729 with it), and on the Mac since 2026-12-28 with his
+  yes: its tmux and all 59 sessions kept running, no crash report. Committed at his word 2026-12-28. The Mac's tmux takes the new limit
+  when it next starts, at his restart; check the new one's limit after that, read-only. Task note: `tasks/2026-12/2026-12-27_tmux-open-files.md`.
+
+## 2026-12-27 — a terminal's selection reaches every Service
+
+- **His words:** "Just fix it, I'll test it later." Fixed; 0.4.730 on the Mac (read back, no crash report). Committed at his word 2026-12-28.
+  Owed: his own try of a Service from the menu. Task note: `tasks/2026-12/2026-12-27_services-selection.md`.
+
+## 2026-12-26 — `glass wait` tells pass from fail
+
+- **His words:** "yes, fix pass/fail in glass wait". Built and tested in the VM's real app.
   Task note: `tasks/2026-12/2026-12-26_glass-wait-results.md`.
 - **Then:** "let's add perplexity to the detectable agents before we do this". Both are in 0.4.729. Task note: `tasks/2026-12/2026-12-26_perplexity-agent.md`. His word, 2026-12-26: "yes,
   commit, push, and install it on all my devices"; no release.
+- **Done, 2026-12-26:** pushed as `256eab91`; 0.4.729 read back on the Mac and the Duo, no new crash reports. The Vision
+  Pro got it within 0.4.731 on 2026-12-27. Not yet seen: a real signed-in Perplexity turn.
 
 ## 2026-12-25 — 0.4.728 released
 
