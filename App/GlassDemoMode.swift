@@ -354,6 +354,14 @@ enum GlassDemoMode {
                                      machine: terminalService("alpha", in: shell)?.endpointID)
             try? await Task.sleep(for: .seconds(3))
             terminal.demoAgentTree()
+        case "ssh":
+            // A real terminal on the seeded alpha, for the macOS VM and a throwaway server (D129):
+            // `--ui-testing-ssh-login user:password@address:port`, with `--ui-testing-memory-credentials`.
+            while !shell.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
+            if let service = terminalService("alpha", in: shell), let flag = arguments.firstIndex(of: "--ui-testing-ssh-login"),
+               arguments.indices.contains(flag + 1) {
+                await terminal.demoSSH(service: service.endpointID.rawValue, name: "alpha", login: arguments[flag + 1])
+            }
         case "many-tabs":
             // More tabs than a phone's tab list has room for with the keyboard up, to scroll through (2026-12-07, the
             // owner's Duo: "the tab switcher needs to scroll properly").

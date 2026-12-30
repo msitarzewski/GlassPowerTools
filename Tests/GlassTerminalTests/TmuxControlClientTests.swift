@@ -16,6 +16,7 @@ struct TmuxControlClientTests {
         var exited: String??
         var grids: [String] = []
         var renamed: [String] = []
+        var changed: [String] = []
 
         init(colors: TerminalColors? = nil) {
             client = TmuxControlClient(columns: 80, rows: 24, historyLines: 500, colors: colors)
@@ -24,6 +25,7 @@ struct TmuxControlClientTests {
         mutating func receive(_ text: String) { apply(client.receive(Data(text.utf8))) }
         mutating func setColors(_ colors: TerminalColors) { apply(client.setColors(colors)) }
         mutating func type(_ text: String) { apply(client.input(Data(text.utf8))) }
+        mutating func watch(_ option: String?) { apply(client.watch(option)) }
 
         mutating func apply(_ actions: [TmuxControlAction]) {
             for action in actions {
@@ -34,6 +36,7 @@ struct TmuxControlClientTests {
                 case .exited(let reason): exited = .some(reason)
                 case .showGrid(let columns, let rows, let own): grids.append("\(columns)x\(rows)\(own ? " own" : "")")
                 case .renamed(let name): renamed.append(name)
+                case .optionChanged(let session, let value): changed.append(session + " " + value)
                 }
             }
         }
@@ -48,6 +51,47 @@ struct TmuxControlClientTests {
             defer { drawn = Data() }
             return String(decoding: drawn, as: UTF8.self)
         }
+    }
+
+    // MARK: An option watched, and the app's own commands (D129)
+
+    @Test("an option of its own session is told as it changes: asked once live, never another's, and not once let go")
+    func watchesAnOption() {
+        var exchange = Exchange()
+        exchange.watch("@glass-request")
+        #expect(exchange.sent.isEmpty, "tmux isn't there yet")
+        exchange.receive("\u{1B}P1000p%begin 1 1 0\r\n%end 1 1 0\r\n%session-changed $1 alpha\r\n")
+        exchange.receive(startReplies())
+        #expect(!exchange.takeSent().contains { $0.contains(" -B ") })
+        exchange.receive(reply(4) + reply(5, ["$ "]) + reply(6, ["$ "]) + reply(7)
+            + reply(8, ["0,0,0,2,0,0,23,1,0,0,0,1,0,0,0,0,0,0,80,24,0"]) + reply(9))
+        #expect(exchange.live == 1)
+        #expect(exchange.takeSent().filter { $0.contains(" -B ") } == ["refresh-client -B 'glass::#{@glass-request}'"])
+        exchange.receive(reply(10))
+        exchange.receive("%subscription-changed glass $1 @0 0 %0 : 1-22-33\r\n%subscription-changed glass $1 - - - : a : b\r\n")
+        #expect(exchange.changed == ["$1 1-22-33", "$1 a : b"])
+        exchange.receive("%subscription-changed other $1 - - - : x\r\n%subscription-changed glass $2 - - - : y\r\n%subscription-changed glass $1\r\n")
+        #expect(exchange.changed.count == 2, "another name, another session, half a line")
+        exchange.watch("@glass-request")
+        #expect(exchange.takeSent().isEmpty, "asked once")
+        exchange.watch(nil)
+        #expect(exchange.takeSent() == ["refresh-client -B glass"])
+        exchange.receive("%subscription-changed glass $1 - - - : late\r\n")
+        #expect(exchange.changed.count == 2)
+    }
+
+    @Test("a command of the app's own goes through the client once it is on its session, one line whatever it holds")
+    func runsACommand() throws {
+        var early = TmuxControlClient(columns: 80, rows: 24, historyLines: 500)
+        let typed = early.run("set-option -q @a b")
+        #expect(typed == nil, "typed at a shell, it would run there")
+        var exchange = attached()
+        _ = exchange.takeSent()
+        let two = exchange.client.run("a\nkill-server")
+        #expect(two == nil)
+        let actions = exchange.client.run("set-buffer -b x " + TmuxControlClient.quoted("a \"b\"\n$HOME \\ ; #{x} \u{E9}"))
+        exchange.apply(try #require(actions))
+        #expect(exchange.takeSent() == [#"set-buffer -b x "a \042b\042\012\044HOME \134 \073 \043\173x\175 \303\251""#])
     }
 
     private var counter = 100

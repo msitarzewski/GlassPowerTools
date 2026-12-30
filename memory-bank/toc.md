@@ -204,6 +204,7 @@ source applications are obsolete and no longer compile.
 | [A terminal's selection reaches every Service](tasks/2026-12/2026-12-27_services-selection.md) | AppKit's two names for text, and why a Service was sent nothing |
 | [tmux ran out of open files](tasks/2026-12/2026-12-27_tmux-open-files.md) | the limits on terminals, why 23 closed at once, and what a full tmux says |
 | [Tabs whose sessions ended stayed](tasks/2026-12/2026-12-28_ended-tabs-stay.md) | why only the tab in front heard its shell end, and who closes a tab now |
+| [Agent tabs on servers](tasks/2026-12/2026-12-29_agent-tabs-servers.md) | An agent on the Mac drives tabs on servers he allows; one on a server drives tabs there only (D129, 0.4.733); the review and what it changed |
 
 The sibling directories named below sit beside this repository. `../GlassEditorKit` was **absorbed on 2026-09-14**
 — it was already in production behind the SQL, record and SFTP editors, so it was never a future

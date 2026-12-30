@@ -13,6 +13,7 @@ import os
 import GlasSecretStore
 import GlassConnectionKit
 import GlassShell
+import GlassLayers
 
 struct HostTrustMigrationReport: Codable, Equatable {
     enum State: String, Codable {
@@ -175,6 +176,23 @@ struct ServerPasswordStore {
             }
         }
     }
+
+    #if DEBUG
+    /// `--ui-testing … --ui-testing-memory-credentials`, as for a desktop's: the macOS VM's ad hoc build has no Keychain
+    /// group. Kept for the run alone.
+    static let uiTests: ServerPasswordStore? = {
+        guard GlassUITestRun.identifier != nil,
+              ProcessInfo.processInfo.arguments.contains("--ui-testing-memory-credentials") else { return nil }
+        let kept = OSAllocatedUnfairLock(initialState: [UUID: String]())
+        return ServerPasswordStore(
+            retrieve: { server in
+                guard let password = kept.withLock({ $0[server.id] }) else { throw SecretStoreError.notFound }
+                return password
+            },
+            save: { password, server in kept.withLock { $0[server.id] = password } },
+            delete: { id in kept.withLock { $0[id] = nil } })
+    }()
+    #endif
 
     static let live = ServerPasswordStore(
         retrieve: { server in
@@ -346,7 +364,11 @@ class ServerManager {
             ?? .live(defaults: defaults ?? SharedDefaults.defaults)
         self.credentialMigrationMetadata = credentialMigrationMetadata
         self.defersLiveCredentialMigration = credentialMigrationStore == nil && defaults == nil
+        #if DEBUG
+        self.passwordStore = passwordStore ?? .uiTests ?? .live
+        #else
         self.passwordStore = passwordStore ?? .live
+        #endif
         let resolvedDefaults = defaults ?? SharedDefaults.defaults
         let liveStore = ServerPersistenceStore.live(defaults: resolvedDefaults)
         if let store {

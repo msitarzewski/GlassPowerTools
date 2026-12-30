@@ -206,3 +206,5 @@
   terminal tmux turns away now stays and says so (0.4.731).
 - 2026-12-28 — [Tabs whose sessions ended stayed](2026-12-28_ended-tabs-stay.md): on a Mac showing another's terminals, a tab
   behind the one in front never heard its session end; its manager closes it now (0.4.732).
+- 2026-12-29 — [Agent tabs on servers](2026-12-29_agent-tabs-servers.md): his "yes, build both, Mac to server first" (D129). Both
+  parts built in the Mac's app, reviewed by a separate agent, its findings fixed; tested on throwaway servers (0.4.733).

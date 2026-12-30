@@ -453,6 +453,9 @@ public final class SwiftTermHostModel: ObservableObject {
     private var activityCheck: Task<Void, Never>?
     private var activityGate = SwiftTermActivityGate()
 
+    /// The program in front asked for pastes marked as such, as this terminal saw it: tmux before 3.7 can't be asked.
+    public var takesBracketedPaste: Bool { terminalEngine?.isBracketedPasteMode == true }
+
     /// Agent tabs (phase 1e): what the agent in front shows on screen when it says nothing of itself (Claude Code and
     /// Antigravity in tmux), read into `programStatus` as output settles. Set by whoever knows the agent; nil for none.
     public var screenRules: TerminalScreenRules? {
@@ -6089,6 +6092,7 @@ public struct SwiftTermHostView: NSViewRepresentable {
         }
 
         fileprivate func sendPasteData(_ data: Data) {
+            model?.onUserInput?()
             onSendData(data)
         }
 
@@ -6117,6 +6121,8 @@ public struct SwiftTermHostView: NSViewRepresentable {
             // is followed. An answer to a program's query, read with its output, is no key.
             let bytes = answering ? Array(data) : (model?.typeAheadOutgoing(Array(data)) ?? Array(data))
             model?.retainedRenderer()?.recordInput(byteCount: bytes.count)
+            // Someone typed, as in a local terminal: an agent's tab is then theirs (D129).
+            if !answering, TerminalTypedInput.isTyped(bytes) { model?.onUserInput?() }
             #if os(visionOS)
             if let model { TerminalRefreshCounts.shared.noteKeySent(to: ObjectIdentifier(model)) }
             #endif
@@ -6505,6 +6511,7 @@ private final class ReviewingMacLocalProcessTerminalView: LocalProcessTerminalVi
                 writeToTmux(bytes)
             case .live, .exited, .showGrid, .renamed:
                 onTmuxControlEvent?(action)
+            case .optionChanged: break // Nothing is watched on this Mac's own sessions: glass has its socket here.
             }
         }
         SwiftTermSelectionKeeper.restore(kept, in: self)

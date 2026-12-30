@@ -38,6 +38,8 @@ public enum TmuxControlAction: Equatable, Sendable {
     /// with the space beyond marked (`own` false); its own again once the window is (2026-10-22).
     /// The terminal's frame stays its own, and its own size still goes to tmux.
     case showGrid(columns: Int, rows: Int, own: Bool)
+    /// The option watched on this client's session has a new value (`watch`), at most a second after it was set.
+    case optionChanged(session: String, value: String)
 }
 
 /// The control-mode client: bytes from tmux, keystrokes and sizes in; what to draw and what to send out.
@@ -99,6 +101,8 @@ public struct TmuxControlClient: Sendable {
     /// The colours this terminal answers a program that asks for them; told to tmux for each pane followed
     /// (`TerminalColors`). Nil: nothing told.
     private var colors: TerminalColors?
+    /// The session option whose value is told as it changes (D129: a command there asking for something of this app).
+    private var watched: String?
 
     /// - Parameter overPipe: tmux runs as `-C` on pipes rather than `-CC` on a terminal: no start
     ///   marker, its protocol from the first byte.
@@ -197,6 +201,9 @@ public struct TmuxControlClient: Sendable {
             // This client's own session; tmux 3.8 names it by id, the manual's form doesn't.
             guard !name.isEmpty, id == nil || session == nil || id == session else { return [] }
             return [.renamed(name)]
+        case .subscriptionChanged(let name, let session, let value):
+            guard name == Self.subscription, watched != nil, self.session == nil || session == self.session else { return [] }
+            return [.optionChanged(session: session, value: value)]
         case .sessionWindowChanged:
             return phase == .live || phase == .restoring ? askForPane() : []
         case .windowPaneChanged(let window, let pane):
@@ -284,6 +291,7 @@ public struct TmuxControlClient: Sendable {
             var actions: [TmuxControlAction] = [.terminal(TmuxPaneRestore.bytes(for: draft, columns: columns, rows: rows))]
             if !announcedLive {
                 announcedLive = true
+                actions += subscribe()
                 actions.append(.live)
             }
             if !heldInput.isEmpty, let pane {
@@ -368,6 +376,49 @@ public struct TmuxControlClient: Sendable {
     /// `%` and digits, as tmux names a pane: nothing else goes inside the quotes.
     static func isPaneID(_ pane: String) -> Bool {
         pane.count > 1 && pane.first == "%" && pane.dropFirst().allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    // MARK: - An option watched, and commands of the app's own (D129)
+
+    private static let subscription = "glass"
+
+    /// Tells `option` (a user option, `@…`) of this client's session as it changes; nil, nothing any more. Kept through
+    /// `%session-changed`; asked when the client is live, or as it gets there. tmux looks once a second (3.2 and later).
+    public mutating func watch(_ option: String?) -> [TmuxControlAction] {
+        guard option != watched else { return [] }
+        let had = watched != nil
+        watched = option
+        guard announcedLive, phase != .exited else { return [] }
+        return option == nil ? (had ? send("refresh-client -B \(Self.subscription)", as: .ignored) : []) : subscribe()
+    }
+
+    private mutating func subscribe() -> [TmuxControlAction] {
+        guard let watched else { return [] }
+        return send("refresh-client -B '\(Self.subscription)::#{\(watched)}'", as: .ignored)
+    }
+
+    /// One tmux command of the app's own, its answer not read. Through this client rather than a command run on the
+    /// machine, so nothing in it is in the machine's list of processes, which every account there can read. Nothing
+    /// while the client isn't on its session.
+    public mutating func run(_ command: String) -> [TmuxControlAction]? {
+        guard phase == .live || phase == .restoring, !command.contains("\n") else { return nil }
+        return send(command, as: .ignored)
+    }
+
+    /// `text` as one word of a tmux command, whatever is in it: its parser undoes `\ooo` in double quotes.
+    public static func quoted(_ text: String) -> String {
+        var out = "\""
+        for byte in text.utf8 {
+            switch byte {
+            // Letters, digits, space and what means nothing to the parser.
+            case 0x30...0x39, 0x41...0x5A, 0x61...0x7A, 0x20, 0x2C, 0x2D, 0x2E, 0x2F, 0x3A, 0x5F:
+                out.unicodeScalars.append(Unicode.Scalar(byte))
+            default:
+                let digits = String(byte, radix: 8)
+                out += "\\" + String(repeating: "0", count: 3 - digits.count) + digits
+            }
+        }
+        return out + "\""
     }
 
     // MARK: - Keystrokes and sizes
@@ -631,6 +682,8 @@ enum TmuxControlLine: Equatable {
     /// `%session-renamed $1 name` (tmux 3.8), or `%session-renamed name` as the manual has it.
     case sessionRenamed(id: String?, name: String)
     case sessionWindowChanged
+    /// `%subscription-changed name $1 … : value` (`refresh-client -B`).
+    case subscriptionChanged(name: String, session: String, value: String)
     case windowPaneChanged(window: String, pane: String)
     /// `%layout-change @window layout visible-layout flags`: the window's size and its panes'.
     case layoutChange(window: String, layout: String)
@@ -658,6 +711,11 @@ enum TmuxControlLine: Equatable {
                                    name: words.dropFirst(byID ? 2 : 1).joined(separator: " "))
         case "%session-window-changed":
             self = .sessionWindowChanged
+        case "%subscription-changed" where words.count >= 4:
+            // The value after the first lone `:`.
+            guard let colon = words.firstIndex(of: ":") else { self = .other; return }
+            self = .subscriptionChanged(name: String(words[1]), session: String(words[2]),
+                                        value: words[(colon + 1)...].joined(separator: " "))
         case "%window-pane-changed" where words.count >= 3:
             self = .windowPaneChanged(window: String(words[1]), pane: String(words[2]))
         case "%layout-change" where words.count >= 3:

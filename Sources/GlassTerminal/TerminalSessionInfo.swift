@@ -122,6 +122,8 @@ struct TerminalSessionInfoView: View {
     var beganWithoutCommand: (@MainActor () -> Bool)? = nil
     /// The command's full path, as shown and as copied.
     var commandPath: (shown: String, copied: String)? = nil
+    /// The same for a tab on a server allowed to coordinate (D129): always given, as `glass` is seldom on its PATH.
+    var serverCommand: String? = nil
     @State private var copied: UUID?
     @State private var withoutCommand = false
     @State private var copiedPath = false
@@ -188,8 +190,10 @@ struct TerminalSessionInfoView: View {
                             .accessibilityIdentifier("terminal-info-coordination")
                     }
                 }
-                if coordination.wrappedValue, withoutCommand, let commandPath {
-                    commandNote(commandPath)
+                if coordination.wrappedValue, let serverCommand {
+                    commandNote("Agents in this tab can open and drive tabs on this server with:", (serverCommand, serverCommand))
+                } else if coordination.wrappedValue, withoutCommand, let commandPath {
+                    commandNote("This tab was opened before agent tabs were on, so glass isn't on its PATH. Its agent can run it by its full path:", commandPath)
                 }
             }
         }
@@ -202,10 +206,10 @@ struct TerminalSessionInfoView: View {
         }
     }
 
-    /// A tab older than agent tabs: its agent can't run glass by name, so here is where it is.
-    private func commandNote(_ path: (shown: String, copied: String)) -> some View {
+    /// Where glass is, for an agent that can't run it by name: in a tab older than agent tabs, or on a server.
+    private func commandNote(_ words: LocalizedStringKey, _ path: (shown: String, copied: String)) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("This tab was opened before agent tabs were on, so glass isn't on its PATH. Its agent can run it by its full path:")
+            Text(words)
             HStack(spacing: 6) {
                 Text(path.shown).monospaced().textSelection(.enabled)
                     .accessibilityIdentifier("terminal-info-command-path")
@@ -219,7 +223,8 @@ struct TerminalSessionInfoView: View {
                 .accessibilityLabel(copiedPath ? "Copied" : "Copy the glass Command's Path")
                 .accessibilityIdentifier("terminal-info-copy-command")
             }
-            Text("Or put glass on every tab's PATH in Settings, under Agents.")
+            // This Mac's tabs only: a server's PATH is its own.
+            if serverCommand == nil { Text("Or put glass on every tab's PATH in Settings, under Agents.") }
         }
         .font(.caption)
         .foregroundStyle(.secondary)

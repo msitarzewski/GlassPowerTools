@@ -232,17 +232,18 @@ struct MacWorkspaceView: View {
         }
     }
 
-    /// Agent tabs (phase 2): with them on in Settings, a local tab can be allowed to coordinate (the owner's pick: here
-    /// and in Get Info); a tab an agent opened, which a person took over by typing in it, is handed back here.
+    /// Agent tabs (phase 2): with them on in Settings, a tab can be allowed to coordinate, on this Mac or on its server
+    /// (the owner's pick: here and in Get Info); a tab an agent opened, which a person took over by typing in it, is handed back here.
     @ViewBuilder
     private func agentTabItems(for controller: MacWorkspaceController) -> some View {
-        if settingsManager.agentTabs, controller.canCoordinate {
+        // On, it can always be turned off, whatever was added to the tab since.
+        if settingsManager.agentTabs, controller.canCoordinate || controller.agentRole.allowsCoordination {
             Toggle(isOn: coordinationBinding(controller)) {
                 Label("Allow Coordination", systemImage: "person.2.wave.2")
             }
         }
         if controller.agentRole.isWorker, controller.agentRole.takenOver {
-            Button("Hand Back to \(driverTitle(of: controller))", systemImage: "arrowshape.turn.up.left") {
+            Button(driverTitle(of: controller).map { "Hand Back to \($0)" } ?? "Hand Back", systemImage: "arrowshape.turn.up.left") {
                 var role = controller.agentRole
                 role.takenOver = false
                 windowController.setAgentRole(role, of: controller.workspaceID)
@@ -255,11 +256,11 @@ struct MacWorkspaceView: View {
     /// a banner in the tab, which took the place of opening Get Info beside a tab older than agent tabs, 2026-11-28).
     /// Each agent's list is read again then, as it may have changed since.
     private func coordinationBinding(_ controller: MacWorkspaceController) -> Binding<Bool> {
-        Binding(get: { controller.agentRole.allowsCoordination }, set: { allowed in
+        Binding(get: { controller.isCoordinating }, set: { allowed in
             var role = controller.agentRole
             role.allowsCoordination = allowed
             windowController.setAgentRole(role, of: controller.workspaceID)
-            if allowed { Task { await MacGlassAgentTools.shared.refresh() } }
+            if allowed, !controller.isOnServer { Task { await MacGlassAgentTools.shared.refresh() } }
         })
     }
 
@@ -271,10 +272,10 @@ struct MacWorkspaceView: View {
     /// The name of the tab whose agent drives `controller`.
     /// Who drives a tab an agent opened, short: the driving tab's own name if it was given one, else the agent in it
     /// ("Codex"), else its title. Its title alone was the agent's whole topic and folder ("Hand Back to Examine project
-    /// and report findings | frametop", his menu, 2026-11-30).
-    private func driverTitle(of controller: MacWorkspaceController) -> String {
+    /// and report findings | frametop", his menu, 2026-11-30). Nil once that tab is closed: nobody drives it then.
+    private func driverTitle(of controller: MacWorkspaceController) -> String? {
         guard let driver = windowController.tabs.first(where: { $0.workspaceID == controller.agentRole.driver }) else {
-            return "Its Tab"
+            return nil
         }
         if let label = driver.tabLabel, !label.isEmpty { return label }
         if let agent = driver.tabAgent { return agent.displayName }
@@ -352,7 +353,7 @@ struct MacWorkspaceView: View {
                             .lineLimit(1)
                     }
                     // A tab an agent opened says whose it is (agent tabs, phase 2; the mockup's "driven by build").
-                    let driven = controller.agentRole.isWorker ? "driven by \(driverTitle(of: controller))" : nil
+                    let driven = controller.agentRole.isWorker ? driverTitle(of: controller).map { "driven by \($0)" } : nil
                     let subtitle = [driven, tabIdentity.subtitle].compactMap { $0 }.joined(separator: " · ")
                     if !subtitle.isEmpty {
                         Text(subtitle)
@@ -420,7 +421,8 @@ struct MacWorkspaceView: View {
                                     coordination: settingsManager.agentTabs && controller.canCoordinate
                                         ? coordinationBinding(controller) : nil,
                                     beganWithoutCommand: { MacAgentTabs.shared.beganWithoutCommand(controller) },
-                                    commandPath: (MacGlassCommandPath.shown, MacGlassCommandPath.copied))
+                                    commandPath: (MacGlassCommandPath.shown, MacGlassCommandPath.copied),
+                                    serverCommand: controller.focusedPaneID.flatMap { controller.agentCommand[$0]?.path })
         }
         .onHover { inside in
             if inside { hoveredTabID = controller.workspaceID } else if hoveredTabID == controller.workspaceID { hoveredTabID = nil }
@@ -577,17 +579,15 @@ struct MacWorkspaceView: View {
             let tabs = windowController.tabs
             for tab in tabs { startLocalPanes(of: tab) }
             // Each SSH connection progresses independently, even in unvisited tabs.
-            for tab in tabs {
-                for pane in tab.state.root?.panes ?? [] where pane.intent.kind == .ssh {
-                    tab.startSSHPaneIfNeeded(pane, sessionManager: sessionManager, settingsManager: settingsManager,
-                                             window: windowController.windowSettings)
-                }
-            }
+            for tab in tabs { startSSHPanes(of: tab) }
         }
         // A tab an agent opened (`glass open`, agent tabs phase 2) starts its terminal at once, though nobody looks at it:
         // its agent's state and screen are read from its output, which only a started terminal reads.
         .onChange(of: windowController.tabs.map(\.workspaceID)) { _, _ in
-            for tab in windowController.tabs where tab.agentRole.isWorker { startLocalPanes(of: tab) }
+            for tab in windowController.tabs where tab.agentRole.isWorker {
+                startLocalPanes(of: tab)
+                startSSHPanes(of: tab)
+            }
         }
         .onChange(of: followsActivity) { _, enabled in
             guard var preset = currentWorkgroupPreset,
@@ -1068,6 +1068,13 @@ struct MacWorkspaceView: View {
         }
     }
 
+    private func startSSHPanes(of tab: MacWorkspaceController) {
+        for pane in tab.state.root?.panes ?? [] where pane.intent.kind == .ssh {
+            tab.startSSHPaneIfNeeded(pane, sessionManager: sessionManager, settingsManager: settingsManager,
+                                     window: windowController.windowSettings)
+        }
+    }
+
     /// What ⇧⌘T repeats: the intent the focused tab's focused pane is running.
     ///
     /// The *intent*, not the session — a pane intent already carries everything a tab needs to
@@ -1438,7 +1445,7 @@ private struct MacWorkspaceTabContent: View {
 
     /// What an allowed tab's pane says when its agent can't use glass, unless dismissed for this run of its agent.
     private func glassNotice(for pane: MacWorkspacePane) -> MacGlassToolsNotice? {
-        guard settingsManager.agentTabs, controller.agentRole.allowsCoordination else { return nil }
+        guard settingsManager.agentTabs, controller.allowsCoordination(on: nil) else { return nil }
         let context = controller.paneContextByPaneID[pane.id]
         if controller.glassNoticeDismissed[pane.id] == MacWorkspaceController.noticeKey(context?.programStarted) {
             return nil
@@ -1552,6 +1559,15 @@ private struct MacWorkspaceTabContent: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.regularMaterial, in: .rect(cornerRadius: showsPaneChrome ? 18 : 0))
             } else if let session = controller.session(for: pane.id) {
+                VStack(spacing: 0) {
+                // Above the terminal, as a local tab's notice is (D129).
+                if settingsManager.agentTabs, controller.agentNoticeShows.contains(pane.id),
+                   let command = controller.agentCommand[pane.id] {
+                    MacServerAgentBanner(command: command, server: session.server.name) {
+                        controller.agentNoticeShows.remove(pane.id)
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 TerminalWindowView(
                     session: session,
                     ownsSessionLifecycle: false,
@@ -1578,6 +1594,7 @@ private struct MacWorkspaceTabContent: View {
                     },
                     onTerminalContextChange: { controller.updatePaneContext(title: $0, directory: $1, for: pane.id) }
                 )
+                }
                 .overlay {
                     if showsPaneChrome {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)

@@ -31,6 +31,118 @@ struct TerminalTmuxControlSessionTests {
         (["%begin 1700000000 \(number) 1"] + lines + ["%end 1700000000 \(number) 1"]).map { $0 + "\r\n" }.joined()
     }
 
+    /// What a host's tmux sends as the terminal attaches, until it is drawn.
+    private func attach() -> String {
+        "\u{1B}P1000p%begin 1 1 0\r\n%end 1 1 0\r\n%session-changed $1 work\r\n" + reply(1) + reply(2) + reply(20)
+            + reply(3, ["%3 @1 4242"]) + reply(4) + reply(5, ["$ "]) + reply(6, ["$ "]) + reply(7)
+            + reply(8, ["0,0,0,2,0,0,23,1,0,0,0,1,0,0,0,0,0,0,80,24,0"]) + reply(9)
+    }
+
+    /// `glass` on a server (D129): what an allowed tab's session says there, and hears.
+    @Test("an agent's requests are heard through the terminal's own client; what its session says is said again on each attach")
+    func carriesAgentRequests() async throws {
+        let writes = Writes()
+        let session = session(version: "tmux 3.8a\n", writes: writes)
+        var asked: [String] = []
+        session.agentRequests = { _, tmuxSession, id in asked.append(tmuxSession + " " + id) }
+        session.agentListening = "set-option -q @glass-app run1"
+        #expect(session.carriesAgentRequests == nil && !session.tellTmux("dropped"))
+        session.tellTmux("kept until it is back", whenBack: true)
+        for attach in 1...2 {
+            _ = writes.take()
+            session.state = .connected
+            await session.waitForTmuxAttach()
+            #expect(session.carriesAgentRequests == nil, "not on its session yet")
+            session.feedTerminalData(Data(self.attach().utf8))
+            #expect(session.carriesAgentRequests == true)
+            try await Task.sleep(for: .milliseconds(50))
+            let lines = writes.take().split(separator: "\n").map(String.init)
+            #expect(lines.filter { $0 == "refresh-client -B 'glass::#{@glass-request}'" }.count == 1, "\(lines)")
+            #expect(lines.filter { $0 == "set-option -q @glass-app run1" }.count == 1, "attach \(attach): a session made again has none of it")
+            #expect(lines.filter { $0 == "kept until it is back" }.count == (attach == 1 ? 1 : 0))
+            #expect(!lines.contains("dropped"))
+            session.feedTerminalData(Data("%subscription-changed glass $1 - - - : 1-\(attach)-3\r\n".utf8))
+            session.state = .reconnecting
+        }
+        #expect(asked == ["$1 1-1-3", "$1 1-2-3"])
+
+        let older = self.session(version: "tmux 3.1c\n", writes: Writes())
+        older.state = .connected
+        await older.waitForTmuxAttach()
+        #expect(older.carriesAgentRequests == false, "a tmux without them")
+    }
+
+    /// Back from a dropped connection, a terminal is at the login shell while the machine's sessions are listed, and the
+    /// last connection was on its session: a message pasted then would run there as commands (the review, 2026-12-30).
+    @Test("what an agent types goes only into the tmux session, never to the login shell of a connection just back")
+    func typesOnlyInItsSession() async throws {
+        let writes = Writes()
+        let session = session(version: "tmux 3.8a\n", writes: writes)
+        #expect(await session.typeForAgent(Data("too soon".utf8)) == false)
+        session.state = .connected
+        await session.waitForTmuxAttach()
+        session.feedTerminalData(Data(attach().utf8))
+        #expect(session.hearsTmuxSession)
+        #expect(await session.typeForAgent(Data("first".utf8)))
+        session.state = .reconnecting
+        let answered = session.tmuxCommandRunner
+        let (listed, list) = AsyncStream<Void>.makeStream()
+        session.tmuxCommandRunner = { command in
+            for await _ in listed { break }
+            return try await answered?(command) ?? ""
+        }
+        _ = writes.take()
+        session.state = .connected
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(!session.hearsTmuxSession, "connected, its sessions still being listed")
+        #expect(await session.typeForAgent(Data("rm -rf site\r".utf8)) == false)
+        #expect(writes.take().isEmpty)
+        list.finish()
+        await session.waitForTmuxAttach()
+        #expect(!session.hearsTmuxSession, "its attach line typed, tmux not there yet")
+        session.feedTerminalData(Data(attach().utf8))
+        _ = writes.take()
+        #expect(session.hearsTmuxSession)
+        #expect(await session.typeForAgent(Data("again".utf8)))
+        #expect(writes.take().contains("send-keys"))
+    }
+
+    /// A connection can be dead a while before it is known to be, and what was written to it is lost.
+    @Test("an answer to glass is said again once the terminal is back, and looked after until it has been there a while")
+    func answersAgain() async throws {
+        let writes = Writes()
+        let session = session(version: "tmux 3.8a\n", writes: writes)
+        @MainActor func said() async throws -> Int {
+            try await Task.sleep(for: .milliseconds(50))
+            return writes.take().split(separator: "\n").filter { $0 == "set-buffer -b glass-out-1-2-3 x" }.count
+        }
+        @MainActor func join() async {
+            session.state = .connected
+            await session.waitForTmuxAttach()
+            session.feedTerminalData(Data(attach().utf8))
+        }
+        await join()
+        session.answerAgent("1-2-3", "set-buffer -b glass-out-1-2-3 x")
+        #expect(try await said() == 1)
+        session.state = .reconnecting
+        #expect(await session.forgetAgentAnswer("1-2-3", after: .zero) == false, "no connection to say so")
+        await join()
+        #expect(try await said() == 1, "again: the last may have gone nowhere")
+        #expect(await session.forgetAgentAnswer("1-2-3", after: .seconds(60)) == false, "just said")
+        var ran: [String] = []
+        let answered = session.tmuxCommandRunner
+        struct Dead: Error {}
+        session.tmuxCommandRunner = { _ in throw Dead() }
+        #expect(await session.forgetAgentAnswer("1-2-3", after: .zero) == false, "dead, though not known to be yet")
+        session.tmuxCommandRunner = { ran.append($0); return "" }
+        #expect(await session.forgetAgentAnswer("1-2-3", after: .zero))
+        #expect(ran == [TerminalAgentRequests.forgetCommand("1-2-3")])
+        session.tmuxCommandRunner = answered
+        session.state = .reconnecting
+        await join()
+        #expect(try await said() == 0)
+    }
+
     /// 2026-12-27: a tmux with no room for more clients turned away 23 of the headset's 24 terminals. Each one's shell
     /// ended with its attach, was taken for an `exit`, and closed without a word; the sessions were all still running.
     @Test("tmux turns a terminal away: it stays, says so and reconnects; it goes only when its session has ended")

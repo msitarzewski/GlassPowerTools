@@ -2913,3 +2913,16 @@ it can't be undone. Unsaved edits are always asked about. ⌘⌫ is the File men
 keyboard, so it stays the text's and the terminal's elsewhere. Nothing hidden stays selected, and a project's own folder
 is never deleted.
 **Seen:** `tasks/2026-12/2026-12-23_editor-file-selection.md`.
+
+## D129 — Agent tabs reach servers, one allowed at a time; a server never reaches back — Approved 2026-12-29, built the same day (0.4.733)
+**Why.** The owner tried glass's tabs in a tmux terminal on his Linux server and couldn't. Asked about tabs across machines
+("you thinking we could allow cross machine tabs?!") and shown the directions, he chose: "yes, build both, Mac to server
+first".
+**Decided.** An agent in an allowed tab on the Mac may open and drive tabs on a server the person has allowed for it (off for
+every server until then, kept on that Mac). An agent in an allowed tab on a server may do so on that server only. A server
+never opens a tab on the Mac or on another server: whoever got into it could then run anything as the person here. The rest of
+agent tabs' rules hold: one level, eight tabs, own handles only, no answering prompts. On a server the tab's own Allow
+Coordination is the permission, and turning it on is what puts the `glass` script in that account; it is never put there before.
+Any program of that account can use an allowed tab's `glass`, as it could already type into the account's tmux. This replaces "this Mac's tabs only,
+never SSH" (2026-11-27).
+**Seen:** `tasks/2026-12/2026-12-29_agent-tabs-servers.md`.

@@ -93,6 +93,48 @@ struct TerminalTmuxTests {
         #expect(TerminalTmux.glassNumber("glass-0") == nil && TerminalTmux.glassNumber("glassy") == nil)
     }
 
+    /// A line's words, unquoted by the rules of each: they differ only in a backslash inside single quotes, which fish
+    /// alone reads as an escape, before a quote or another backslash.
+    private func asPOSIXReads(_ line: String) -> [UInt8] { read(line, fish: false) }
+    private func asFishReads(_ line: String) -> [UInt8] { read(line, fish: true) }
+    private func read(_ line: String, fish: Bool) -> [UInt8] {
+        var out: [UInt8] = [], quote: UInt8? = nil, bytes = Array(line.utf8)[...]
+        let single = UInt8(ascii: "'"), double = UInt8(ascii: "\""), slash = UInt8(ascii: "\\")
+        while let byte = bytes.popFirst() {
+            switch (byte, quote) {
+            case (single, nil), (double, nil): quote = byte
+            case (single, single), (double, double): quote = nil
+            case (slash, nil), (slash, double): if let next = bytes.popFirst() { out.append(next) }
+            case (slash, single) where fish && (bytes.first == single || bytes.first == slash): out.append(bytes.removeFirst())
+            default: out.append(byte)
+            }
+        }
+        return out + (quote == nil ? [] : Array("UNENDED".utf8))
+    }
+
+    /// 2026-12-30: a command quoted within a quoted command failed for a fish account, whose shell reads a backslash
+    /// before a quote inside single quotes as the quote itself.
+    @Test("a word quoted, however deep, is read back whole by every shell, and never shows fish a backslash before a quote",
+          arguments: ["/bin/sh", "/bin/dash", "/bin/zsh", "/bin/bash"])
+    func quotedForEveryShell(shell: String) throws {
+        for text in ["it's", "", "'", "\\", "a\\", "\\'", "\\\\'x", "$HOME `id` \"q\" \n line", "'\u{301}; echo no; '\u{301}", "%s\\n'\\''"] {
+            let once = TerminalTmux.quoted(text)
+            let command = "printf %s " + once
+            let deep = "sh -c " + TerminalTmux.quoted("sh -c " + TerminalTmux.quoted(command))
+            for line in [command, deep] {
+                #expect(asFishReads(line) == asPOSIXReads(line), "\(line)")
+                let process = Process(), out = Pipe()
+                process.executableURL = URL(fileURLWithPath: shell)
+                process.arguments = ["-c", line]
+                process.standardOutput = out
+                try process.run()
+                process.waitUntilExit()
+                let read = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                #expect(Array(read.utf8) == Array(text.utf8), "\(shell): \(line)")
+            }
+        }
+    }
+
     @Test("quoting survives a name with a quote in it, and take over adds -D")
     func commands() {
         #expect(TerminalTmux.quoted("it's") == "'it'\\''s'")
@@ -874,7 +916,7 @@ struct TerminalTmuxTests {
         #expect(TerminalTmux.givenNameArguments(session: "glass-1", name: name)
                 == ["-u", "set-option", "-t", "=glass-1:", "@glass-name", "it's \"$HOME\" `id` next\\;"])
         #expect(TerminalTmux.givenNameCommand(session: "glass-1", name: name)
-                == #"sh -c 'PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; tmux '\''-u'\'' '\''set-option'\'' '\''-t'\'' '\''=glass-1:'\'' '\''@glass-name'\'' '\''it'\''\'\'''\''s "$HOME" `id` next\;'\'''"#)
+                == #"sh -c 'PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; tmux '\''-u'\'' '\''set-option'\'' '\''-t'\'' '\''=glass-1:'\'' '\''@glass-name'\'' '\''it'\'''"\\"''\'''\''s "$HOME" `id` next\;'\'''"#)
         #expect(TerminalTmux.givenNameCommand(session: "glass-1", name: nil)
                 == #"sh -c 'PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; tmux '\''-u'\'' '\''set-option'\'' '\''-u'\'' '\''-t'\'' '\''=glass-1:'\'' '\''@glass-name'\'''"#)
         #expect(TerminalTmux.givenNameArguments(session: "glass-1", name: " \n ")

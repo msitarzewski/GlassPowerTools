@@ -884,9 +884,21 @@ enum TerminalTmux {
         "sh -c \(quoted(searchPath + "tmux -u kill-session -t \(quoted("=" + name))"))"
     }
 
-    /// POSIX single quoting. `'\''` also reads correctly in fish, where `\'` outside quotes is a quote.
+    /// A word for any shell. `'\''` reads correctly in fish too, but not within a word quoted again, as a command within
+    /// `sh -c` is: that puts a backslash before a quote inside single quotes, which fish alone reads as a quote
+    /// (2026-12-30: `glass` couldn't be put on a server for a fish account). So a backslash before a quote or another
+    /// backslash goes in double quotes. By scalar: a quote with an accent on it is one character, and still ends the word.
     nonisolated static func quoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        var out = "'"
+        var rest = value.unicodeScalars[...]
+        while let next = rest.popFirst() {
+            switch next {
+            case "'": out += "'\\''"
+            case "\\" where rest.first.map { $0 == "'" || $0 == "\\" } ?? true: out += "'\"\\\\\"'"
+            default: out.unicodeScalars.append(next)
+            }
+        }
+        return out + "'"
     }
 
     /// A folder as a shell word, quoted, but with a leading `~` as the home of whoever runs it: a

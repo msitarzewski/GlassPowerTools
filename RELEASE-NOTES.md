@@ -76,7 +76,8 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   you watch. Typing in such a tab takes it over until you hand it back; the tabs an agent opened stay right under
   it, in its window on the Mac and on every device, go where it goes, and collapse under it with a click at its row's
   leading edge, its row then counting them. Nothing is added to an agent's tools unless you choose **Add**
-  for it in Settings, which gives that agent glass's tools of its own. An agent waits on its tabs as long as you
+  for it in Settings, which gives that agent glass's tools of its own. Its tabs can be on a server you turn on for
+  agents, and an agent in a tab you allow on a server opens tabs on that server only. An agent waits on its tabs as long as you
   ask, sees a Claude Code tab's permission mode, and is told to have results written to files.
 - **Allow Coordination from Vision Pro, iPad or iPhone:** a terminal kept in tmux on a Mac where the app is open has
   the Mac's switch in its tab's menu and in Get Info, so you can start an agent on the Mac from the headset or your
@@ -170,6 +171,19 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
   "Known and open" in [progress.md](memory-bank/progress.md).
 
 ## Recent builds
+
+### 0.4.733 (30 December 2026)
+- **Agent tabs reach your servers.** An agent in a tab you allow on the Mac can open and drive tabs on a server, over SSH and
+  in tmux: `glass open --on alpha`, or its `open_tab` tool. Every server is off until you turn it on in Settings ▸
+  Connections ▸ Agents, under **Servers agents may use**.
+- **Agents on a server can open tabs there too.** Allow Coordination is now in the menu of a server's tab. Turning it on
+  puts a small `glass` script in your account there, and the tab gives you the words for your agent. An agent on a server
+  reaches that server only, never your Mac or another server.
+- `glass list` shows the server each tab is on, and `glass servers` the ones allowed.
+- Turning Allow Coordination or agent tabs off now also stops a message still waiting to be typed.
+- A `glass wait` that an agent's own time limit cut off no longer goes on in the app, where it could keep the next wait from
+  hearing that a command had ended.
+- A tab whose lead was closed no longer says "driven by Its Tab".
 
 ### 0.4.732 (28 December 2026)
 - **A tab goes when its terminal ends, even behind another tab.** On a Mac or an iPhone showing another machine's terminals,

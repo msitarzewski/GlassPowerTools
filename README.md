@@ -245,7 +245,8 @@ whole argument is on [the Why page](https://glasspowertools.com/why.html).
   shows what the agent is doing on every device. On the Mac, agent tabs, an optional beta that is off
   until you turn it on, let an agent in a tab you allow open tabs beside it, start other agents in them
   and type their instructions in, in the real terminal where you watch, its tabs kept right under it,
-  moving to another window with it and folding away under it with a click;
+  moving to another window with it and folding away under it with a click, on the Mac and on the servers
+  you allow, one at a time, while an agent on a server reaches only that server;
   add glass's tools to Claude Code, Codex, Antigravity or Pi in Settings and the agent has them as its
   own. From Vision Pro, iPad or iPhone you can allow a terminal on your Mac too, with a request signed
   by a key your Mac keeps in iCloud Keychain, and watch the tabs its agent opens arrive beside yours. A

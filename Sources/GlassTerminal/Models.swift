@@ -407,7 +407,7 @@ class TerminalSession: Identifiable, Hashable {
             }
             if case .error = state, !hasFailedToConnect { hasFailedToConnect = true }
             // A connection's control-mode client ends with it; the next one reads the pane afresh.
-            if oldValue == .connected, state != .connected { endTmuxControl(); tmuxAttaching = nil }
+            if oldValue == .connected, state != .connected { endTmuxControl(); tmuxAttaching = nil; tmuxAttachTyped = false }
             if oldValue != state { noteConnection("\(oldValue.diagnosticName) -> \(state.diagnosticName)") }
         }
     }
@@ -517,6 +517,9 @@ class TerminalSession: Identifiable, Hashable {
     /// It has been attached to `tmuxSessionName`: from then on it only ever joins that session again, and is gone
     /// once the session is (`TerminalTmux.attachLine(joining:)`).
     private var tmuxHasAttached = false
+    /// This connection's shell was typed the attach line: until then, what is typed is the login shell's to run. A
+    /// reconnect lists the machine's sessions first, which takes a while.
+    @ObservationIgnored private var tmuxAttachTyped = false
     /// The attach line typed as a control-mode client, until tmux puts the client on its session. Still here when the
     /// shell ends, tmux never took this terminal (`endedBeforeAttaching`).
     @ObservationIgnored private var tmuxAttaching: (name: String, joining: Bool)?
@@ -533,6 +536,8 @@ class TerminalSession: Identifiable, Hashable {
     /// Started as a plain shell by choice, whatever the server's setting (2026-10-12: "allow
     /// remote sessions without tmux too even if it's been selected as default"). No offer is made.
     var withoutTmux = false
+    /// Kept in tmux whatever the server's setting: a tab an agent opened there (D129), which is driven through tmux.
+    var needsTmux = false
     /// Told what each connection found: whether the host has tmux. Installed by the session
     /// manager, which records it on the server and decides whether to offer the setting.
     var tmuxAvailabilityObserved: (@MainActor (Bool) -> Void)?
@@ -1190,7 +1195,8 @@ class TerminalSession: Identifiable, Hashable {
     }
 
     var usesTmux: Bool {
-        purpose == .terminal && !withoutTmux && !tmuxUnavailable && (tmuxSessionName != nil || server.keepsSessionsInTmux)
+        purpose == .terminal && !withoutTmux && !tmuxUnavailable
+            && (tmuxSessionName != nil || server.keepsSessionsInTmux || needsTmux)
     }
 
     /// Types the attach line once the shell is up, after claiming a name the first time. The
@@ -1236,6 +1242,7 @@ class TerminalSession: Identifiable, Hashable {
                                                      joining: joining) + "\n").utf8)
             tmuxTakesOver = false
             tmuxHasAttached = true
+            tmuxAttachTyped = true
             recorder?.recordInput(data)
             enqueueTerminalWrite(data, presentsFailure: true)
             if tmuxSessionIsNew {
@@ -1514,6 +1521,89 @@ class TerminalSession: Identifiable, Hashable {
         writeInput(data, presentsFailure: false)
     }
 
+    // MARK: An agent here asking for tabs (D129)
+
+    /// Told of each request a `glass` command in this terminal's tmux session makes (`TerminalAgentRequests`): the
+    /// session's id and the request's. nil, the default: none is listened for.
+    @ObservationIgnored var agentRequests: ((TerminalSession, String, String) -> Void)? {
+        didSet {
+            guard (oldValue == nil) != (agentRequests == nil) else { return }
+            if let actions = tmuxControl?.watch(agentRequests == nil ? nil : TerminalAgentRequests.option) { applyTmuxControl(actions) }
+        }
+    }
+    /// Said to its session's tmux now, and each time the terminal is back on it: a session made again has none of it.
+    @ObservationIgnored var agentListening: String? {
+        didSet { if let agentListening, agentListening != oldValue { tellTmux(agentListening) } }
+    }
+    /// Whether tmux there can carry a request: nil until that is known.
+    var carriesAgentRequests: Bool? {
+        guard state == .connected else { return nil }
+        guard usesTmux, TerminalTmux.controlModeEnabled, tmuxSupportsControl != false else { return false }
+        return tmuxControl?.phase == .live ? true : nil
+    }
+    /// Said once the terminal is back on its session.
+    @ObservationIgnored private var tmuxCommandsWaiting: [String] = []
+
+    /// One command to its session's tmux, through this terminal's own client: nothing of it in the machine's list of
+    /// processes. False when it isn't on its session now; with `whenBack`, it is then kept until it is.
+    @discardableResult
+    func tellTmux(_ command: String, whenBack: Bool = false) -> Bool {
+        if let actions = tmuxControl?.run(command) {
+            applyTmuxControl(actions)
+            return true
+        }
+        if whenBack { tmuxCommandsWaiting.append(command) }
+        return false
+    }
+
+    /// What `glass` there was answered, until it has been there a while: a connection may be dead some time before it is
+    /// known to be, and what was written to it is lost. So it is said again each time the terminal is back.
+    @ObservationIgnored private var agentAnswers: [String: (command: String, told: ContinuousClock.Instant)] = [:]
+
+    func answerAgent(_ id: String, _ command: String) {
+        agentAnswers[id] = (command, .now)
+        tellAgentAnswer(id)
+    }
+
+    private func tellAgentAnswer(_ id: String) {
+        guard let command = agentAnswers[id]?.command, tellTmux(command) else { return }
+        agentAnswers[id]?.told = .now
+    }
+
+    /// Whether the answer needs no more looking after: there for `kept`, over a connection that stands, it was read, or
+    /// whoever asked has gone; it is removed there. False: look again later.
+    func forgetAgentAnswer(_ id: String, after kept: Duration) async -> Bool {
+        guard let answer = agentAnswers[id] else { return true }
+        guard carriesAgentRequests == true, ContinuousClock.now - answer.told >= kept,
+              (try? await runTmuxCommand(TerminalAgentRequests.forgetCommand(id))) != nil else { return false }
+        agentAnswers[id] = nil
+        return true
+    }
+
+    func dropAgentAnswer(_ id: String) { agentAnswers[id] = nil }
+
+    // MARK: Typed for an agent (D129)
+
+    /// Whether this terminal is on its tmux session now: what the session prints reaches it, and what is typed goes there.
+    /// A command typed before could be over unheard, or run by the login shell.
+    var hearsTmuxSession: Bool {
+        guard state == .connected, survivesClose, tmuxAttachTyped else { return false }
+        return tmuxControl.map { $0.phase == .live } ?? true
+    }
+
+    /// Types what `glass` was asked to, through this terminal as a person's typing goes, but not as the person's, which
+    /// would take the tab over. Through the terminal, never as a command's words, which other accounts on a server can
+    /// read. Only into its tmux session: a terminal back from a dropped connection is at the login shell first, which
+    /// would run a message as commands. False when the connection was lost by the time it was written: some of it may
+    /// have arrived.
+    func typeForAgent(_ data: Data) async -> Bool {
+        guard hearsTmuxSession else { return false }
+        recorder?.recordInput(data)
+        writeInput(data, presentsFailure: false)
+        await waitUntilTerminalWritesComplete()
+        return state == .connected
+    }
+
     func handleCleanRemoteExit() {
         if let attaching = tmuxAttaching, state == .connected {
             tmuxAttaching = nil
@@ -1617,6 +1707,7 @@ class TerminalSession: Identifiable, Hashable {
     private func beginTmuxControl() {
         tmuxControl = TmuxControlClient(columns: latestTerminalColumns, rows: latestTerminalRows,
                                         colors: terminalHostModel.answeredColors)
+        if agentRequests != nil { _ = tmuxControl?.watch(TerminalAgentRequests.option) }
         terminalHostModel.isTmuxControlClient = true
         // tmux that never starts — the line failed at the shell — must not keep what is typed.
         tmuxControlStartTask?.cancel()
@@ -1625,6 +1716,7 @@ class TerminalSession: Identifiable, Hashable {
             guard let self, !Task.isCancelled, tmuxControl?.phase == .shell else { return }
             let held = tmuxControl?.abandon() ?? Data()
             endTmuxControl()
+            tmuxAttachTyped = false
             if !held.isEmpty { enqueueTerminalWrite(held, presentsFailure: false) }
         }
     }
@@ -1647,6 +1739,12 @@ class TerminalSession: Identifiable, Hashable {
                 enqueueTerminalWrite(data, presentsFailure: false)
             case .live:
                 tmuxControlStartTask?.cancel()
+                if let agentListening { tellTmux(agentListening) }
+                tmuxCommandsWaiting.forEach { tellTmux($0) }
+                tmuxCommandsWaiting = []
+                for id in agentAnswers.keys { tellAgentAnswer(id) }
+            case .optionChanged(let session, let value):
+                agentRequests?(self, session, value)
             case .exited(let reason):
                 noteConnection("tmux's client left: \(reason ?? "no reason given")")
                 terminalHostModel.isTmuxControlClient = false

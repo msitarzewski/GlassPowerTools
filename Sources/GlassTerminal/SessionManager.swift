@@ -57,7 +57,12 @@ class SessionManager {
         // The concrete manager is awaited by the lifecycle hook below. This
         // optional callback is an observation seam for focused lifecycle tests.
         self.stopSessionForwards = stopSessionForwards ?? { _ in }
-        self.retrievePassword = retrievePassword ?? { try KeychainManager.retrievePassword(for: $0) }
+        #if DEBUG
+        let kept = ServerPasswordStore.uiTests?.retrieve
+        #else
+        let kept: ((ServerConfiguration) throws -> String)? = nil
+        #endif
+        self.retrievePassword = retrievePassword ?? kept ?? { try KeychainManager.retrievePassword(for: $0) }
         self.retrieveSSHKey = retrieveSSHKey ?? { try KeychainManager.retrieveSSHKey(for: $0) }
         if loadImmediately {
             authoritativeServerManager.loadServersIfNeeded()

@@ -266,7 +266,7 @@ class SSHConnection {
             candidate = SSHTransport(
                 route: route,
                 credentials: PreparedCredentialResolver(materials: materials),
-                trustStore: SecretStoreHostTrustStore(configuration: KeychainManager.hostTrustConfig),
+                trustStore: KeychainManager.hostTrustStore,
                 trustDecider: trustDecider
             )
         }

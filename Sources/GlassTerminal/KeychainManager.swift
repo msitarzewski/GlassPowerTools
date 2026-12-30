@@ -9,6 +9,7 @@
 import Foundation
 import GlassLayers
 import GlasSecretStore
+import GlassSSHTransport
 import os
 
 nonisolated struct CredentialMigrationReport: Codable, Equatable, Sendable {
@@ -657,6 +658,19 @@ enum KeychainManager {
 
     // MARK: - SSH Host Trust
 
+    #if DEBUG
+    /// The keys trusted in a test run that has no Keychain (`ServerPasswordStore.uiTests`): for the run alone.
+    static let uiTestHostTrust = ServerPasswordStore.uiTests == nil ? nil : InMemoryHostTrustStore()
+    #endif
+
+    /// Where a connection's trusted keys are read and pinned.
+    static var hostTrustStore: any SSHHostTrustStore {
+        #if DEBUG
+        if let uiTestHostTrust { return uiTestHostTrust }
+        #endif
+        return SecretStoreHostTrustStore(configuration: hostTrustConfig)
+    }
+
     static func saveHostKey(_ challenge: HostKeyTrustChallenge) throws {
         let publicKeyData = try validatedHostKeyData(
             base64: challenge.keyDataBase64,
@@ -673,6 +687,13 @@ enum KeychainManager {
     }
 
     static func replaceHostKey(with challenge: HostKeyTrustChallenge) throws {
+        #if DEBUG
+        if let uiTestHostTrust {
+            return try uiTestHostTrust.pin(SSHHostTrustChallenge(
+                host: challenge.host, port: challenge.port, algorithm: challenge.algorithm,
+                fingerprintSHA256: challenge.fingerprintSHA256, keyDataBase64: challenge.keyDataBase64, reason: .changed))
+        }
+        #endif
         let publicKeyData = try validatedHostKeyData(
             base64: challenge.keyDataBase64,
             claimedFingerprint: challenge.fingerprintSHA256

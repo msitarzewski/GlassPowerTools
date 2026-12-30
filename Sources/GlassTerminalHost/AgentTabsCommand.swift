@@ -37,6 +37,8 @@ public nonisolated enum AgentTabs {
 
     public enum Verb: String, Codable, Sendable, CaseIterable {
         case open, send, read, wait, list, close
+        /// The servers the person lets agents on this Mac open tabs on (D129).
+        case servers
         /// One of the person's own devices asks, over SSH, to allow a tab to coordinate or stop it (D124): `glass device
         /// SIGNED`, run by Glass Power Tools on Vision Pro, iPad or iPhone, never by an agent. The app acts only on a
         /// request signed with the key its devices share in iCloud Keychain, which nothing else on the Mac can read.
@@ -70,6 +72,9 @@ public nonisolated enum AgentTabs {
         public var line: String?
         public var directory: String?
         public var name: String?
+        /// open: the saved server the tab is on, by its name or address; nil for the machine the asking tab is on. Only
+        /// one the person allowed (D129). `directory` is then the server's, as given.
+        public var server: String?
         /// send: the text, and whether Enter follows it.
         public var text: String?
         public var submit: Bool = true
@@ -103,8 +108,11 @@ public nonisolated enum AgentTabs {
         public var state: String
         /// The permission mode its agent's footer shows (Claude Code's `auto`, `manual`…); nil where none is read.
         public var mode: String?
+        /// The server the tab is on, by its saved name; nil for this Mac.
+        public var server: String?
 
-        public init(handle: String, name: String, agent: String?, state: String, mode: String? = nil) {
+        public init(handle: String, name: String, agent: String?, state: String, mode: String? = nil, server: String? = nil) {
+            self.server = server
             self.handle = handle
             self.name = name
             self.agent = agent
@@ -118,6 +126,8 @@ public nonisolated enum AgentTabs {
         /// What to print: a refusal's reason, a handle, the screen's text.
         public var text: String?
         public var workers: [Worker]?
+        /// servers: the ones allowed, by name.
+        public var servers: [String]?
         /// wait: it ran out of time, and where each tab was then (`w7k2p: working, …`). `glass mcp` waits in shorter
         /// steps than an agent may ask for, under the agent's own limit for a tool call, and says to ask again.
         public var stillWaiting: String?
@@ -127,8 +137,9 @@ public nonisolated enum AgentTabs {
         public var proof: String?
 
         public init(ok: Bool, text: String? = nil, workers: [Worker]? = nil, stillWaiting: String? = nil,
-                    proof: String? = nil, result: WaitResult? = nil) {
+                    proof: String? = nil, result: WaitResult? = nil, servers: [String]? = nil) {
             self.ok = ok
+            self.servers = servers
             self.text = text
             self.workers = workers
             self.stillWaiting = stillWaiting
@@ -161,38 +172,70 @@ public nonisolated enum AgentTabs {
 
     // MARK: The command line
 
-    public static let usage = """
-        glass — open tabs beside this one, start agents in them and type into them (Glass Power Tools, beta).
-        Allowed only in a tab whose Allow Coordination is on, with agent tabs turned on in Settings.
-
-          glass open [--agent NAME] [--cwd DIR] [--name NAME] [-- COMMAND…]
-                start a new tab next to this one; prints its handle
-          glass list
-                the tabs this one opened: handle, name, agent, state, permission mode (Claude Code's, else -)
-          glass send HANDLE TEXT | --file FILE | -   [--no-submit]
-                type TEXT into the tab and press Enter, once the agent there is at rest
-          glass read HANDLE [--lines N]
-                what the tab's screen shows (the last N lines, 60 by default)
-          glass wait HANDLE… [--until needs-input|idle|done|exited|any] [--timeout SECONDS]
-                block until a tab gets there (counted from now); prints which and how. For a command, use
-                --until exited: "exited, status 0" is a pass. Ends with 0; 3 if the command or agent failed;
-                4 if it ended and its status isn't known; 1 if refused or out of time
-          glass close HANDLE
-                end the tab and what runs in it
-          glass mcp
-                the same, as an MCP server on standard input and output, for an agent to start itself
-                (Settings ▸ Connections ▸ Agents adds it to the agents on this Mac)
-
-        A tab opened this way can't open or drive tabs itself. Its permission prompts are for the person to answer.
+    /// On a server, whose accounts may not all be the person's.
+    static let privateSend = """
+        .
+                Other accounts here can read TEXT in the list of processes meanwhile, but not
+                what comes from a FILE or from standard input (-)
         """
+
+    /// What `glass help` prints here.
+    public static let usage = usage(onServer: false)
+
+    /// On a server (D129), without what only a tab on the Mac can ask.
+    public static func usage(onServer: Bool) -> String {
+        let open = onServer ? """
+              glass open [--agent NAME] [--cwd DIR] [--name NAME] [-- COMMAND…]
+                    start a new tab next to this one, on this server; prints its handle
+            """ : """
+              glass open [--on SERVER] [--agent NAME] [--cwd DIR] [--name NAME] [-- COMMAND…]
+                    start a new tab next to this one; prints its handle. With --on, the tab is on that
+                    server (glass servers lists the ones you may use), and DIR is a folder there
+              glass servers
+                    the servers the person lets agents on this Mac open tabs on
+            """
+        let mcp = onServer ? "" : """
+
+              glass mcp
+                    the same, as an MCP server on standard input and output, for an agent to start itself
+                    (Settings ▸ Connections ▸ Agents adds it to the agents on this Mac)
+            """
+        return """
+            glass — open tabs beside this one, start agents in them and type into them (Glass Power Tools, beta).
+            Allowed only in a tab whose Allow Coordination is on, with agent tabs turned on in Settings.
+
+            \(open)
+              glass list
+                    the tabs this one opened: handle, name, agent, state, permission mode (Claude Code's, else -),
+                    server\(onServer ? "" : " (- for this Mac)")
+              glass send HANDLE TEXT | --file FILE | -   [--no-submit]
+                    type TEXT into the tab and press Enter, once the agent there is at rest\(onServer ? Self.privateSend : "")
+              glass read HANDLE [--lines N]
+                    what the tab's screen shows (the last N lines, 60 by default)
+              glass wait HANDLE… [--until needs-input|idle|done|exited|any] [--timeout SECONDS]
+                    block until a tab gets there (counted from now); prints which and how. For a command, use
+                    --until exited: "exited, status 0" is a pass. Ends with 0; 3 if the command or agent failed;
+                    4 if it ended and its status isn't known; 1 if refused or out of time
+              glass close HANDLE
+                    end the tab and what runs in it\(mcp)
+
+            A tab opened this way can't open or drive tabs itself. Its permission prompts are for the person to answer.
+            """
+    }
+
+    /// The longest a wait may be asked for.
+    public static let longestTimeout: Double = 7 * 24 * 60 * 60
 
     public enum ParseError: Error, Equatable {
         case usage(String)
     }
 
-    /// Reads `glass`'s arguments (without the program name). `stdin` gives the text for `send -`.
-    public static func parse(_ arguments: [String], stdin: () -> String? = { readStandardInput() }) throws(ParseError)
-        -> Request {
+    /// Reads `glass`'s arguments (without the program name). `stdin` gives the text for `send -`, `file` for `send
+    /// --file`: arguments that came from a server must never be read as a file of this Mac's.
+    public static func parse(_ arguments: [String], onServer: Bool = false, stdin: () -> String? = { readStandardInput() },
+                             file: (String) -> String? = { try? String(contentsOfFile: $0, encoding: .utf8) })
+        throws(ParseError) -> Request {
+        let usage = usage(onServer: onServer)
         guard let first = arguments.first else { throw .usage(usage) }
         guard let verb = Verb(rawValue: first) else {
             if ["help", "-h", "--help"].contains(first) { throw .usage(usage) }
@@ -224,11 +267,12 @@ public nonisolated enum AgentTabs {
             request.agent = nonEmpty(try value("--agent"))
             request.directory = nonEmpty(try value("--cwd"))
             request.name = nonEmpty(try value("--name"))
+            request.server = nonEmpty(try value("--on"))
         case .send:
             request.submit = !flag("--no-submit")
-            if let file = nonEmpty(try value("--file")) {
-                guard let text = try? String(contentsOfFile: file, encoding: .utf8) else {
-                    throw .usage("glass send: can't read \(file)")
+            if let path = nonEmpty(try value("--file")) {
+                guard let text = file(path) else {
+                    throw .usage("glass send: can't read \(path)")
                 }
                 request.text = text
             }
@@ -246,9 +290,10 @@ public nonisolated enum AgentTabs {
             }
             if let timeout = nonEmpty(try value("--timeout")) {
                 guard let seconds = Double(timeout), seconds > 0 else { throw .usage("glass wait: --timeout takes seconds") }
-                request.timeout = seconds
+                // "inf" is a number too, which no clock counts to.
+                request.timeout = min(seconds, longestTimeout)
             }
-        case .list, .close:
+        case .list, .close, .servers:
             break
         case .device:
             guard rest.count == 1, !rest[0].isEmpty else { throw .usage("glass device: one signed request") }
@@ -278,7 +323,7 @@ public nonisolated enum AgentTabs {
         case .wait:
             guard !rest.isEmpty else { throw .usage("glass wait: which tabs?") }
             request.handles = rest
-        case .open, .list:
+        case .open, .list, .servers:
             guard rest.isEmpty else { throw .usage("glass \(verb.rawValue): unexpected \(rest.joined(separator: " "))") }
         case .device:
             break
@@ -296,11 +341,18 @@ public nonisolated enum AgentTabs {
         if let workers = reply.workers {
             guard !workers.isEmpty else { return "No tabs opened from this one." }
             return workers.map { worker in
-                [worker.handle, worker.name, worker.agent ?? "-", worker.state, worker.mode ?? "-"].joined(separator: "\t")
+                [worker.handle, worker.name, worker.agent ?? "-", worker.state, worker.mode ?? "-", worker.server ?? "-"]
+                    .joined(separator: "\t")
             }.joined(separator: "\n")
+        }
+        if let servers = reply.servers {
+            return servers.isEmpty ? noServers : servers.joined(separator: "\n")
         }
         return reply.text ?? (reply.ok ? "" : "glass \(verb.rawValue): refused")
     }
+
+    /// None allowed: whose it is to change, and where.
+    public static let noServers = "No servers are allowed. The person can allow them in Glass Power Tools' Settings, under Connections \u{25B8} Agents."
 
     // MARK: Running
 
@@ -319,7 +371,8 @@ public nonisolated enum AgentTabs {
         request.tmuxPane = environment["TMUX_PANE"]
         request.openCodeSession = environment["OPENCODE_SESSION_ID"]
         request.codexThread = environment["CODEX_THREAD_ID"]
-        if request.verb == .open {
+        // A folder on a server is the server's: as given, or the account's home.
+        if request.verb == .open, request.server == nil {
             request.directory = directory(request.directory, from: FileManager.default.currentDirectoryPath)
         }
         let answer = ask(request, dropped: {

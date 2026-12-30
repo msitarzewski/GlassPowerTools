@@ -393,6 +393,23 @@ layout's listener follow it. A coalescing sync must carry a request made before 
   `glass` command (`Sources/GlassTerminalHost/AgentTabsCommand.swift`) and the agents' tools speak to it. A tab's role
   (`MacAgentTabRole`: `allowsCoordination`, `driver` = the lead tab's workspace id, `takenOver`) is kept with the
   tab's saved record; a worker is a tab with a driver. One level only, at most eight workers per lead.
+- **On servers (D129).** A worker tab there is an ordinary SSH tab with `TerminalSession.needsTmux`; tmux is asked over its
+  connection (`MacAgentTabServers`), text goes through its own terminal (`typeForAgent`), never in a command's arguments,
+  which other accounts can read. `glass` on a server is a shell script (`TerminalAgentRequests.script`) that decides nothing:
+  it puts its words in a tmux buffer and sets `@glass-request`; the tab's control-mode client hears that
+  (`TmuxControlClient.watch`, `refresh-client -B`), the app takes the buffer once and answers into another
+  (`TmuxControlClient.run`). `MacAgentTabs.answer` checks everything it says as untrusted: `caller.server` limits it to that
+  server, and `AgentTabs.parse(…, file:)` never opens a file of this Mac's for it. What it can't have (no tmux, tmux before
+  3.2, no writable home) its tab's banner says (`MacServerAgentCommand`).
+- **Before an agent types (D129, 2026-12-30):** ask again right then. `turnedOff(for:on:)` after every wait, since the person may
+  have turned it off meanwhile; and only into the tmux session (`hearsTmuxSession`), since a terminal back from a dropped
+  connection is at the login shell while its machine's sessions are listed. The switch is read with the machine asked from
+  (`allowsCoordination(on:)`), never `agentRole.allowsCoordination` alone.
+- **tmux 3.2 and older delete the newest buffer when told to delete one that is gone**, and rename it when told to rename one that
+  is. Never `delete-buffer -b NAME` for a buffer something else may have removed: `set-buffer -b NAME x \; delete-buffer -b NAME`.
+  To do a thing once across clients: `set-option -o`.
+- **`TerminalTmux.quoted` twice** (a command within `sh -c`) is safe for fish too since 2026-12-30; hand-written `'\''` nested in
+  another quoted command isn't.
 - **A window's order is a place on every session in it (D113).** `TerminalWindowFollowing`
   (`Sources/GlassTerminal/TerminalWindowFollowing.swift`) keeps `@glass-window <window>:<place>` on each tmux session;
   at a first look the machines' word wins, and kept sessions sort by (place, created, name). A device that writes its

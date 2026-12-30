@@ -58,11 +58,11 @@ struct MacAgentTabsTests {
         }
     }
 
-    private static func session(_ tab: MacWorkspaceController) -> String {
+    static func session(_ tab: MacWorkspaceController) -> String {
         "s-" + tab.workspaceID.uuidString.prefix(8).lowercased()
     }
 
-    private func withRig(tabs count: Int, _ body: (Rig) async throws -> Void) async throws {
+    func withRig(tabs count: Int, _ body: (Rig) async throws -> Void) async throws {
         let suite = "MacAgentTabsTests.\(UUID())"
         let defaults = try #require(UserDefaults.forTest(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -73,8 +73,11 @@ struct MacAgentTabsTests {
         agentTabs.isEnabled = { true }
         agentTabs.windows = { [window] }
         agentTabs.sessionOf = { Self.session($0) }
+        agentTabs.servers = { [] }
+        agentTabs.allowedServers = { [] }
+        // This Mac's tabs; a server's are found by the engine itself.
         agentTabs.placesOverride = {
-            window.tabs.compactMap { tab in
+            window.tabs.filter { $0.state.root?.panes.contains { $0.intent.kind == .ssh } != true }.compactMap { tab in
                 tab.focusedPaneID.map {
                     MacAgentTabs.Place(window: window, tab: tab, paneID: $0,
                                        session: fake.openedSessions[tab.workspaceID] ?? Self.session(tab))
@@ -141,7 +144,7 @@ struct MacAgentTabsTests {
         grant(session, allow: allow, nonce: nonce).signed(with: key)!
     }
 
-    private func allow(_ tab: MacWorkspaceController, in window: MacWorkspaceWindowController) {
+    func allow(_ tab: MacWorkspaceController, in window: MacWorkspaceWindowController) {
         var role = tab.agentRole
         role.allowsCoordination = true
         window.setAgentRole(role, of: tab.workspaceID)
@@ -750,13 +753,13 @@ struct MacAgentTabsTests {
             let tab = rig.window.tabs[1]
             let place = MacAgentTabs.Place(window: rig.window, tab: tab, paneID: try #require(tab.focusedPaneID), session: "s")
             tab.setPaneContext(MacWorkspacePaneContext(program: "-zsh"), for: place.paneID)
-            #expect(rig.tabs.phase(of: place) == .underway)
+            #expect(await rig.tabs.phase(of: place) == .starting)
             #expect(await wait(.exited).text?.hasPrefix("Timed out") == true)
             // A bash script goes by its shell's name while it runs.
             rig.tabs.commandRuns = { _ in true }
             rig.tabs.startGrace = .zero
             tab.setPaneContext(MacWorkspacePaneContext(program: "bash"), for: place.paneID)
-            #expect(rig.tabs.phase(of: place) != .exited)
+            #expect(await rig.tabs.phase(of: place) != .exited)
             rig.tabs.commandRuns = { _ in false }
             #expect(await wait(.exited) == AgentTabs.Reply(ok: true, text: "\(handle): exited, status unknown", result: .unknown))
         }
@@ -986,6 +989,59 @@ struct MacAgentTabsTests {
         guard case .failure(let reason) = closed else { Issue.record("answered while stopped"); return }
         #expect(reason.contains("isn't answering"))
         #expect(closed.isUnanswered)
+    }
+
+    @Test("whoever asked is killed while it waits: the wait ends with it, a short request doesn't", arguments: ["wait", "list"])
+    func askerGone(verb: String) async throws {
+        let folder = URL(fileURLWithPath: "/tmp/gat-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let look = MacAgentTabs.shared.askerLook
+        MacAgentTabs.shared.askerLook = .milliseconds(20)
+        defer { MacAgentTabs.shared.askerLook = look }
+        var began = false, cancelled = false, stop = false
+        let server = MacAgentTabsServer(folder: folder) { _, _ in
+            began = true
+            while !Task.isCancelled, !stop { try? await Task.sleep(for: .milliseconds(10)) }
+            cancelled = Task.isCancelled
+            return .refused("")
+        }
+        #expect(server.start())
+        defer { server.stop() }
+        let asker = Process(), input = Pipe()
+        asker.executableURL = URL(fileURLWithPath: "/usr/bin/nc")
+        asker.arguments = ["-U", server.socketPath]
+        asker.standardInput = input
+        asker.standardOutput = FileHandle.nullDevice
+        try asker.run()
+        var request = AgentTabs.Request(verb: try #require(AgentTabs.Verb(rawValue: verb)))
+        request.handles = ["ab12"]
+        input.fileHandleForWriting.write(try JSONEncoder().encode(request) + Data("\n".utf8))
+        for _ in 0..<200 where !began { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(began && !cancelled, "while it is there")
+        kill(asker.processIdentifier, SIGKILL)
+        asker.waitUntilExit()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(cancelled == (verb == "wait"))
+        stop = true
+    }
+
+    @Test("turned off as a tab opens here: its command isn't typed, and the tab goes")
+    func turnedOffAsItOpens() async throws {
+        try await withRig(tabs: 1) { rig in
+            let caller = rig.window.tabs[0]
+            allow(caller, in: rig.window)
+            var looks = 0
+            rig.tabs.hears = { _ in
+                looks += 1
+                if looks > 2 { rig.tabs.isEnabled = { false } }
+                return looks > 2
+            }
+            let reply = await rig.ask(.open, from: caller) { $0.command = ["./deploy.sh"] }
+            #expect(reply == .refused(MacAgentTabs.off))
+            #expect(!rig.fake.calls.contains { $0.first == "send-keys" } && rig.fake.calls.contains { $0.first == "kill-session" })
+            #expect(rig.fake.closed.count == 1)
+        }
     }
 
     @Test("the app gone mid-request — it quit or restarted — is told from a refusal: a wait can be asked again")
@@ -1276,13 +1332,16 @@ struct AgentTabsCommandTests {
         let wait = try parse("wait w2kx w9ab --until needs-input --timeout 90")
         #expect(wait.handles == ["w2kx", "w9ab"] && wait.until == .needsInput && wait.timeout == 90)
         #expect(try parse("list").verb == .list)
+        #expect(try parse("servers").verb == .servers && open.server == nil)
+        open = try AgentTabs.parse(["open", "--on", "alpha", "--cwd", "~/site", "--", "make"])
+        #expect(open.server == "alpha" && open.directory == "~/site" && open.command == ["make"])
         #expect(try parse("close w2kx").handles == ["w2kx"])
     }
 
     @Test("misuse says what's wrong")
     func misuse() {
         for words in ["", "launch", "send w2kx", "send", "read", "read a b", "wait", "wait w1 --until soon",
-                      "wait w1 --timeout x", "open --bogus", "list extra", "read w1 --lines"] {
+                      "wait w1 --timeout x", "open --bogus", "open --on", "list extra", "servers extra", "read w1 --lines"] {
             #expect(throws: AgentTabs.ParseError.self, "\(words)") {
                 try AgentTabs.parse(words.split(separator: " ").map(String.init), stdin: { nil })
             }
@@ -1298,10 +1357,15 @@ struct AgentTabsCommandTests {
         #expect(AgentTabs.directory("~/notes", from: "/src/app") == NSHomeDirectory() + "/notes")
     }
 
-    @Test("a list prints a row a tab, - where no mode is read; none says so")
+    @Test("a list prints a row a tab, - where no mode is read or it is on this Mac; none says so")
     func output() {
         let workers = [AgentTabs.Worker(handle: "w2kx", name: "tests", agent: "Codex", state: "working")]
-        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: workers), verb: .list) == "w2kx\ttests\tCodex\tworking\t-")
+        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: workers), verb: .list) == "w2kx\ttests\tCodex\tworking\t-\t-")
+        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: [
+            AgentTabs.Worker(handle: "w9ab", name: "build", agent: nil, state: "exited", server: "alpha")
+        ]), verb: .list) == "w9ab\tbuild\t-\texited\t-\talpha", "and the server it is on")
+        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, servers: ["alpha", "beta"]), verb: .servers) == "alpha\nbeta")
+        #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, servers: []), verb: .servers) == AgentTabs.noServers)
         #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: []), verb: .list) == "No tabs opened from this one.")
     }
 

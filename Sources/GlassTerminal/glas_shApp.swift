@@ -47,7 +47,8 @@ public final class MacTerminalAppDelegate: NSObject, NSApplicationDelegate {
         // Agent tabs (phase 2): `glass` is answered while they are on in Settings.
         MacAgentTabsServer.shared.follow(enabled: GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs))
         // Each tab's Allow Coordination, on its tmux session for the person's other devices (D124).
-        MacWorkspaceWindowController.coordinationChanged = { MacAgentTabs.shared.recordCoordination(of: $0) }
+        MacWorkspaceWindowController.coordinationChanged = { MacAgentTabs.shared.recordCoordination(of: $0, turnedOn: true) }
+        MacWorkspaceController.serverTerminalCame = { MacAgentTabs.shared.listenOnServer($0) }
         // Agent tabs (phase 3): which agents have glass's tools, for an allowed tab's notice.
         if GlassUITestRun.settingsDefaults.bool(forKey: UserDefaultsKeys.agentTabs) {
             Task { await MacGlassAgentTools.shared.refresh() }

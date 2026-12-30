@@ -31,7 +31,23 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-28 — RESUME HERE: tabs whose sessions ended stayed, dead, on another Mac
+## 2026-12-30 — RESUME HERE: agent tabs on servers (D129), 0.4.733
+
+- **His words:** "yes, build both, Mac to server first". An agent in an allowed tab on the Mac opens and drives tabs on servers he
+  allows; an agent on a server does so on that server only. Built, reviewed by a separate agent, its findings fixed, tested on
+  throwaway servers. Task note: `tasks/2026-12/2026-12-29_agent-tabs-servers.md`.
+- **Where it is:** 0.4.733 on the Duo and, at his word, on the Mac (2026-12-30, both read back, no crash reports). The Vision Pro
+  wasn't reachable in two hours of trying; install it when it is awake. Committed and pushed at his word 2026-12-30; no release.
+- **His windows didn't come back at that install.** Not this build: macOS's preferences service (`cfprefsd`) had run out of open
+  files the night before, so Glass read no settings and started as if new. It keeps a folder open for every settings name that
+  is removed, as our tests do for each test; their runs that night are the likely cause. The service restarted at his word, all
+  3 windows and 16 terminals came back. **Next, his ask ("We can't have this happen to users though"):** Glass has to come
+  through an unreadable settings service, and our tests must stop using it up. Until then, no test runs on his Mac.
+- **Then his to do:** Allow Coordination on his server's tab, and give the agent there the banner's words. Nothing has been put
+  on any real server.
+- Next, if he wants: the headset, iPad and iPhone as drivers; an agent's server tabs drawn under their lead on other devices.
+
+## 2026-12-28 — tabs whose sessions ended stayed, dead, on another Mac
 
 - **His words:** "when I asked a tab to close its glass tabs, it got confused and left dangling tabs disconnected but still
   visible and unusable." Only a tab's view heard its shell end, and a Mac has a view only of the tab in front. Now the

@@ -218,6 +218,7 @@ description: SSH with host-key pinning, key and Secure Enclave sign-in, tabs, wo
   <ul class="list">
     <li>It sends only to an agent at rest: never into a permission prompt or a question, which are yours to answer, and never at a shell prompt.</li>
     <li>Type in a tab to take it over; the agent that opened it waits until you hand it back.</li>
+    <li>Tabs can be on your servers too, over SSH, each server off until you turn it on. An agent on a server reaches that server only, never your Mac.</li>
     <li>One level: a tab an agent opened can't open tabs itself. It drives only the tabs it opened, at most eight, on this Mac.</li>
     <li>Answering a question in a tab an agent opened, such as a sign-in, doesn't take the tab over.</li>
     <li>Nothing is added to an agent's tools or settings until you choose <strong>Add</strong> for it in Settings, which gives it glass's tools through its own <code>mcp add</code>; otherwise it uses the <code>glass</code> command when you tell it to.</li>

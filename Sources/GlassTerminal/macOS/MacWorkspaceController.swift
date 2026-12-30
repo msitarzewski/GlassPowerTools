@@ -26,7 +26,9 @@ final class MacWorkspaceController {
     private static let maximumEncodedBytes = 128 * 1024
 
     private(set) var state: MacWorkspaceRestorationState
-    private(set) var sessionsByPaneID: [UUID: TerminalSession] = [:]
+    private(set) var sessionsByPaneID: [UUID: TerminalSession] = [:] {
+        didSet { if isCoordinating, isOnServer { Self.serverTerminalCame?(self) } }
+    }
     private(set) var loadingPaneIDs: Set<UUID> = []
     /// SSH connections under way, by pane: the controller's, so no view's lifetime ends one
     /// (`startSSHPaneIfNeeded`). Cancelled when the pane or the tab closes.
@@ -74,6 +76,13 @@ final class MacWorkspaceController {
     /// Agent tabs (phase 3): a pane's notice the person dismissed (`MacGlassToolsNotice`), until its program starts
     /// again: when the dismissed one started (`MacWorkspacePaneContext.programStarted`; -1 for not known).
     var glassNoticeDismissed: [UUID: TimeInterval] = [:]
+
+    /// Agent tabs on a server (D129): `glass` for each pane of an allowed tab there, and the panes that say so now.
+    var agentCommand: [UUID: MacServerAgentCommand] = [:]
+    var agentNoticeShows: Set<UUID> = []
+    /// Told as a pane of an allowed tab gets its terminal, to listen for `glass` there. Set by the app as it launches;
+    /// nil in tests, which reach no server.
+    static var serverTerminalCame: ((MacWorkspaceController) -> Void)?
 
     /// What a pane's notice is keyed by: its program's start.
     static func noticeKey(_ started: Date?) -> TimeInterval { started?.timeIntervalSince1970 ?? -1 }
@@ -828,10 +837,36 @@ final class MacWorkspaceController {
         }
     }
 
-    /// A tab that may be allowed to coordinate: on this Mac, every pane local, and not itself opened by an agent.
+    /// A tab that may be allowed to coordinate: every pane on this Mac, or every one on one server (D129), and not itself
+    /// opened by an agent.
     var canCoordinate: Bool {
         guard !agentRole.isWorker, let panes = state.root?.panes, !panes.isEmpty else { return false }
-        return panes.allSatisfy { $0.intent.kind == .local }
+        return panes.allSatisfy { $0.intent.kind == .local } || isOnServer
+    }
+
+    /// Every pane is a terminal on one and the same server.
+    var isOnServer: Bool {
+        guard let panes = state.root?.panes, let server = panes.first?.intent.serverID else { return false }
+        return panes.allSatisfy { $0.intent.kind == .ssh && $0.intent.serverID == server }
+    }
+
+    /// Whether agents on `server` (nil: this Mac) may ask in this tab. Its switch is for the machine it was turned on for:
+    /// a tab can come to be on another as terminals are added to it and closed.
+    func allowsCoordination(on server: UUID?) -> Bool { agentRole.allowsCoordination && agentRole.server == server }
+
+    /// What its switch shows. In a tab on more than one machine, on is still on, to be turned off.
+    var isCoordinating: Bool {
+        agentRole.allowsCoordination && (!canCoordinate || agentRole.server == serverOfAll)
+    }
+
+    private var serverOfAll: UUID? { isOnServer ? state.root?.panes.first?.intent.serverID : nil }
+
+    /// `role`, with the machine this tab is on when it turns the switch on.
+    func stamped(_ role: MacAgentTabRole) -> MacAgentTabRole {
+        guard role.allowsCoordination, !isCoordinating else { return role }
+        var role = role
+        role.server = serverOfAll
+        return role
     }
 
     private func personTyped() {
@@ -1641,6 +1676,7 @@ final class MacWorkspaceController {
                 configure: { [weak self] session in
                     // A plain shell by choice: no session, whatever the server's setting.
                     session.withoutTmux = withoutTmux
+                    session.needsTmux = self?.agentRole.isWorker == true
                     // W4b: a workgroup's saved session, claimed — joined when it runs, made again when it has
                     // ended — or, without one, the session it claims kept for next time. One the pane has been in
                     // (2026-11-19) is only joined: gone, or another by its name, the pane goes, as after an `exit`.
@@ -1703,6 +1739,16 @@ final class MacWorkspaceController {
                 pendingCredentialErrorsByPaneID[pane.id] = credentialError
             }
         }
+    }
+
+    /// Tests: `session` as the pane's terminal, as connecting to its server gives it; `settings`, to draw it offscreen.
+    func adoptForTesting(_ session: TerminalSession, paneID: UUID, settings: SettingsManager? = nil) {
+        session.needsTmux = agentRole.isWorker
+        keepClaimedSSHTmuxSession(of: session, paneID: paneID, settingsManager: nil)
+        watch(session, for: paneID)
+        sessionsByPaneID[paneID] = session
+        observeOutput(of: session.terminalHostModel)
+        if let settings { prepareOffscreenRenderer(for: session, settingsManager: settings, window: GlassWindowOverrides()) }
     }
 
     /// The pane is still here, to start as it was asked: a tmux name written back to it while it
@@ -2562,10 +2608,16 @@ final class MacWorkspaceWindowController {
     /// A worker tab for `driver`'s agent (`glass open`): a local terminal in `directory`, placed after the driver and
     /// the workers it already has, and not chosen — the person stays where they are. Its tmux session is made at once
     /// (`assignLocalTmuxSessions`), so what is typed into it waits there until the tab is looked at.
+    /// `server`: on that saved server, over SSH (D129), `directory` then a folder there; nil for a tab on this Mac.
     func addWorkerTab(after driver: MacWorkspaceController, directory: String?, label: String?,
-                      role: MacAgentTabRole) -> MacWorkspaceController? {
+                      role: MacAgentTabRole, server: UUID? = nil) -> MacWorkspaceController? {
         guard canAddTab, let index = tabs.firstIndex(where: { $0 === driver }) else { return nil }
-        var request = MacWorkspaceTabRequest(initialPaneIntent: .local(shell: nil, directory: directory), tabLabel: label)
+        var intent = MacWorkspacePaneIntent.local(shell: nil, directory: directory)
+        if let server {
+            intent = .ssh(serverID: server)
+            intent.sshDirectory = directory
+        }
+        var request = MacWorkspaceTabRequest(initialPaneIntent: intent, tabLabel: label)
         request.agentRole = role
         let controller = MacWorkspaceController(
             request: request,
@@ -2584,9 +2636,12 @@ final class MacWorkspaceWindowController {
 
     /// A tab's part in agent tabs changed (Allow Coordination, taken over, handed back): saved with the window.
     func setAgentRole(_ role: MacAgentTabRole, of workspaceID: UUID) {
-        guard let tab = tabs.first(where: { $0.workspaceID == workspaceID }), tab.agentRole != role else { return }
-        let coordinationChanged = tab.agentRole.allowsCoordination != role.allowsCoordination
+        guard let tab = tabs.first(where: { $0.workspaceID == workspaceID }) else { return }
+        let role = tab.stamped(role)
+        guard tab.agentRole != role else { return }
+        let wasCoordinating = tab.isCoordinating
         tab.agentRole = role
+        let coordinationChanged = tab.isCoordinating != wasCoordinating
         persist()
         // Shown on the person's other devices, which allow it from there too (D124).
         if coordinationChanged { Self.coordinationChanged?(tab) }

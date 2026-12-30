@@ -7,7 +7,7 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 
 ## What you need
 
-- **A Mac.** The agent that drives other tabs, and the tabs it opens, are the Mac's own local terminals. Your other devices show them, and can allow a tab there too (see [Allow a tab from Vision Pro, iPad or iPhone](#allow-a-tab-from-vision-pro-ipad-or-iphone)).
+- **A Mac.** The agent that drives other tabs, and the tabs it opens, are in Glass Power Tools on the Mac: in the Mac's own local terminals, or on your servers if you allow it (see [Tabs on your servers](#tabs-on-your-servers)). Your other devices show them, and can allow a tab there too (see [Allow a tab from Vision Pro, iPad or iPhone](#allow-a-tab-from-vision-pro-ipad-or-iphone)).
 - **Local terminals kept in tmux:** in Settings, choose **Terminal** and, under **tmux**, turn on **Keep local terminals running with tmux** (see [Keep terminals running with tmux](terminal-tmux.md)).
 - **An agent that runs in a terminal**, such as Claude Code, Codex, OpenCode, Pi, Perplexity or Antigravity's CLI.
 
@@ -18,7 +18,40 @@ With agent tabs on, an AI coding agent in one of your Mac's terminal tabs can op
 3. Allow a tab: right-click it in the sidebar and choose **Allow Coordination**, or choose **Get Info…** and turn on **Coordination**. Both are the same setting, kept with the tab.
 4. Start your agent in that tab, or start it again if it was already running there, and tell it what to do, for example: *"Open a tab running Codex, ask it to review the change in this folder, wait until it's done and tell me what it found."*
 
-On the Mac, **Allow Coordination** appears only while agent tabs are on, and never on a tab an agent opened or a tab connected to another machine. If the agent in an allowed tab can't use glass yet, the tab says so across its top, and what to do (see [When a tab can't use glass](#when-a-tab-cant-use-glass)).
+On the Mac, **Allow Coordination** appears only while agent tabs are on, and never on a tab an agent opened, or one whose terminals are on more than one machine. If the agent in an allowed tab can't use glass yet, the tab says so across its top, and what to do (see [When a tab can't use glass](#when-a-tab-cant-use-glass)).
+
+## Tabs on your servers
+
+There are two ways, each off until you turn it on. Both need tmux 3.2 or later on the server.
+
+### An agent on your Mac, tabs on a server
+
+1. In Settings ▸ **Connections** ▸ **Agents**, open **Servers agents may use** and turn on each server you want.
+2. In a tab you allow, tell your agent which one, for example: *"Open a tab on alpha, run the tests there and tell me how they went."*
+
+It opens an ordinary SSH tab next to the agent's own, connected as you connect, and kept in tmux there. The agent uses the server's name in your library, or its address if two share a name. A server you haven't turned on can't be used, and the agent isn't told it's there. Turn a server off again and nothing more can be typed or read in the tabs already open on it.
+
+If the server's identity has to be checked first, that question is yours: the tab stays open for you to answer.
+
+### An agent on a server, tabs on that same server
+
+Right-click the server's tab and choose **Allow Coordination**, or use **Get Info…**. Glass Power Tools then puts a small script, `glass`, in your account's own folder there, and a strip across the top of the tab gives you the words to tell your agent: *"Run ~/.local/bin/glass help, and use it for this."* **Copy** copies them, and **Get Info** keeps the path.
+
+- **Only that server.** An agent there can open and drive tabs on that server and nowhere else: never on your Mac, and never on another server.
+- **The app does the work.** The script opens nothing itself. It asks Glass Power Tools through the tab's own tmux session, so it works only while that tab is connected to the app on your Mac. No port is opened.
+- **Anyone who can sign in as you there can use it too** while the tab is allowed. They could already type into your tmux sessions, and `glass` gives them no more than that server.
+- **A message on the command line can be seen while it's sent.** Other people with accounts on that server can read the words after `glass send HANDLE` in its list of running programs. What comes from `--file` or `-` can't be read there.
+- **It stops waiting if the app goes.** If you quit Glass Power Tools, a `glass` still waiting there gives up after about 10 minutes and says so. A dropped connection that comes back doesn't end it.
+- **One tab for each session.** If two allowed tabs show the same tmux session, `glass` can't tell which is asking and says so. Close one; the session keeps running.
+- **The switch is for that machine.** If the tab's terminals come to be on another machine, it's off there until you turn it on again.
+- **Nothing is put on a server until you allow a tab there.** To take the script away, delete `~/.local/bin/glass`. (If you already have another program called `glass` there, yours is left alone and the script goes in `~/.glass/bin`.)
+- **Codex's background service** runs every tab's commands in one place, so `glass` can't tell which tab is asking. Start Codex there with `codex --no-daemon`.
+
+### What's different on a server
+
+- **A dropped connection isn't an end.** `glass wait` keeps waiting while the tab reconnects, and says so if it can't.
+- **Pass or fail is known only if the server's shell marks its commands** (OSC 133). Without that, a finished command says `exited, status unknown`. One that is over within a moment can take `glass wait` up to 20 seconds to tell from one that hasn't started.
+- **On your other devices**, a tab on a server shows as an ordinary tab, not under the one that opened it.
 
 ## Allow a tab from Vision Pro, iPad or iPhone
 
@@ -39,12 +72,15 @@ When it can't be done, an alert says why and what to do.
 
 | Command | What it does |
 |---|---|
-| `glass open [--agent NAME] [--cwd DIR] [--name NAME] [-- COMMAND…]` | Opens a new tab right after this one, in the folder `glass` runs in (or `--cwd`), and starts the agent or command in it. Prints the new tab's handle. |
-| `glass list` | The tabs this one opened: handle, name, agent and state, with background agents at work, and for Claude Code its permission mode as its screen shows it, such as `auto` or `manual`. |
+| `glass open [--on SERVER] [--agent NAME] [--cwd DIR] [--name NAME] [-- COMMAND…]` | Opens a new tab right after this one, in the folder `glass` runs in (or `--cwd`), and starts the agent or command in it. Prints the new tab's handle. With `--on`, the tab is on that server, and `--cwd` is a folder there. |
+| `glass servers` | The servers you let agents on this Mac use. |
+| `glass list` | The tabs this one opened: handle, name, agent and state, with background agents at work, for Claude Code its permission mode as its screen shows it, such as `auto` or `manual`, and the server a tab is on. |
 | `glass send HANDLE TEXT` | Types `TEXT` into that tab and presses Enter, once the agent there is at rest. `--file FILE` or `-` sends a file or what comes in on standard input; `--no-submit` leaves Enter unpressed. |
 | `glass read HANDLE [--lines N]` | What that tab's screen shows: its last 60 lines, or `N`. |
 | `glass wait HANDLE… [--until needs-input\|idle\|done\|exited\|any] [--timeout SECONDS]` | Waits until one of the tabs gets there and says which and how, with [pass or fail](#pass-or-fail) where it can tell. A turn that began and ended since the last message was sent still counts. Waits up to 30 minutes unless told otherwise. |
 | `glass close HANDLE` | Ends that tab and what runs in it. |
+
+On a server, `glass` has the same commands, without `--on` and `servers`.
 
 What `glass send` types arrives as one paste, after a line such as *From Claude Code in tab ‘review’:*, followed by one Enter. It's never typed twice.
 
@@ -74,7 +110,7 @@ glass wait "$tab" --until exited
 
 ## glass's tools
 
-The same commands come as tools an agent sees whenever it starts: `open_tab`, `list_tabs`, `send_to_tab`, `read_tab`, `wait_for_tabs` and `close_tab`. With them, an agent knows it can open and drive tabs without being told about glass, in any tab you allow, however long ago the tab was opened.
+The same commands come as tools an agent sees whenever it starts: `open_tab`, `list_tabs`, `list_servers`, `send_to_tab`, `read_tab`, `wait_for_tabs` and `close_tab`. With them, an agent knows it can open and drive tabs without being told about glass, in any tab you allow, however long ago the tab was opened.
 
 - **Adding them:** Settings ▸ **Connections** ▸ **Agents** lists Claude Code, Codex, Antigravity CLI and Pi, each with **Add** or **Remove**. Glass Power Tools uses each agent's own `mcp add` command, which gives the agent the `glass mcp` server by its full path. Nothing else in the agent's settings changes. An agent that isn't on this Mac says **Not found**; one that already has another server named glass offers **Add Again**, which puts glass's in its place. An allowed tab whose agent doesn't have the tools offers **Add glass's Tools** too.
 - **An agent reads them when it starts.** One that was already running doesn't have them until you quit it and start it again.
@@ -107,7 +143,7 @@ These keep mistakes from happening:
 - **Drive tabs it didn't open**, or see any others. `glass list` shows only its own.
 - **Go more than one level deep.** A tab an agent opened can't open or drive tabs itself.
 - **Open more than eight tabs** from one tab at a time.
-- **Reach other machines.** Only this Mac's local terminals in tmux, never SSH tabs.
+- **Reach a machine you haven't allowed.** From your Mac, only the servers you turned on. From a server, only that server, never your Mac.
 - **Guess which tab is asking.** When two tabs show the same tmux session, `glass` says so and does nothing until you close one of them. The session keeps running.
 
 They aren't a wall against a program that sets out to misbehave: anything running as you could reach tmux directly. Allow coordination only in tabs whose agent you'd let type in your terminals.
@@ -151,4 +187,4 @@ The tabs are tmux sessions on your Mac, so Active on your iPhone, iPad, Vision P
 
 ## Turn it off
 
-Turn off **Let agents open and drive tabs**. The app stops answering `glass` and its tools, and **Allow Coordination** disappears from tab menus. Tabs that are open stay open, with their agents running, as ordinary tabs. To take glass's tools out of an agent too, choose **Remove** beside it in the same place.
+Turn off **Let agents open and drive tabs**. The app stops answering `glass` and its tools, and **Allow Coordination** disappears from tab menus. Tabs that are open stay open, with their agents running, as ordinary tabs. On a server, `glass` then says agent tabs are off. To take glass's tools out of an agent too, choose **Remove** beside it in the same place.

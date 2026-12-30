@@ -454,6 +454,24 @@ public final class GlassTerminalRuntime {
                          withoutTmux: withoutTmux))
     }
 
+    #if DEBUG
+    /// A test run's real server (`--demo-open ssh`): `login` is `user:password@address:port`, its password kept for the
+    /// run alone; saved, then connected to as the library connects.
+    public func demoSSH(service: UUID, name: String, login: String) async {
+        guard GlassUITestRun.identifier != nil, let parts = URLComponents(string: "ssh://" + login),
+              let host = parts.host, let user = parts.user else { return }
+        var server = ServerConfiguration(id: service, name: name, host: host, port: parts.port ?? 22, username: user)
+        server.tmux = true
+        while !sessionManager.serverManager.familyCatalogLoaded { try? await Task.sleep(for: .milliseconds(100)) }
+        do {
+            try await sessionManager.serverManager.addServerOrThrow(server, password: parts.password)
+            requestConnect(serverID: service)
+        } catch {
+            Logger.servers.error("demo SSH server not saved: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+    #endif
+
     /// Files on a machine, opened at `folder` — a folder in Favorites (2026-10-13). The folder waits
     /// by machine for the browser the connection opens, through a password prompt or a trust
     /// question; asking for Files there without one forgets it.

@@ -83,13 +83,13 @@ nonisolated struct AgentTabsMCPTests {
         #expect(rig.wellFormed)
     }
 
-    @Test("tools/list: the six tools, each with an object schema and its required words")
+    @Test("tools/list: the seven tools, each with an object schema and its required words")
     func list() {
         let rig = Rig()
         rig.send(["jsonrpc": "2.0", "id": 2, "method": "tools/list"])
         let tools = rig.result["tools"] as? [[String: Any]] ?? []
         #expect(tools.compactMap { $0["name"] as? String }
-                == ["open_tab", "list_tabs", "send_to_tab", "read_tab", "wait_for_tabs", "close_tab"])
+                == ["open_tab", "list_tabs", "list_servers", "send_to_tab", "read_tab", "wait_for_tabs", "close_tab"])
         for tool in tools {
             let schema = tool["inputSchema"] as? [String: Any]
             #expect(schema?["type"] as? String == "object")
@@ -140,6 +140,10 @@ nonisolated struct AgentTabsMCPTests {
         #expect(rig.text == "w7k2p")
         #expect(rig.isError == false)
 
+        rig.call("open_tab", ["agent": "codex", "cwd": "~/work", "server": "alpha"])
+        #expect(rig.asked.last?.server == "alpha" && rig.asked.last?.directory == "~/work", "the server's home, not this Mac's")
+        rig.call("list_servers")
+        #expect(rig.asked.last?.verb == .servers)
         rig.call("open_tab", ["command": ["pi", "--model", "x"], "cwd": "sub"])
         request = rig.asked.last
         #expect(request?.command == ["pi", "--model", "x"])
@@ -235,15 +239,15 @@ nonisolated struct AgentTabsMCPTests {
         let rig = Rig()
         rig.reply = .reply(AgentTabs.Reply(ok: true, workers: [
             AgentTabs.Worker(handle: "w7k2p", name: "review", agent: "Codex", state: "idle"),
-            AgentTabs.Worker(handle: "wq3rt", name: "docs", agent: nil, state: "working"),
+            AgentTabs.Worker(handle: "wq3rt", name: "docs", agent: nil, state: "working", server: "alpha"),
             AgentTabs.Worker(handle: "wz9cc", name: "fix", agent: "Claude Code", state: "working", mode: "auto"),
         ]))
         rig.call("list_tabs")
-        #expect(rig.text == "handle\tname\tagent\tstate\tmode\nw7k2p\treview\tCodex\tidle\t-\nwq3rt\tdocs\t-\tworking\t-\n"
-                + "wz9cc\tfix\tClaude Code\tworking\tauto")
+        #expect(rig.text == "handle\tname\tagent\tstate\tmode\tserver\nw7k2p\treview\tCodex\tidle\t-\t-\nwq3rt\tdocs\t-\tworking\t-\talpha\n"
+                + "wz9cc\tfix\tClaude Code\tworking\tauto\t-")
         #expect(AgentTabs.output(of: AgentTabs.Reply(ok: true, workers: [
             AgentTabs.Worker(handle: "wz9cc", name: "fix", agent: "Claude Code", state: "idle", mode: "manual"),
-        ]), verb: .list) == "wz9cc\tfix\tClaude Code\tidle\tmanual", "glass list says it too")
+        ]), verb: .list) == "wz9cc\tfix\tClaude Code\tidle\tmanual\t-", "glass list says it too")
         rig.reply = .reply(AgentTabs.Reply(ok: true, workers: []))
         rig.call("list_tabs")
         #expect(rig.text == "No tabs opened from this one.")
