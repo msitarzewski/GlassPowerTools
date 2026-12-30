@@ -70,6 +70,19 @@ final class MacWorkspacePreviewRegistry {
         return followings[windowID]
     }
 
+    /// Closes a tab, in the window that holds it now (tabs move between windows), as Close Tab does: the window goes with
+    /// its last one. For what ends a tab from outside any view: its session ending, its agent closing it, Active's
+    /// Close. False when no window on screen holds it.
+    @discardableResult
+    func closeTab(_ tab: MacWorkspaceController) -> Bool {
+        for (id, entry) in entries where entry.window != nil {
+            guard entry.controller?.tabs.contains(where: { $0 === tab }) == true, let following = followings[id] else { continue }
+            following.close([tab.workspaceID])
+            return true
+        }
+        return false
+    }
+
     /// The terminal window in front — the first in the app's window order — and how to add a tab
     /// to it: "New Glass Power Tools Tab Here" in the Finder. Nil with none on screen.
     func frontTabAdder() -> (window: NSWindow, add: @MainActor (MacWorkspaceTabRequest) -> Bool)? {
@@ -383,13 +396,13 @@ final class MacWorkspacePreviewRegistry {
         return true
     }
 
-    /// Removes the session's pane, closing the session with it, and the window if that was its
-    /// last pane. False when no window holds the session, so the caller can close it directly.
+    /// Removes the session's pane, closing the session with it, the tab if that was its last pane, and the window if
+    /// that was its last tab. False when no window holds the session, so the caller can close it directly.
     @discardableResult
     func close(sessionID: UUID, sessionManager: SessionManager) -> Bool {
         guard let found = locate(sessionID: sessionID) else { return false }
         found.tab.removePane(found.paneID, sessionManager: sessionManager)
-        if found.controller.isEmpty { found.window.close() }
+        if found.tab.isEmpty, !closeTab(found.tab), found.controller.isEmpty { found.window.close() }
         return true
     }
 }

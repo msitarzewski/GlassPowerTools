@@ -31,7 +31,16 @@ use the disposable test VM only).
 | 8 | History rewrite, then the first push | only on the owner's word. Scanned 2026-10-18: today's tree is clean (one test fixed, de0610d); old file versions, the session log once committed and about 20 commit messages hold private details (the specifics are in `.private/`, never committed). Then, at his word, main became the checked rewrite (history kept, private values replaced, cited commit ids translated; 799 commits). The original history is archived outside the repository, a pre-push hook refuses anything descending from it, and `origin` pushes main only (details in `.private/`). **Pushed 2026-10-18:** github.com/msitarzewski/GlassPowerTools is public, main only; README, description, website and private vulnerability reporting set; the site says the source is public. Further pushes still on his word |
 | 9 | App Store listing (iPhone, iPad, Vision Pro) | started 2026-10-18 at his word ("free, start now"): the listing's text and App Store Connect answers in `Documentation/AppStore/`, `PRIVACY.md` and `SUPPORT.md` rendered by the site build, the app's privacy manifest (`App/PrivacyInfo.xcprivacy`, missing until now), and screenshots from `Tools/Screenshots/store_shots.sh`. Committed at his word; 0.4.480 to TestFlight (the iPad database fix and the manifest); the site staged. 1.0 when it ships, TestFlight stays 0.4.n. Accessibility audit approved and done (2026-10-18, five naming fixes; labels not yet declarable). The iPhone Duo checked on every page and six problems fixed; the largest text sizes fixed at his word (2026-10-19), then the terminal's 28-point maximum, text following the system size, and the iPad editor's wider file list (same day); a wrapped paste joined again (`2026-10-19_wrapped-paste.md`). All of these, the page tour, the framed-screenshot tools and D83 (tmux tabs as control-mode clients, `2026-10-19_tmux-scrollback.md`) committed at his word on 2026-10-19; 0.4.483 holds them. TestFlight next, on his word. Open for him: a demo server for App Review, the France encryption declaration, an App Store Connect API key (lets the listing, builds and TestFlight groups be set from here). Proposed, not started: translations (the app is English-only). Task note `tasks/2026-10/2026-10-18_app-store-listing.md` |
 
-## 2026-12-27 — RESUME HERE: tmux's open-file limit, and terminals that closed without a word
+## 2026-12-28 — RESUME HERE: tabs whose sessions ended stayed, dead, on another Mac
+
+- **His words:** "when I asked a tab to close its glass tabs, it got confused and left dangling tabs disconnected but still
+  visible and unusable." Only a tab's view heard its shell end, and a Mac has a view only of the tab in front. Now the
+  terminal's manager closes it. Built and tested as 0.4.732, on the Duo and Vision Pro; on no Mac yet, and the Mac
+  *showing* the tabs is the one that needs it. Committed at his word 2026-12-29; no release.
+  Task note: `tasks/2026-12/2026-12-28_ended-tabs-stay.md`.
+- The Mac restarted that evening, so its tmux started afresh under 0.4.731.
+
+## 2026-12-27 — tmux's open-file limit, and terminals that closed without a word
 
 - **His words:** "fix it correctly - I'll have to restart soon enough and it can take place then." Built and tested as
   0.4.731, read back on the Duo and Vision Pro (which has 0.4.729 with it), and on the Mac since 2026-12-28 with his
@@ -41,7 +50,7 @@ use the disposable test VM only).
 ## 2026-12-27 — a terminal's selection reaches every Service
 
 - **His words:** "Just fix it, I'll test it later." Fixed; 0.4.730 on the Mac (read back, no crash report). Committed at his word 2026-12-28.
-  Owed: his own try of a Service from the menu. Task note: `tasks/2026-12/2026-12-27_services-selection.md`.
+  He tried a real Service and it works (2026-12-28). Task note: `tasks/2026-12/2026-12-27_services-selection.md`.
 
 ## 2026-12-26 — `glass wait` tells pass from fail
 

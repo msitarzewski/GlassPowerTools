@@ -927,6 +927,13 @@ final class MacWorkspaceController {
     /// do (W19). Its own title and folder reports stop at tmux, so they are the session's.
     private func watch(_ terminal: TerminalSession, for paneID: UUID) {
         terminal.readsTmuxPane = true
+        terminal.closesItsPane = { [weak self, weak terminal] manager in
+            guard let self, let terminal,
+                  sessionsByPaneID[paneID] == nil || sessionsByPaneID[paneID] === terminal else { return }
+            if completeCleanSSHExit(paneID, sessionManager: manager) {
+                MacWorkspacePreviewRegistry.shared.closeTab(self)
+            }
+        }
         terminal.terminalHostModel.onWatchFile = { [weak self] path in Task { await self?.watchFile(path, from: paneID) } }
         installPathActions(on: terminal.terminalHostModel, for: paneID, local: false)
         terminal.tmuxPaneObserved = { [weak self, weak terminal] pane, firstSinceAttach in

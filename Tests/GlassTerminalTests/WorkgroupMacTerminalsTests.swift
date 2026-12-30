@@ -34,7 +34,8 @@ struct WorkgroupMacTerminalsTests {
             // A tmux too old for control mode, so the attach line is the plain one.
             if command == TerminalTmux.versionCommand { return "tmux 3.1\n" }
             guard let offered = TerminalTmuxTests.offered(in: command) else {
-                return running.sorted().map { "\($0)\t0\t1\t0" }.joined(separator: "\n")
+                // Whole, as a real machine's list says of itself: a terminal goes only on a whole one.
+                return (running.sorted().map { "\($0)\t0\t1\t0" } + ["__glass_tmux_list_complete__"]).joined(separator: "\n")
             }
             claims.append(offered)
             for name in offered {

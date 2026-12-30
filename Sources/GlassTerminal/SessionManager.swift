@@ -820,11 +820,25 @@ class SessionManager {
         // Gone because its session ended (2026-11-19): Active says so, with why, rather than the terminal just closing.
         let server = session.server
         session.tmuxSessionGone = { [weak self] reason in self?.noteTerminalsClosed(1, on: server, reason) }
+        session.onShellEnded = { [weak self, weak session] in
+            if let session { self?.closeEnded(session) }
+        }
         sessionOrigins[session.id] = origin
         if case .transient = origin, let transientPassword {
             transientPasswords[session.id] = SecureBytes(Data(transientPassword.utf8))
         }
         sessions.append(session)
+    }
+
+    /// A terminal's shell ended (an `exit`, or its tmux session): what shows it goes, whether or not it is on screen.
+    /// One in no window yet is left to whatever is opening it, and one connecting again since is not ended.
+    private func closeEnded(_ session: TerminalSession) {
+        guard session.shellEnded, session.isDown, sessions.contains(where: { $0.id == session.id }) else { return }
+        if let closesItsPane = session.closesItsPane {
+            closesItsPane(self)
+        } else if let workgroup = workgroups.first(where: { $0.sessionIDs.contains(session.id) }) {
+            closeSession(session.id, inWorkgroup: workgroup.id)
+        }
     }
 
     /// Terminals that closed because their tmux sessions had ended, by machine, with why, until Active takes them

@@ -1061,8 +1061,10 @@ struct MacWorkspaceView: View {
     /// its view waited on SwiftUI, and could be left with no shell at all.
     private func startLocalPanes(of tab: MacWorkspaceController) {
         tab.startLocalPanes(sessionManager: sessionManager, settingsManager: settingsManager,
-                            window: windowController.windowSettings) {
-            closeTab(tab.workspaceID)
+                            window: windowController.windowSettings) { [weak tab] in
+            // In the window it is in by then: it may have been moved to another since.
+            guard let tab else { return }
+            if !MacWorkspacePreviewRegistry.shared.closeTab(tab) { closeTab(tab.workspaceID) }
         }
     }
 

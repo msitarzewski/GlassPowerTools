@@ -1538,15 +1538,15 @@ struct VisionTerminalWorkgroupView: View {
     ///
     /// Vision Pro shows every terminal of a window — its previews, the grid — so as
     /// the window is shown (opened, out of the dock, grown from its orb, the app back in front)
-    /// every terminal here that dropped connects again, and one whose shell ended while the window
-    /// was away closes, as it would have with the window open. Nothing did either, and tabs stayed
-    /// "Disconnected" (the owner, 2026-11-01: "both connections show 'disconnected' and didn't
+    /// every terminal here that dropped connects again. One whose shell ended is gone already
+    /// (`SessionManager.closeEnded`), or, ended before it was in the window, closes now, on every device. Nothing did
+    /// either, and tabs stayed "Disconnected" (the owner, 2026-11-01: "both connections show 'disconnected' and didn't
     /// reconnect when I opened it").
     private func connectShownTerminals() {
-        #if os(visionOS)
         for session in sessionManager.sessions(inWorkgroup: workgroupID) where session.shellEnded && session.isDown {
             closeSessionTab(session)
         }
+        #if os(visionOS)
         Task { @MainActor in
             _ = await TerminalWorkgroupOpening.connectDropped(inWorkgroup: workgroupID, sessionManager: sessionManager,
                                                               settingsManager: settingsManager)

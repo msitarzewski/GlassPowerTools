@@ -37,6 +37,42 @@ struct ShownTerminalsReconnectTests {
         try await body(manager, SettingsManager(loadImmediately: false, settingsDefaults: defaults))
     }
 
+    /// 2026-12-28: an iPhone keeps no view of a hidden terminal that is down, so one whose session ended behind another
+    /// stayed in the list with nothing over it. The terminals' manager closes it now, not its view.
+    @Test("a terminal whose shell ended leaves its window, shown or not, and the last one takes the window with it")
+    func endedOnesLeave() async throws {
+        let alpha = server("alpha")
+        try await withManager([alpha]) { manager, _ in
+            let window = UUID()
+            manager.createWorkgroup(id: window, name: "Work", colorTag: .blue)
+            defer { manager.closeWorkgroup(window) }
+            let terminals = (0..<3).map { _ in TerminalSession(server: alpha) }
+            for terminal in terminals {
+                manager.registerSession(terminal)
+                #expect(manager.appendSession(terminal, toWorkgroup: window))
+                terminal.state = .connected
+            }
+            #expect(manager.selectSession(terminals[0].id, inWorkgroup: window))
+            @MainActor func settle(_ count: Int) async {
+                for _ in 0..<200 where manager.sessions(inWorkgroup: window).count != count {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+            }
+            terminals[1].handleCleanRemoteExit()
+            await settle(2)
+            #expect(manager.sessions(inWorkgroup: window).map(\.id) == [terminals[0].id, terminals[2].id])
+            #expect(manager.workgroup(for: window)?.selectedSessionID == terminals[0].id, "the one shown stays shown")
+            terminals[2].reportError("The connection stopped answering")
+            terminals[0].handleCleanRemoteExit()
+            await settle(1)
+            #expect(manager.sessions(inWorkgroup: window).map(\.id) == [terminals[2].id], "one that dropped stays")
+            terminals[2].state = .connected
+            terminals[2].handleCleanRemoteExit()
+            await settle(0)
+            #expect(manager.workgroup(for: window) == nil)
+        }
+    }
+
     @Test("a window shown connects its terminals that are down, and none disconnected by hand, ended or on its way")
     func connectsTheDroppedOnes() async throws {
         let alpha = server("alpha"), beta = server("beta")

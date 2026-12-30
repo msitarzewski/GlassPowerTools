@@ -314,8 +314,9 @@ struct TerminalWindowView: View {
             }
             .onDisappear { terminalHostModel.bellNotice.isInSight = false }
             #endif
+            // In a tab, the terminal's manager closes it, seen or not (`SessionManager.closeEnded`).
             .onChange(of: session.closeWindowNonce) { _, _ in
-                closeTerminalAfterCleanExit()
+                if ownsSessionLifecycle { closeTerminalAfterCleanExit() }
             }
             .modifier(TerminalScaling(model: terminalHostModel, scales: wantsScaling,
                                       holdsWindow: isTerminalActive, aspect: windowShapeAspect,

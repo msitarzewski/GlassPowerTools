@@ -204,3 +204,5 @@
   asked for by the older one, and given nothing; fixed (0.4.730, Mac).
 - 2026-12-27 — [tmux ran out of open files](2026-12-27_tmux-open-files.md): 256 of them, full at 62 sessions; raised, and a
   terminal tmux turns away now stays and says so (0.4.731).
+- 2026-12-28 — [Tabs whose sessions ended stayed](2026-12-28_ended-tabs-stay.md): on a Mac showing another's terminals, a tab
+  behind the one in front never heard its session end; its manager closes it now (0.4.732).

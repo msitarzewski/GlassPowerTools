@@ -465,6 +465,12 @@ class TerminalSession: Identifiable, Hashable {
     /// window closes it; one that was away (in the dock) closes it as it is shown, and never
     /// connects it again (2026-11-01).
     private(set) var shellEnded = false
+    /// Told its shell ended, by the terminal itself and not by a view of it: a Mac window has a view only of the tab in
+    /// front, and an iPhone none of a hidden terminal that is down, so their tabs stayed, dead, when an agent on another
+    /// Mac closed the sessions they showed (2026-12-28). Set by `SessionManager.registerSession`.
+    @ObservationIgnored var onShellEnded: (@MainActor () -> Void)?
+    /// Closes the pane showing it, where that isn't a workgroup's (`MacWorkspaceController.watch`).
+    @ObservationIgnored var closesItsPane: (@MainActor (SessionManager) -> Void)?
     /// It has been connected at least once: down now, its connection was lost or ended, rather than
     /// not made yet (`TerminalConnectionNotice`, 2026-11-10).
     private(set) var hasConnected = false
@@ -1525,6 +1531,8 @@ class TerminalSession: Identifiable, Hashable {
         connectionProgress = nil
         state = .disconnected
         closeWindowNonce &+= 1
+        // After what called this is done with it: closing takes the terminal apart.
+        Task { onShellEnded?() }
         Task {
             await self.awaitLifecycleCleanup()
             await connectionToDisconnect?.disconnect()

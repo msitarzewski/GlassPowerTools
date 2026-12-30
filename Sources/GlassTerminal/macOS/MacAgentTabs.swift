@@ -69,6 +69,9 @@ final class MacAgentTabs {
         "w" + String((0..<4).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement()! })
     }
     var closeTab: (MacWorkspaceWindowController, UUID) -> Void = { window, id in
+        // Through its window's view, which closes the window with its last tab: a tab moved to a window of its own.
+        if let tab = window.tabs.first(where: { $0.workspaceID == id }),
+           MacWorkspacePreviewRegistry.shared.closeTab(tab) { return }
         guard let sessionManager = GlassTerminalRuntime.current?.sessionManager else { return }
         _ = window.removeTab(id, sessionManager: sessionManager)
     }

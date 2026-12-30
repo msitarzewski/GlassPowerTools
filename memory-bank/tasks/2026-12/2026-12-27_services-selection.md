@@ -16,4 +16,4 @@ Service that returns text is still refused. The text is written as `.string`, as
 - `MacTerminalContextMenuTests`, both names offered and written, a picture type refused: fails on the old code (3 issues),
   passes with the fix.
 - Full unit run: 4268 tests passed. 0.4.730 on the Mac, read back.
-- **Not tried by us:** a real Service chosen from the menu in the app. The owner said he will test it.
+- A real Service chosen from the menu in the app: the owner tried it and it works (2026-12-28).

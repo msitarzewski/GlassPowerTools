@@ -171,6 +171,12 @@ work lands. What is verified, and how, is in [memory-bank/progress.md](memory-ba
 
 ## Recent builds
 
+### 0.4.732 (28 December 2026)
+- **A tab goes when its terminal ends, even behind another tab.** On a Mac or an iPhone showing another machine's terminals,
+  a tab whose session was ended there, by an agent closing its tabs, say, stayed in the list with nothing to press. A dropped
+  connection still keeps its tab, with Reconnect.
+- On a Mac, a window goes with its last tab when an agent closes that tab, and Close in Active no longer leaves an empty tab.
+
 ### 0.4.731 (27 December 2026)
 - **A Mac holds far more terminals at once.** Its tmux could open 256 files, about 62 sessions shown on one device; past
   that, new terminals and other devices were turned away. Now 10,240. It takes effect when tmux next starts, after
